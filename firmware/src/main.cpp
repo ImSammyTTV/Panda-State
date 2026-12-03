@@ -53,7 +53,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "0.7.25"
+#define FW_VERSION "0.7.26"
 /* Where new releases and the add-on store live. A release must carry a
    panda-<board>-custom-<version>.bin for each board and a SHA256SUMS.txt that lists them. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -640,6 +640,8 @@ static volatile bool prHoldAck = false;      // the printer task has dropped its
 static volatile bool prConnected = false;
 static char prError[48] = "";
 static char prGcode[12] = "";                 // RUNNING, PAUSE, FINISH, IDLE, FAILED, PREPARE ...
+/* A Bambu print stopped by hand also ends FAILED; only print_error says it was cancelled. */
+static volatile bool prCancelled = false;
 static volatile int prPercent = -1;
 static volatile float prBed = NAN;
 static volatile uint32_t prLastMsgAt = 0;
@@ -681,6 +683,7 @@ static struct {
   bool gotTimeLeft, gotNozzle, gotNozzleTarget, gotBedTarget, gotChamber;
   int stage; bool gotStage;   // 0.7.19: print.stg_cur, what the printer is doing (levelling, heating the bed...)
   int layer; bool gotLayer;   // 0.7.25: print.layer_num, 0 until the first layer starts
+  uint32_t printError; bool gotPrintError;
   uint32_t stat; bool gotStat; long long homeFlag; bool gotHomeFlag;   // 0.7.25: where printers with a door sensor say whether the door is open
 } scan;
 
@@ -760,6 +763,7 @@ static void scanFinish() {
   else if (!strcmp(p1, "print") && !strcmp(k, "chamber_temper")) { scan.chamber = atof(v); scan.gotChamber = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "stg_cur")) { scan.stage = atoi(v); scan.gotStage = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "layer_num")) { scan.layer = atoi(v); scan.gotLayer = true; }
+  else if (!strcmp(p1, "print") && !strcmp(k, "print_error")) { scan.printError = strtoul(v, nullptr, 10); scan.gotPrintError = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "stat")) { scan.stat = strtoul(v, nullptr, 16); scan.gotStat = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "home_flag")) { scan.homeFlag = strtoll(v, nullptr, 10); scan.gotHomeFlag = true; }
   else if (!strcmp(k, "tray_now") && !strcmp(p1, "ams")) { scan.trayNow = atoi(v); scan.gotTrayNow = true; }
@@ -874,6 +878,8 @@ static void scanFeed(char c) {
   }
 }
 
+static bool gcodeIsRunning() { return !strcmp(prGcode, "RUNNING") || !strcmp(prGcode, "PREPARE"); }
+
 /* Printers that send only what changed leave fields out, so each value is kept until a newer one arrives. */
 static void scanCommit() {
   if (scan.gotGcode) strlcpy(prGcode, scan.gcode, sizeof prGcode);
@@ -888,6 +894,9 @@ static void scanCommit() {
   if (scan.gotChamber) prChamber = scan.chamber;
   if (scan.gotStage) prStage = scan.stage;
   if (scan.gotLayer) prLayer = scan.layer;
+  /* 0x0300400C "the task was canceled", 0x0500400E "printing was cancelled". Printers set print_error back to 0 while still saying FAILED, so 0 changes nothing; any other error, or the next print, does. */
+  if (scan.gotPrintError && scan.printError) prCancelled = scan.printError == 0x0300400C || scan.printError == 0x0500400E;
+  if (gcodeIsRunning()) prCancelled = false;
   /* The door: bit 23 of print.stat where the printer sends it, else of print.home_flag. */
   if (scan.gotStat) prDoor = (scan.stat >> 23) & 1;
   else if (scan.gotHomeFlag) prDoor = (scan.homeFlag >> 23) & 1;
@@ -1046,7 +1055,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
@@ -1245,7 +1254,7 @@ static State printerState(float &fill) {
   if (gcodeIs("PAUSE")) return ST_PAUSED;
   if (gcodeIs("PREPARE") || gcodeIs("SLICING") || (gcodeIs("RUNNING") && (prepHeld || printerPreparing()))) return ST_PREPARING;
   if (gcodeIs("RUNNING")) return ST_PRINTING;
-  if (gcodeIs("FAILED")) return ST_ERROR;
+  if (gcodeIs("FAILED")) return prCancelled ? ST_IDLE : ST_ERROR;
   if (!gcodeIs("FINISH")) return ST_IDLE;
   if (doorEndsFinish && doorOpenedAfter) { fill = 0; return ST_IDLE; }   // the print has been seen to
   /* Finished. Both halves of the cool-down as "how much is left"; the bar drains with whichever has further to go. If the bar started up after the print ended it does not know when that was, so only the bed can speak. */
@@ -2889,7 +2898,7 @@ static void handlePrinter() {
   prIp = ip; prSerial = serial; prCode = code;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
-  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false;
+  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false;
   lastGcode[0] = 0; finishedAt = 0; finishSeenAt = 0; finishedHot = NAN;   // the last printer's print is not this one's
   prRestart = true;
   sendResult(true, !ip.length() ? "Unpaired." : klipper ? "Saved. Asking Klipper." : "Saved. Connecting to the printer.");
