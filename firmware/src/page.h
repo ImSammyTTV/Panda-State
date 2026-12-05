@@ -272,7 +272,7 @@ function build(s){
   $('rows').innerHTML='';
   for(const name of STATES){
     const look=s.config.states[name]; const card=document.createElement('div'); card.className='stc';
-    card.innerHTML='<div class="top"><b>'+name+'</b><span class="sub"></span><label class="tog" title="Switched off, the bar skips this state and shows the next one instead"><input type="checkbox" aria-label="Show the '+name+' state"> On</label></div>'+(NOTE[name]?'<div class="sub" style="margin-top:-6px">'+NOTE[name]+'</div>':'')+'<div class="sw"></div><div class="ctl"><input type="color" title="Colour" aria-label="'+name+' colour"><input type="color" title="Second colour, for the two-colour effects" aria-label="'+name+' second colour"><select aria-label="'+name+' effect"></select><span class="acts"><button>Try</button><button title="More for this state: its own brightness, and how long it is shown">More</button></span></div><div class="spdl"><label>Speed</label><input class="spd" type="range" min="1" max="100" aria-label="'+name+' speed"></div><div class="badges"><span></span><span></span></div>';
+    card.innerHTML='<div class="top"><b>'+name+'</b><span class="sub"></span><label class="tog" title="Switched off, the bar skips this state and shows the next one instead"><input type="checkbox" aria-label="Show the '+name+' state"> On</label></div>'+(NOTE[name]?'<div class="sub" style="margin-top:-6px">'+NOTE[name]+'</div>':'')+'<div class="sw"></div><div class="ctl"><input type="color" title="Colour" aria-label="'+name+' colour"><input type="color" title="Second colour: for the two-colour effects, and the background of fill" aria-label="'+name+' second colour"><select aria-label="'+name+' effect"></select><span class="acts"><button>Try</button><button title="More for this state: its own brightness, and how long it is shown">More</button></span></div><div class="spdl"><label>Speed</label><input class="spd" type="range" min="1" max="100" aria-label="'+name+' speed"></div><div class="badges"><span></span><span></span></div>';
     const kids=[...card.children].filter(e=>e.className!=='sub'),[top,sw,ctl,spdl,badges]=kids; const onBox=top.querySelector('input'); const [colour,colour2,effect,acts]=ctl.children; const [tryIt,moreBtn]=acts.children; const speed=spdl.children[1];
     for(let i=0;i<25;i++) sw.appendChild(document.createElement('i'));
     /* The rest of a state's options, folded away under its row. */
@@ -290,16 +290,18 @@ function build(s){
     /* The second colour is only sent when it is the one changed, so an untouched one keeps following the first. */
     /* Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
     /* The card's picture and badges, from its own controls, so they follow an edit at once. */
-    const paint=()=>{lookStrip(sw,effect.value,colour.value,colour2.value);sw.sim=lookSim({colour:colour.value,colour2:colour2.value,effect:effect.value,speed:+speed.value});top.children[1].textContent=effect.value+' · speed '+speed.value;
+    /* Fill shows a background only for a second colour that was chosen, not one worked out. */
+    let own=!look.colour2Auto;
+    const paint=()=>{const bg=effect.value==='fill'&&!(own&&GLOW);lookStrip(sw,effect.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:effect.value,speed:+speed.value});top.children[1].textContent=effect.value+' · speed '+speed.value;
       badges.children[0].textContent=+level.value?level.value+'% brightness':"bar's brightness";
       badges.children[1].textContent=+limit.value?(limit.value>=60&&limit.value%60===0?limit.value/60+' h':limit.value+' min')+' → '+(name==='idle'||name==='offline'?'dark':'idle'):'as long as it lasts';
       card.style.opacity=onBox.checked?'':'.55';if(!onBox.checked)badges.children[1].textContent='switched off → shows '+INSTEAD[name];};
     const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-    colour.onchange=()=>save({colour:colour.value}); effect.onchange=()=>save({effect:effect.value}); speed.onchange=()=>save({speed:+speed.value}); colour2.onchange=()=>save({colour2:colour2.value});
+    colour.onchange=()=>save({colour:colour.value}); effect.onchange=()=>save({effect:effect.value}); speed.onchange=()=>save({speed:+speed.value}); colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
     level.onchange=()=>save({level:+level.value}); limit.onchange=()=>save({limit:+limit.value});
     onBox.checked=look.on!==false; onBox.onchange=()=>save({on:onBox.checked});
     tryIt.onclick=()=>post('/api/preview',{state:name,progress:60,seconds:8});
-    speed.oninput=paint; colour.oninput=paint; colour2.oninput=paint; effect.oninput=paint; sw.classList.add('live'); sw.repaint=paint;
+    speed.oninput=paint; colour.oninput=paint; colour2.oninput=()=>{own=true;paint();}; effect.oninput=paint; sw.classList.add('live'); sw.repaint=paint;
     card.appendChild(more); $('rows').appendChild(card); paint();
   }
   for(const o of ['GRB','RGB','BRG','BGR','RBG','GBR']){const e=document.createElement('option');e.value=e.textContent=o;$('order').appendChild(e);}
@@ -326,7 +328,7 @@ function build(s){
 const ZONES={'UTC':'UTC0','Australia/Melbourne':'AEST-10AEDT,M10.1.0,M4.1.0/3','Australia/Sydney':'AEST-10AEDT,M10.1.0,M4.1.0/3','Australia/Hobart':'AEST-10AEDT,M10.1.0,M4.1.0/3','Australia/Brisbane':'AEST-10','Australia/Adelaide':'ACST-9:30ACDT,M10.1.0,M4.1.0/3','Australia/Darwin':'ACST-9:30','Australia/Perth':'AWST-8','Pacific/Auckland':'NZST-12NZDT,M9.5.0,M4.1.0/3','Asia/Tokyo':'JST-9','Asia/Seoul':'KST-9','Asia/Shanghai':'CST-8','Asia/Hong_Kong':'HKT-8','Asia/Singapore':'<+08>-8','Asia/Kolkata':'IST-5:30','Asia/Dubai':'<+04>-4','Europe/London':'GMT0BST,M3.5.0/1,M10.5.0','Europe/Dublin':'GMT0IST,M3.5.0/1,M10.5.0','Europe/Lisbon':'WET0WEST,M3.5.0/1,M10.5.0','Europe/Paris':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Berlin':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Amsterdam':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Madrid':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Rome':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Stockholm':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Warsaw':'CET-1CEST,M3.5.0,M10.5.0/3','Europe/Helsinki':'EET-2EEST,M3.5.0/3,M10.5.0/4','Europe/Athens':'EET-2EEST,M3.5.0/3,M10.5.0/4','America/New_York':'EST5EDT,M3.2.0,M11.1.0','America/Toronto':'EST5EDT,M3.2.0,M11.1.0','America/Chicago':'CST6CDT,M3.2.0,M11.1.0','America/Denver':'MST7MDT,M3.2.0,M11.1.0','America/Phoenix':'MST7','America/Los_Angeles':'PST8PDT,M3.2.0,M11.1.0','America/Vancouver':'PST8PDT,M3.2.0,M11.1.0','America/Anchorage':'AKST9AKDT,M3.2.0,M11.1.0','Pacific/Honolulu':'HST10','America/Sao_Paulo':'<-03>3'};
 /* A still of an effect in two colours, for a state's card: not the bar's drawing, just enough to tell them apart. */
 function lookStrip(sw,fx,a,b){const dim='#1a2029',hue=i=>'hsl('+Math.round(i*14.4)+',90%,58%)';
-  const at={solid:()=>a,breathe:i=>i%4<2?a:b,fill:i=>i<15?a:dim,flash:()=>a,chase:i=>i%8<2?a:dim,rainbow:hue,gradient:i=>i<12?a:b,waves:i=>i%5<3?a:b,scroll:i=>i%6<3?a:b,
+  const at={solid:()=>a,breathe:i=>i%4<2?a:b,fill:i=>i<15?a:b?`color-mix(in srgb,${b} 40%,${dim})`:dim,flash:()=>a,chase:i=>i%8<2?a:dim,rainbow:hue,gradient:i=>i<12?a:b,waves:i=>i%5<3?a:b,scroll:i=>i%6<3?a:b,
     theatre:i=>i%3===0?a:b,scanner:i=>i>9&&i<15?a:dim,meteor:i=>i<9?(i>5?a:b):dim,fire:i=>['#ffe08a','#ffb347','#ff7a1a','#e53b10','#8a1b08','#3a0b04'][Math.min(5,Math.floor(i/4))],
     twinkle:i=>i%5===1?a:dim,sparkle:i=>i%4===2?'#ffffff':a,rain:i=>i%6===4?a:dim,aurora:i=>i%6<3?a:b,heartbeat:i=>i<12?a:b,strobe:i=>i%2?a:dim,candle:i=>i%3?a:b,ripple:i=>Math.abs(i-12)%4<2?a:b,stack:i=>i<10?a:b,fade:()=>a,plasma:i=>i%7<4?a:b,lava:i=>i%9<5?a:b,juggle:i=>i===4||i===13||i===20?a:dim,bounce:i=>i===2||i===9||i===17?a:dim,
     dissolve:i=>(i*7)%5<2?b:a,fireworks:i=>i>=5&&i<=7||i>=16&&i<=18?(i<10?a:b):dim,lightning:i=>i>=8&&i<15?'#ffffff':b,highlight:i=>i%6===3?b:a,drip:i=>i===24||i===11?a:dim};
@@ -464,7 +466,8 @@ function lookSim(look,fillPct){
         case 'breathe':v=(GLOW?0.10:0)+(GLOW?0.90:1)*(0.5-0.5*Math.cos(2*Math.PI*t*rate*0.5));break;
         case 'flash':v=((t*rate*2)%1)<0.5?1:(GLOW?0.15:0);break;
         case 'chase':{const lo=GLOW?0.2:0,head=(t*rate*N*0.5)%N,behind=(head-i+N)%N;v=Math.max(lo,behind<6?1-behind/6:lo);break;}
-        case 'fill':{const lo=GLOW?0.2:0,lit=(fillPct===undefined?60:fillPct)/100*N-i;v=lit>=1?1:lit>0?Math.max(lit,lo):lo;break;}
+        case 'fill':{const lo=GLOW?0.2:0,lit=(fillPct===undefined?60:fillPct)/100*N-i;v=lit>=1?1:lit>0?Math.max(lit,lo):lo;
+          if(GLOW&&look.colour2&&look.colour2!=='auto'){const k=Math.min(1,Math.max(0,lit));col=[0,1,2].map(j=>c1[j]*k+c2[j]*(1-k)*0.1225);v=1;}break;}
         case 'heartbeat':{const h=cyc(t*s*0.25,1),beat=(x,at)=>{const d=(x-at)/0.045;return Math.exp(-d*d);},b=Math.max(beat(h,0.08),0.7*beat(h,0.28));col=mix(c2,c1,b);v=Math.sqrt(0.04+0.96*b);break;}
         case 'strobe':{const on=cyc(t*s*0.6,1)<0.12;col=on?c1:c2;v=on?1:0;break;}
         case 'ripple':{const w=0.5+0.5*Math.sin(Math.abs(i-(N-1)/2)*0.9-cyc(t*s*1.6,2*Math.PI));col=mix(c2,c1,w);v=0.3+0.7*w;break;}

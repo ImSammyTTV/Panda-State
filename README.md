@@ -136,7 +136,8 @@ On a phone the page is one column, with a tab bar along the bottom:
 - **Every state restyled.** Idle, preparing, printing, paused, finished,
   cooling, ready, error and offline each get two colours, an effect, a speed,
   their own brightness, and a time limit after which the bar moves on (stock
-  offers three colours). *Preparing* covers what a print does before its first
+  offers three colours). With *fill*, a second colour you pick is the
+  background of the unfilled part. *Preparing* covers what a print does before its first
   layer: on Bambu printers heating the bed and nozzle, levelling, vibration
   compensation and nozzle cleaning; on Klipper everything before the first
   extrusion. Untick a state's **On** and the bar skips it: cooling off goes

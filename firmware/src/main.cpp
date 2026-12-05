@@ -2098,6 +2098,14 @@ static void render() {
         /* The LED the edge is in is lit in proportion, so progress moves smoothly rather than a whole LED at a time. The rest stay faintly lit so the bar never looks switched off mid-print. */
         float lit = fillTo - i;
         v = lit >= 1 ? 1 : lit > 0 ? max(lit, unlit) : unlit;
+        /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
+        if (glow && look.colour2 != AUTO) {
+          const float k = constrain(lit, 0.0f, 1.0f), under = (1 - k) * 0.1225f;
+          r = baseR * k + ((look.colour2 >> 16) & 255) * under;
+          g = baseG * k + ((look.colour2 >> 8) & 255) * under;
+          b = baseB * k + (look.colour2 & 255) * under;
+          v = 1;
+        }
         break;
       }
       case FX_FLASH: v = fmodf(t * rate * 2, 1) < 0.5f ? 1 : (glow ? 0.15f : 0); break;
