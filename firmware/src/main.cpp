@@ -277,7 +277,7 @@ static char order[4] = "GRB";
 #endif
 static bool reversed = false;
 /* Whether the LEDs an effect leaves unlit (past a fill's edge, a breath's low point, a flash's off half) keep a faint glow, or go fully dark. */
-static bool glow = true;
+static bool glow = false;
 /* After a print, back to idle as soon as the printer's door is opened (printers with a door sensor): the print has been seen to, whatever the cool-down says. */
 static bool doorEndsFinish = false;
 /* The cool-down the bar works out for itself when paired: "ready" only once this many minutes have passed AND the bed is at or below the target. A controller that pushes states makes its own decision and ignores these. */
@@ -2099,7 +2099,7 @@ static void render() {
         float lit = fillTo - i;
         v = lit >= 1 ? 1 : lit > 0 ? max(lit, unlit) : unlit;
         /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
-        if (glow && look.colour2 != AUTO) {
+        if (look.colour2 != AUTO) {
           const float k = constrain(lit, 0.0f, 1.0f), under = (1 - k) * 0.1225f;
           r = baseR * k + ((look.colour2 >> 16) & 255) * under;
           g = baseG * k + ((look.colour2 >> 8) & 255) * under;
