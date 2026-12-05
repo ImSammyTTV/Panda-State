@@ -292,7 +292,7 @@ function build(s){
     /* The card's picture and badges, from its own controls, so they follow an edit at once. */
     /* Fill shows a background only for a second colour that was chosen, not one worked out. */
     let own=!look.colour2Auto;
-    const paint=()=>{const bg=effect.value==='fill'&&!(own&&GLOW);lookStrip(sw,effect.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:effect.value,speed:+speed.value});top.children[1].textContent=effect.value+' · speed '+speed.value;
+    const paint=()=>{const bg=effect.value==='fill'&&!own;lookStrip(sw,effect.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:effect.value,speed:+speed.value});top.children[1].textContent=effect.value+' · speed '+speed.value;
       badges.children[0].textContent=+level.value?level.value+'% brightness':"bar's brightness";
       badges.children[1].textContent=+limit.value?(limit.value>=60&&limit.value%60===0?limit.value/60+' h':limit.value+' min')+' → '+(name==='idle'||name==='offline'?'dark':'idle'):'as long as it lasts';
       card.style.opacity=onBox.checked?'':'.55';if(!onBox.checked)badges.children[1].textContent='switched off → shows '+INSTEAD[name];};
@@ -435,7 +435,7 @@ function partner(c){const [r,g,b]=c.map(x=>x/255),hi=Math.max(r,g,b),lo=Math.min
   return [[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][Math.floor(h)%6].map(x=>Math.floor(x*255));}
 function hue(h){const x=h*6,f=x-Math.floor(x),q=1-f;return [[1,f,0],[q,1,0],[0,1,f],[0,q,1],[f,0,1],[1,0,q]][Math.floor(x)%6].map(v=>v*255);}
 /* GLOW: the bar's "faint glow on unlit LEDs" setting, which breathe, flash, chase and fill follow. */
-let GLOW=true;
+let GLOW=false;
 function lookSim(look,fillPct){
   const N=25,c1=hex3(look.colour),c2=look.colour2&&look.colour2!=='auto'?hex3(look.colour2):partner(c1),fx=look.effect||'solid',speed=look.speed||50;
   const pal=[c1,c2],mix=(a,b,k)=>[0,1,2].map(i=>a[i]+(b[i]-a[i])*k),along=(x)=>{const f=(((x%1)+1)%1)*2,i=Math.floor(f);return mix(pal[i%2],pal[(i+1)%2],f-i);};
@@ -467,7 +467,7 @@ function lookSim(look,fillPct){
         case 'flash':v=((t*rate*2)%1)<0.5?1:(GLOW?0.15:0);break;
         case 'chase':{const lo=GLOW?0.2:0,head=(t*rate*N*0.5)%N,behind=(head-i+N)%N;v=Math.max(lo,behind<6?1-behind/6:lo);break;}
         case 'fill':{const lo=GLOW?0.2:0,lit=(fillPct===undefined?60:fillPct)/100*N-i;v=lit>=1?1:lit>0?Math.max(lit,lo):lo;
-          if(GLOW&&look.colour2&&look.colour2!=='auto'){const k=Math.min(1,Math.max(0,lit));col=[0,1,2].map(j=>c1[j]*k+c2[j]*(1-k)*0.1225);v=1;}break;}
+          if(look.colour2&&look.colour2!=='auto'){const k=Math.min(1,Math.max(0,lit));col=[0,1,2].map(j=>c1[j]*k+c2[j]*(1-k)*0.1225);v=1;}break;}
         case 'heartbeat':{const h=cyc(t*s*0.25,1),beat=(x,at)=>{const d=(x-at)/0.045;return Math.exp(-d*d);},b=Math.max(beat(h,0.08),0.7*beat(h,0.28));col=mix(c2,c1,b);v=Math.sqrt(0.04+0.96*b);break;}
         case 'strobe':{const on=cyc(t*s*0.6,1)<0.12;col=on?c1:c2;v=on?1:0;break;}
         case 'ripple':{const w=0.5+0.5*Math.sin(Math.abs(i-(N-1)/2)*0.9-cyc(t*s*1.6,2*Math.PI));col=mix(c2,c1,w);v=0.3+0.7*w;break;}
