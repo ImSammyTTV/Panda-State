@@ -21,7 +21,7 @@ API.
 ## Highlights
 
 - 🔗 **Pairs with the printer by itself**, and keeps stock's Wi-Fi and pairing: nothing to retype.
-- 🖨️ **Bambu Lab or Klipper**: follows a Bambu printer over its LAN link, or any Klipper printer through Moonraker.
+- 🖨️ **Bambu Lab or Klipper**: follows a Bambu printer over its LAN link (tested on an X2D; a P3C owner reports it works, with its 16-character serial), or any Klipper printer through Moonraker.
 - 🏠 **Home Assistant** over MQTT: the bar appears by itself as a light with sensors, ready for automations.
 - 🌡️ **A real cool-down** after a print: the bar drains as the bed cools, then says *Ready*.
 - 🎨 **Every state restyled**: nine states, including *preparing* (heating, levelling and calibrating before the first layer), each with two colours, an effect from a growing list, a speed, its own brightness and a time limit, and any of them can be switched off.
