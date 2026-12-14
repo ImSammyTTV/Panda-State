@@ -2785,7 +2785,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page; it never installs by itself. Progress is in /api/status under update"},
-{"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it"},
+{"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -2998,6 +2998,7 @@ static bool uploadOk = false;   // this upload began an update and nothing has g
 static bool uploadOnTrial = false;   // it was turned away because the running build has not proved itself yet
 static bool uploadFirst = false;     // the next piece is the start of the file
 static char uploadBoard[16] = "";    // the board the file was made for, when it was turned away for being another one's
+static bool uploadAnyBoard = false;  // the owner confirmed on the page: install it even though it is for another board (a bar flashed with the wrong board's image cannot get out of it any other way)
 static void handleUpdateDone() {
   const bool ok = uploadOk;
   uploadOk = false;
@@ -3027,6 +3028,7 @@ static void handleUpdateChunk() {
     uploadOnTrial = onTrial;
     uploadFirst = true;
     uploadBoard[0] = 0;
+    uploadAnyBoard = server.hasArg("anyboard");
     uploadOk = !onTrial && Update.begin(UPDATE_SIZE_UNKNOWN);
     barProgress = uploadOk ? 0 : -1;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
@@ -3035,7 +3037,8 @@ static void handleUpdateChunk() {
       uploadFirst = false;
       char board[16], build[48];
       imageTag(upload.buf, upload.currentSize, board, sizeof board, build, sizeof build);
-      if (board[0] && strcmp(board, BOARD_ID)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
+      if (board[0] && strcmp(board, BOARD_ID) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, BOARD_ID);
+      else if (board[0] && strcmp(board, BOARD_ID)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
     }
     if (uploadOk && Update.progress() + upload.currentSize > LIB_IMAGE_LIMIT) { Update.abort(); uploadOk = false; barProgress = -1; }   // would reach the add-on library
     if (uploadOk && !Update.hasError()) Update.write(upload.buf, upload.currentSize);
