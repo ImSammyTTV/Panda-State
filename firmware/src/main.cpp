@@ -129,7 +129,12 @@ static const uint8_t LED_COUNT = 25;
 #if defined(BOARD_STATUS)
 /* The original Panda Status drives whatever WS2812 strip is plugged in, so its length is a setting. */
 static const uint16_t STRIP_MAX = 300;
+#if defined(BOARD_LUX)
+/* The Panda Lux RGB's own strip: 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED. Sent three bytes a LED it comes out as garbage. */
+static uint16_t stripLength = 16;
+#else
 static uint16_t stripLength = 25;
+#endif
 #elif defined(BOARD_RGB)
 /* Two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
@@ -144,7 +149,12 @@ static const uint8_t PIN_BUTTON = 9;   // to ground when pressed; stock reads it
 /* Sent as raw bytes in wire order; the colour order is a setting because it
    has not been confirmed on the real LEDs yet (GRB is only the usual one). */
 #if !defined(BOARD_RGB)
+#if defined(BOARD_LUX)
+/* Four bytes a LED, sent as given: the colour order setting picks which of the three colours goes where, and the white channel (last on the wire) stays off. */
+static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGBW + NEO_KHZ800);
+#else
 static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
+#endif
 #endif
 /* The library hands any POST that is not a form upload to the same upload function, with no upload behind it; this is how that function can tell (0.7.11 fell over on one). */
 struct PandaServer : WebServer {
@@ -2012,7 +2022,11 @@ static void outShow() {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
     wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
+    #if defined(BOARD_LUX)
+    strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2], 0);
+#else
     strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);
+#endif
   }
   strip.show();
 }
