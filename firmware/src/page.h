@@ -685,8 +685,12 @@ $('up').onclick=()=>{
   sendFirmware(file,false);
 };
 
+let loadedVersion='';
 async function tick(){
   let s; try{s=await fetch('/api/status').then(r=>r.json());}catch(e){$('net').textContent='not answering';return;}
+  /* A page left open across an update would go on running the old script against the new firmware: reload when the version changes. */
+  if(loadedVersion&&s.version!==loadedVersion){location.reload();return;}
+  loadedVersion=s.version;
   if(!built) build(s);
   /* Capitalised for show only: other programs recognise the firmware by its lower-case name in /api/status. */
   $('fw').textContent='v'+s.version;
