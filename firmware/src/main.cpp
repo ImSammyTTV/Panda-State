@@ -4767,7 +4767,7 @@ void setup() {
   haLoad();
   if (haOn) haStart();
 
-  server.on("/", HTTP_GET, []() { server.send_P(200, "text/html", PAGE); });
+  server.on("/", HTTP_GET, []() { server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", PAGE); });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/state", HTTP_POST, handleState);
   server.on("/api/config", HTTP_POST, handleConfig);
