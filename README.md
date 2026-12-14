@@ -62,7 +62,7 @@ start-up. The updater on the bar fetches the right one for itself.
 |---|---|---|---|
 | **Panda Status P2** | `panda-p2-custom-<v>.bin` | 25 on GPIO 5, microphone, button | ✅ Made and tested on it |
 | **Panda Status** (original) | `panda-status-custom-<v>.bin` | WS2812 strip on GPIO 5, length set on the page | 🧪 Not yet run on one |
-| **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | WS2812 strip on GPIO 5, length set on the page | 🧪 Not yet run on one |
+| **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | 🧪 Set up from an owner's report; not yet run on one |
 | **Panda RGB Controller** | `panda-rgb-custom-<v>.bin` | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
 
 The pins for the three untested boards were read out of BIQU's own firmware
@@ -78,8 +78,9 @@ how it went is very welcome. On those boards:
   the strip*).
 - **The RGB Controller** shows the bar's average colour on both channels, or
   with *Split the bar* the first half on channel 1 and the second on channel 2.
-- **The Lux's white LEDs** are not driven yet: its RGB strip is found, its
-  white channel is not.
+- **The Lux's white channel** is not used yet: its LEDs are RGBW and get
+  four bytes each, but the white one is left off, so colours come from red,
+  green and blue only.
 - They install the same way, through stock's updater. Stock stays in the
   other slot only if those boards use the same two-slot layout as the P2, which
   is likely (same BIQU firmware family) but not checked.
