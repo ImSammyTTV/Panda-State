@@ -670,14 +670,19 @@ $('other').onclick=()=>{const stock=last&&!last.otherSlot.ours;
   const act=async()=>{const r=await post('/api/slot');if(!r.ok)throw new Error(r.message||'The bar did not switch');$('fwmsg').textContent=r.message||'';};
   ask(stock?{title:'Switch to the stock firmware?',sub:'The bar restarts into the original firmware it came with, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, open the stock firmware\'s page and install the Panda State file for your board through its firmware update.',ok:'Switch',act}
     :{title:'Go back to the previous version?',sub:'The bar restarts into the Panda State version it ran before this one, which is still kept on it. You can switch again here the same way.',ok:'Go back',act});};
-$('up').onclick=()=>{
-  const file=$('bin').files[0]; if(!file){$('fwmsg').textContent='Choose a .bin file first';return;}
+function sendFirmware(file,anyBoard){
   const form=new FormData(); form.append('firmware',file,file.name);
-  const xhr=new XMLHttpRequest(); xhr.open('POST','/update');
+  const xhr=new XMLHttpRequest(); xhr.open('POST',anyBoard?'/update?anyboard=1':'/update');
   xhr.upload.onprogress=(e)=>{$('fwmsg').textContent='Sending '+Math.round(e.loaded*100/e.total)+'%';};
-  xhr.onload=()=>{let r={};try{r=JSON.parse(xhr.responseText);}catch(e){} $('fwmsg').textContent=r.message||(xhr.status===200?'Installed':'The bar refused the file');};
+  xhr.onload=()=>{let r={};try{r=JSON.parse(xhr.responseText);}catch(e){} const msg=r.message||(xhr.status===200?'Installed':'The bar refused the file'); $('fwmsg').textContent=msg;
+    /* A file for another board is turned away, but a bar flashed with the wrong board's file cannot get out any other way (short of a cable): so it can be installed on purpose, after a warning. */
+    if(!anyBoard&&/^That file is Panda State for another board/.test(msg)) ask({title:'Install it anyway?',sub:msg.replace(' Nothing was written.','')+' Only do this if the bar is running the wrong board\'s firmware and this file is the right one for what it really is. A wrong file can leave the lights misbehaving until the right one is installed.',ok:'Install anyway',warn:true,act:async()=>{sendFirmware(file,true);}});};
   xhr.onerror=()=>{$('fwmsg').textContent='The upload did not finish';};
   xhr.send(form);
+}
+$('up').onclick=()=>{
+  const file=$('bin').files[0]; if(!file){$('fwmsg').textContent='Choose a .bin file first';return;}
+  sendFirmware(file,false);
 };
 
 async function tick(){
