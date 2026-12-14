@@ -65,6 +65,8 @@ start-up. The updater on the bar fetches the right one for itself.
 | **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | 🧪 Set up from an owner's report; not yet run on one |
 | **Panda RGB Controller** | `panda-rgb-custom-<v>.bin` | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
 
+**Mounting on a Bambu Lab P3C:** [P3C Panda Status P2 bracket](https://makerworld.com/en/models/3605311-p3c-panda-status-p2-bracket) on MakerWorld, by andk1987, who reports the firmware works on a P3C. Not made or tested by this project.
+
 The pins for the three untested boards were read out of BIQU's own firmware
 for each (the LED channel set-up in the original Panda Status V1.0.3, the Lux
 RGB V1.0.0 and the RGB Controller V1.0.2), not guessed. What has not happened
