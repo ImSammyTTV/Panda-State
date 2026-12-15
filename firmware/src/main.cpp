@@ -290,6 +290,7 @@ static bool reversed = false;
 static bool glow = false;
 /* After a print, back to idle as soon as the printer's door is opened (printers with a door sensor): the print has been seen to, whatever the cool-down says. */
 static bool doorEndsFinish = false;
+static bool pauseError = false;   // a print the printer paused for a problem shows as "error", not "paused" (off unless the owner ticks it)
 /* The cool-down the bar works out for itself when paired: "ready" only once this many minutes have passed AND the bed is at or below the target. A controller that pushes states makes its own decision and ignores these. */
 static uint8_t coolMinutes = 10;
 static uint8_t coolTarget = 35;
@@ -398,6 +399,7 @@ static void configToJson(JsonDocument &doc) {
   doc["reversed"] = reversed;
   doc["glow"] = glow;
   doc["doorEndsFinish"] = doorEndsFinish;
+  doc["pauseError"] = pauseError;
 #if defined(BOARD_STATUS)
   doc["stripLength"] = stripLength;
 #elif defined(BOARD_RGB)
@@ -440,6 +442,7 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["reversed"].isNull()) reversed = doc["reversed"].as<bool>();
   if (!doc["glow"].isNull()) glow = doc["glow"].as<bool>();
   if (!doc["doorEndsFinish"].isNull()) doorEndsFinish = doc["doorEndsFinish"].as<bool>();
+  if (!doc["pauseError"].isNull()) pauseError = doc["pauseError"].as<bool>();
 #if defined(BOARD_STATUS)
   if (!doc["stripLength"].isNull()) {
     int value;
@@ -652,6 +655,8 @@ static char prError[48] = "";
 static char prGcode[12] = "";                 // RUNNING, PAUSE, FINISH, IDLE, FAILED, PREPARE ...
 /* A Bambu print stopped by hand also ends FAILED; only print_error says it was cancelled. */
 static volatile bool prCancelled = false;
+/* The error code the printer is reporting (print.print_error), 0 none. Kept through a pause even if the printer goes back to 0, until the print is running again. */
+static volatile uint32_t prFault = 0;
 static volatile int prPercent = -1;
 static volatile float prBed = NAN;
 static volatile uint32_t prLastMsgAt = 0;
@@ -907,6 +912,12 @@ static void scanCommit() {
   /* 0x0300400C "the task was canceled", 0x0500400E "printing was cancelled". Printers set print_error back to 0 while still saying FAILED, so 0 changes nothing; any other error, or the next print, does. */
   if (scan.gotPrintError && scan.printError) prCancelled = scan.printError == 0x0300400C || scan.printError == 0x0500400E;
   if (gcodeIsRunning()) prCancelled = false;
+  /* 0x03008001 is "paused by the user": not a problem. */
+  if (scan.gotPrintError && scan.printError) prFault = scan.printError == 0x03008001 ? 0 : scan.printError;
+  else if (scan.gotPrintError && gcodeIsRunning()) prFault = 0;
+  static bool wasPaused = false;
+  if (wasPaused && gcodeIsRunning() && !(scan.gotPrintError && scan.printError)) prFault = 0;   // resumed: the problem is dealt with
+  wasPaused = !strcmp(prGcode, "PAUSE");
   /* The door: bit 23 of print.stat where the printer sends it, else of print.home_flag. */
   if (scan.gotStat) prDoor = (scan.stat >> 23) & 1;
   else if (scan.gotHomeFlag) prDoor = (scan.homeFlag >> 23) & 1;
@@ -1065,7 +1076,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false; prFault = 0;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
@@ -1208,6 +1219,9 @@ static void trackPrinter() {
   if (door != lastDoor && door >= 0 && lastDoor >= 0) logLine("Printer: door %s", door ? "opened" : "shut");
   if (door == 1 && lastDoor == 0 && gcodeIs("FINISH")) doorOpenedAfter = true;
   if (door >= 0) lastDoor = door;
+  /* Each new error code goes in the log with the stage, so a report shows what a pause was for. */
+  static uint32_t faultWas = 0;
+  if (prFault != faultWas) { if (prFault) logLine("Printer: error code %08X, stage %d", (unsigned)prFault, (int)prStage); faultWas = prFault; }
   if (!gcodeIs("FINISH")) doorOpenedAfter = false;
   /* Preparing starts on a preparation stage and ends when a layer starts, progress passes 1%, the print stops, or no preparation stage has been seen for 45 s. */
   const bool running = gcodeIs("RUNNING") || gcodeIs("PREPARE");
@@ -1261,7 +1275,8 @@ static bool printerPreparing() {
 
 static State printerState(float &fill) {
   fill = prPercent < 0 ? 0 : prPercent;
-  if (gcodeIs("PAUSE")) return ST_PAUSED;
+  /* Stages 5 (a pause written into the file, M400), 16 (paused by the user) and 30 (a pause in the user's G-code) are pauses someone meant, whatever code is about. */
+  if (gcodeIs("PAUSE")) return pauseError && prFault && prStage != 5 && prStage != 16 && prStage != 30 ? ST_ERROR : ST_PAUSED;
   if (gcodeIs("PREPARE") || gcodeIs("SLICING") || (gcodeIs("RUNNING") && (prepHeld || printerPreparing()))) return ST_PREPARING;
   if (gcodeIs("RUNNING")) return ST_PRINTING;
   if (gcodeIs("FAILED")) return prCancelled ? ST_IDLE : ST_ERROR;
@@ -2920,7 +2935,7 @@ static void handlePrinter() {
   prIp = ip; prSerial = serial; prCode = code;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
-  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false;
+  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0;
   lastGcode[0] = 0; finishedAt = 0; finishSeenAt = 0; finishedHot = NAN;   // the last printer's print is not this one's
   prRestart = true;
   sendResult(true, !ip.length() ? "Unpaired." : klipper ? "Saved. Asking Klipper." : "Saved. Connecting to the printer.");
