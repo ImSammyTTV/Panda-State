@@ -62,7 +62,7 @@ start-up. The updater on the bar fetches the right one for itself.
 |---|---|---|---|
 | **Panda Status P2** | `panda-p2-custom-<v>.bin` | 25 on GPIO 5, microphone, button | ✅ Made and tested on it |
 | **Panda Status** (original) | `panda-status-custom-<v>.bin` | WS2812 strip on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.28), on A1 Mini, P1S, P2S and P3C |
-| **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | 🧪 Set up from an owner's report; not yet run on one |
+| **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.30), on an X2D |
 | **Panda RGB Controller** | `panda-rgb-custom-<v>.bin` | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
 
 **Pick the file by board name.** The **Panda Lux RGB** uses `panda-lux-custom-<v>.bin`; `panda-rgb-custom-<v>.bin` is for the different **Panda RGB Controller**. The bar refuses a file made for another board. If one was flashed by mistake, choose the right file under *Firmware → Install file* and confirm *Install anyway* (0.7.30 and later).
@@ -71,9 +71,9 @@ start-up. The updater on the bar fetches the right one for itself.
 
 The pins for the three other boards were read out of BIQU's own firmware
 for each (the LED channel set-up in the original Panda Status V1.0.3, the Lux
-RGB V1.0.0 and the RGB Controller V1.0.2), not guessed. An owner has run the
-original Panda Status build; the Lux and RGB Controller builds have not been run
-on that hardware yet. If you do, an issue saying
+RGB V1.0.0 and the RGB Controller V1.0.2), not guessed. Owners have run the
+original Panda Status and Panda Lux RGB builds; the RGB Controller build has not
+been run on that hardware yet. If you do, an issue saying
 how it went is very welcome. On those boards:
 
 - **Music mode** is P2-only: it needs the P2's ES8311 microphone.
@@ -426,10 +426,10 @@ sit side by side. The image must stay under 1.94 MB.
 ## Disclaimer
 
 **Unofficial**, and not made or supported by BIQU, BigTreeTech or Bambu Lab.
-Made and tested on the **Panda Status P2**. An owner reports the original Panda
-Status build works. The builds for the Panda Lux RGB and the Panda RGB
-Controller use pins read out of BIQU's own firmware for those boards, but
-**have not been run on that hardware yet** (see [Which boards](#which-boards)).
+Made and tested on the **Panda Status P2**. Owners report the original Panda
+Status and Panda Lux RGB builds work. The Panda RGB Controller build uses pins
+read out of BIQU's own firmware for that board, but **has not been run on that
+hardware yet** (see [Which boards](#which-boards)).
 
 Provided **as is**, without warranty of any kind. Installing third-party
 firmware may void your warranty and can leave a device unusable. **The authors
