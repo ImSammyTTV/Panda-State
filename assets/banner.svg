@@ -100,7 +100,7 @@
     <rect class="pill" x="-216" y="-16" width="132" height="30" rx="15"/>
     <text class="pt" x="-150" y="5" text-anchor="middle">Cool-down state</text>
     <rect class="pill" x="-72" y="-16" width="144" height="30" rx="15"/>
-    <text class="pt" x="0" y="5" text-anchor="middle">17 lighting effects</text>
+    <text class="pt" x="0" y="5" text-anchor="middle">Lighting effects</text>
     <rect class="pill" x="84" y="-16" width="132" height="30" rx="15"/>
     <text class="pt" x="150" y="5" text-anchor="middle">Open HTTP API</text>
   </g>

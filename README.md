@@ -12,11 +12,11 @@
 
 # Panda State
 
-Open replacement firmware for BIQU's Panda light boards, written for the
-**Panda Status P2**, the 25-LED light bar for Bambu Lab **P2S** and **X2D**
-printers. It does what stock does, then adds a real cool-down, dozens of
-effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open
-API.
+Open replacement firmware for BIQU's Panda light boards: the **Panda Status
+P2**, the original **Panda Status**, the **Panda Lux RGB** and the **Panda RGB
+Controller** (the last not yet tried on hardware). It does what stock does,
+then adds a real cool-down, dozens of effects, add-ons, Home Assistant,
+Klipper, updates from GitHub and an open API.
 
 ## Highlights
 
