@@ -3095,8 +3095,15 @@ static void handleUpdateChunk() {
    is let go first. Trying anyway and letting go only once it failed is what
    0.7.32 and earlier did, and each such try ran the bar down to a few hundred
    bytes free for a moment, with nothing left for the page, Wi-Fi or Home
-   Assistant to work in. */
-static const uint32_t FETCH_FREE = 80000, FETCH_BLOCK = 40000;
+   Assistant to work in.
+
+   Measured on a P2 with the short roots: a download takes 65 KB at its peak,
+   and the page asking for the status as it does takes up to 30 KB more at the
+   same moment. A P2 linked to a Bambu printer and to Home Assistant has 96 KB
+   free, so there the link is always let go first (it is 41 KB), which leaves
+   some 70 KB spare during the download; tried beside the link with 80 KB as
+   the bar here, a download with the page open went down to 3 KB. */
+static const uint32_t FETCH_FREE = 115000, FETCH_BLOCK = 40000;
 
 /**
  * An HTTP(S) GET that follows redirects. GitHub's downloads always redirect,
