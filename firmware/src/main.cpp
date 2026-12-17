@@ -49,7 +49,7 @@
 #include <esp_rom_crc.h>
 #include <PubSubClient.h>
 #include "page.h"
-#include "roots.h"
+#include "roots_bundle.h"
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
@@ -3082,7 +3082,21 @@ static void handleUpdateChunk() {
  * a firmware image from a server that could not prove who it is would be the
  * one thing worse than no update at all. The image is also checked against
  * the release's SHA256SUMS.txt before it is allowed to boot.
+ *
+ * The roots are used in the short form in roots_bundle.h (each one's name and
+ * public key, made from roots.h by tools/make_roots_bundle.py). Handing the
+ * connection the certificates themselves had it unpack all 19 on every
+ * download, some 30 KB of the 90 KB a download took; measured on a P2 at
+ * 0.7.32, with 95 KB free while the printer is linked.
  */
+
+/* What a secure download is given before it is tried beside the printer's
+   link: this much free, and this much of it in one piece. With less, the link
+   is let go first. Trying anyway and letting go only once it failed is what
+   0.7.32 and earlier did, and each such try ran the bar down to a few hundred
+   bytes free for a moment, with nothing left for the page, Wi-Fi or Home
+   Assistant to work in. */
+static const uint32_t FETCH_FREE = 80000, FETCH_BLOCK = 40000;
 
 /**
  * An HTTP(S) GET that follows redirects. GitHub's downloads always redirect,
@@ -3130,7 +3144,8 @@ struct Fetch {
     delay(300);
   }
   int begin(String url, uint32_t timeoutMs = 15000) {
-    if (holdFirst && !held && url.startsWith("https://") && prKind == PR_BAMBU && prPaired()) hold();
+    if (!held && url.startsWith("https://") && prKind == PR_BAMBU && prPaired()
+        && (holdFirst || ESP.getFreeHeap() < FETCH_FREE || ESP.getMaxAllocHeap() < FETCH_BLOCK)) hold();
     static const char *keep[] = {"Location"};
     http.useHTTP10(http10);
     for (int hop = 0; hop < 5; hop++) {
@@ -3140,7 +3155,7 @@ struct Fetch {
       const bool secure = url.startsWith("https://");
       const int hostAt = url.indexOf("://") + 3;
       host = url.substring(hostAt, url.indexOf('/', hostAt));
-      if (secure) { tls.setCACert(ROOT_CAS); tls.setHandshakeTimeout(12); }
+      if (secure) { tls.setCACertBundle(ROOT_BUNDLE); tls.setHandshakeTimeout(12); }
       http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
       http.setTimeout(timeoutMs);
       http.setUserAgent("panda-p2-firmware/" FW_VERSION);
@@ -3148,12 +3163,13 @@ struct Fetch {
       http.addHeader("Accept", "application/json, */*");
       http.collectHeaders(keep, 1);
       int code = http.GET();
-      /* Two secure sessions at once (the printer's and this one) leave too
-         little memory in one piece for checking a 4096-bit root certificate,
-         and that fails as "certificate verification failed": measured on the
-         P2 with 38 KB as the largest free block, where 80-90 KB had always
-         worked. So a secure download that cannot connect while the Bambu
-         link is up lets the link go for those few seconds and tries again.
+      /* Two secure sessions at once (the printer's and this one) can leave
+         too little memory in one piece, and that fails as "certificate
+         verification failed": measured on the P2 with 38 KB as the largest
+         free block, where 80-90 KB had always worked. The check at the top
+         keeps most of those from being tried at all; one that still cannot
+         connect while the Bambu link is up lets the link go for those few
+         seconds and tries again.
          "Up" means paired, not just connected: a link in the middle of
          reconnecting holds a handshake's worth of memory too, and checking
          prConnected alone let exactly that case fail (a live meter showing
@@ -3163,7 +3179,7 @@ struct Fetch {
         hold();
         http.end();
         tls.stop();
-        tls.setCACert(ROOT_CAS);
+        tls.setCACertBundle(ROOT_BUNDLE);
         if (!http.begin(tls, url)) return -100;
         http.addHeader("Accept", "application/json, */*");
         http.collectHeaders(keep, 1);
