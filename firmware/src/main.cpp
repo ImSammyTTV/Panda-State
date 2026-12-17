@@ -48,6 +48,8 @@
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 #include <PubSubClient.h>
+#include <esp_private/panic_internal.h>
+#include <riscv/rvruntime-frames.h>
 #include "page.h"
 #include "roots_bundle.h"
 
@@ -214,6 +216,117 @@ static void logAppendTo(String &out) {
 }
 
 static void handleLog();   // with loop(), below: it reads most of the firmware's state
+
+/* ---------------------------------------------------- crash record -- */
+
+/**
+ * What the chip was doing when it fell over, kept in the same kind of memory as the log and written
+ * into the log at the next start: the kind of fault, the address of the instruction, the code
+ * addresses on the stack that lead back to it, the task, and how much memory was free just before.
+ * The report keeps showing the last one until the power is cut.
+ *
+ * The addresses mean something only beside the build they came from: that build's firmware.elf and
+ * riscv32-esp-elf-addr2line turn them into function names and lines. The stack is not unwound (the
+ * chip keeps no frame pointers): every word on it that points into code is taken, so a few of the
+ * addresses can be left over from earlier calls.
+ *
+ * The framework's handler is wrapped (-Wl,--wrap=esp_panic_handler in platformio.ini): this runs
+ * first and hands on to it, which prints to the serial port and restarts as it always did. It runs
+ * with the chip in an unknown state, perhaps with the flash unreadable, so it is kept in RAM, calls
+ * only what is in RAM or ROM too, and does nothing but copy numbers.
+ */
+static const uint32_t CRASH_MAGIC = 0x43524833;   // changed whenever the record below changes shape, so an old one is not misread
+static const uint32_t CRASH_STACK = 24;           // enough to see past the dozen or so calls the C++ runtime makes when memory runs out in "new"
+struct CrashRecord {
+  uint32_t magic;
+  uint32_t have;                    // 0 none; 1 written by the handler, not yet in the log; 2 in the log, kept for the report
+  uint32_t kind, cause, pc, ra, sp, value;
+  uint32_t stack[CRASH_STACK], stackCount;
+  char task[16];
+  char build[40];                   // the build it happened in: the addresses are that build's, whatever is installed when the report is read
+  uint32_t start;                   // which start it happened in, by the log's count
+  uint32_t uptime, freeHeap, lowestHeap, largestBlock;   // noted by the loop once a second, so up to a second old
+};
+RTC_NOINIT_ATTR static CrashRecord crashRecord;
+static CrashRecord crashNote;       // the loop's once-a-second figures, copied in by the handler: writing them straight into the record would write over the last crash's
+
+extern "C" void __real_esp_panic_handler(panic_info_t *info);
+extern "C" void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+  CrashRecord &r = crashRecord;
+  if (r.magic == CRASH_MAGIC && r.have != 1) {   // the first fault only: one inside this handler would otherwise write over it
+    r.have = 1;
+    const RvExcFrame *f = (const RvExcFrame *)info->frame;
+    r.kind = g_panic_abort ? (uint32_t)PANIC_EXCEPTION_ABORT : (uint32_t)info->exception;
+    r.pc = f ? (uint32_t)f->mepc : (uint32_t)info->addr;
+    r.cause = f ? (uint32_t)f->mcause : 0;
+    r.ra = f ? (uint32_t)f->ra : 0;
+    r.sp = f ? (uint32_t)f->sp : 0;
+    r.value = f ? (uint32_t)f->mtval : 0;
+    r.uptime = crashNote.uptime; r.freeHeap = crashNote.freeHeap; r.lowestHeap = crashNote.lowestHeap; r.largestBlock = crashNote.largestBlock;
+    r.start = crashNote.start;
+    for (uint32_t i = 0; i < sizeof r.build; i++) r.build[i] = crashNote.build[i];
+    uint32_t n = 0;
+    /* Only within the chip's data memory, and only words that point into the program (flash or RAM code). */
+    if (r.sp >= 0x3FC80000u && r.sp < 0x3FCE0000u && !(r.sp & 3)) {
+      const uint32_t *p = (const uint32_t *)r.sp;
+      for (uint32_t i = 0; i < 768 && (uint32_t)(p + i) < 0x3FCE0000u && n < CRASH_STACK; i++) {
+        const uint32_t v = p[i];
+        const bool code = (v >= 0x42000000u && v < 0x42800000u) || (v >= 0x40380000u && v < 0x403E0000u);
+        if (code && !(v & 1) && v != r.pc && v != r.ra && (n == 0 || r.stack[n - 1] != v)) r.stack[n++] = v;
+      }
+    }
+    r.stackCount = n;
+    const TaskHandle_t task = xTaskGetCurrentTaskHandle();
+    const char *name = task ? pcTaskGetName(task) : nullptr;
+    for (uint32_t i = 0; i < sizeof r.task; i++) r.task[i] = name && i < sizeof r.task - 1 ? name[i] : 0;
+  }
+  __real_esp_panic_handler(info);
+}
+
+static const char *crashKind(uint32_t kind) {
+  static const char *KINDS[] = {"debug trap", "interrupt watchdog", "task watchdog", "abort", "fault"};
+  return kind < 5 ? KINDS[kind] : "unknown";
+}
+
+/* The record as two lines of text, for the log and for the report. */
+static void crashText(char *first, size_t firstSize, char *second, size_t secondSize) {
+  CrashRecord &r = crashRecord;
+  r.task[sizeof r.task - 1] = 0;
+  for (char *c = r.task; *c; c++) if (*c < 32 || *c > 126) *c = '?';
+  r.build[sizeof r.build - 1] = 0;
+  for (char *c = r.build; *c; c++) if (*c < 32 || *c > 126) *c = '?';
+  if (r.stackCount > CRASH_STACK) r.stackCount = CRASH_STACK;
+  snprintf(first, firstSize, "%s (cause %lu) at %08lx, called from %08lx, value %08lx, build %s, task %s, %lu:%02lu:%02lu after start %lu, free memory %lu, lowest %lu, largest block %lu",
+           crashKind(r.kind), (unsigned long)r.cause, (unsigned long)r.pc, (unsigned long)r.ra, (unsigned long)r.value, r.build[0] ? r.build : "?", r.task[0] ? r.task : "?",
+           (unsigned long)(r.uptime / 3600), (unsigned long)(r.uptime / 60 % 60), (unsigned long)(r.uptime % 60), (unsigned long)r.start,
+           (unsigned long)r.freeHeap, (unsigned long)r.lowestHeap, (unsigned long)r.largestBlock);
+  size_t at = 0;
+  second[0] = 0;
+  for (uint32_t i = 0; i < r.stackCount && at + 10 < secondSize; i++) at += snprintf(second + at, secondSize - at, "%s%08lx", i ? " " : "", (unsigned long)r.stack[i]);
+}
+
+/* At the start: a record the handler left goes into the log. After a power cut the memory holds noise and is cleared. */
+static void crashBegin() {
+  CrashRecord &r = crashRecord;
+  if (r.magic != CRASH_MAGIC || r.have > 2) { memset(&r, 0, sizeof r); r.magic = CRASH_MAGIC; }
+  if (r.have == 1) {
+    char first[288], second[CRASH_STACK * 9 + 4];
+    crashText(first, sizeof first, second, sizeof second);
+    /* In pieces: a line of the log holds 176 characters. */
+    char *cut = strstr(first, ", task ");
+    if (cut) { *cut = 0; cut += 2; }
+    logLine("Crash record: %s", first);
+    if (cut) logLine("Crash record: %s", cut);
+    /* Twelve addresses to a line, for the same reason. */
+    char *rest = strlen(second) > 12 * 9 ? second + 12 * 9 : nullptr;
+    if (rest) rest[-1] = 0;
+    logLine("Crash record: stack %s", second[0] ? second : "(nothing readable)");
+    if (rest) { logLine("Crash record: stack %s", rest); rest[-1] = ' '; }
+    r.have = 2;
+  }
+  crashNote.start = logStore.starts;
+  strlcpy(crashNote.build, BUILD_ID, sizeof crashNote.build);
+}
 
 static const char *resetText(esp_reset_reason_t why) {
   switch (why) {
@@ -4734,6 +4847,7 @@ void setup() {
     logLine("---- Start %lu: Panda State %s (%s), %s, slot %s, free memory %u", (unsigned long)logStore.starts, BUILD_ID, BOARD_ID,
             resetText(esp_reset_reason()), running ? running->label : "?", (unsigned)ESP.getFreeHeap());
   }
+  crashBegin();
   prefs.begin("panda", false);
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
   loadConfig();
@@ -4826,6 +4940,20 @@ void setup() {
     server.send(200, "text/plain", hex);
   });
   server.on("/api/log", HTTP_GET, handleLog);
+#ifdef CRASH_TEST
+  /* Only in a build made with -DCRASH_TEST, never in a release: falls over on purpose, to check the crash record. */
+  server.on("/api/crashtest", HTTP_POST, []() {
+    const String kind = server.arg("kind");
+    server.send(200, "text/plain", "falling over: " + kind);
+    delay(300);
+    if (kind == "forget") { crashRecord.have = 0; return; }   // so a crash made on purpose is not left in a bar's report
+    if (kind == "abort") abort();
+    if (kind == "memory") for (;;) { volatile char *p = new char[8000]; p[0] = 1; }   // until there is none left, which ends in abort()
+    if (kind == "stuck") { noInterrupts(); for (;;) {} }                              // the interrupt watchdog
+    volatile int *nowhere = nullptr;
+    *nowhere = 1;
+  });
+#endif
   server.on("/api/addonfile", HTTP_POST, handleAddonFile);
   server.on("/api/ap", HTTP_POST, handleAp);
   server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
@@ -4957,6 +5085,12 @@ static void handleLog() {
   const uint32_t up = millis() / 1000;
   out += String("Up: ") + (up / 86400) + " d " + (up / 3600 % 24) + " h " + (up / 60 % 60) + " min; last start: " + resetText(esp_reset_reason()) + "; starts in this log: " + logStore.starts + "\n";
   out += String("Memory: free ") + ESP.getFreeHeap() + ", lowest " + ESP.getMinFreeHeap() + ", largest block " + ESP.getMaxAllocHeap() + "\n";
+  if (crashRecord.have == 2) {
+    char first[288], second[CRASH_STACK * 9 + 4];
+    crashText(first, sizeof first, second, sizeof second);
+    out += String("Last crash: ") + first + "\n";
+    out += String("Last crash, stack: ") + second + "\n";
+  }
   {
     nvs_stats_t st;
     if (nvs_get_stats(NULL, &st) == ESP_OK) out += String("Settings store: ") + st.used_entries + " of " + st.total_entries + " entries used, " + st.free_entries + " free; last save " + (cfgSaveOk ? "ok" : "failed") + "\n";
@@ -4996,6 +5130,7 @@ void loop() {
   static uint32_t lastWatchAt = 0;
   if (millis() - lastWatchAt >= 1000) {
     lastWatchAt = millis();
+    crashNote.uptime = millis() / 1000; crashNote.freeHeap = ESP.getFreeHeap(); crashNote.lowestHeap = ESP.getMinFreeHeap(); crashNote.largestBlock = ESP.getMaxAllocHeap();
     trackState();
     logWatch();
     watchTrial();
