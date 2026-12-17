@@ -4947,8 +4947,11 @@ static void handleLog() {
   {
     JsonDocument doc;
     configToJson(doc);
+    /* Into a string of its own: writing JSON straight into one empties it first, and every line above was lost from the report that way (0.7.14 to 0.7.32). */
+    String settings;
+    serializeJson(doc, settings);
     out += "Settings: ";
-    serializeJson(doc, out);
+    out += settings;
     out += "\n";
   }
   out += "\n---- What happened, oldest first (kept across restarts, not across a power cut)\n";
