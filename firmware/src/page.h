@@ -85,8 +85,7 @@ details.card[open]>summary{margin-bottom:12px}
 /* The theme switch is an icon (half disc for Auto, sun, moon): the word took more room in the header than the choice deserves. */
 .thm{flex:none;width:30px;height:30px;padding:0;display:grid;place-items:center;color:var(--t2)}.thm svg{width:16px;height:16px}
 /* A select that sits among pill buttons takes their shape, so the row reads as one set of controls rather than a form field beside two buttons. */
-select.pill{width:auto;max-width:100%;height:34px;border:0;border-radius:999px;background-color:rgba(var(--ink),.09);padding:0 34px 0 14px;font-size:13px;appearance:none;-webkit-appearance:none;cursor:pointer;
-background-image:linear-gradient(45deg,transparent 50%,var(--t2) 50%),linear-gradient(135deg,var(--t2) 50%,transparent 50%);background-position:calc(100% - 18px) 15px,calc(100% - 13px) 15px;background-size:5px 5px;background-repeat:no-repeat}
+select.pill{width:auto;max-width:100%;height:34px;border:0;border-radius:999px;background-color:rgba(var(--ink),.09);padding:0 36px 0 14px;font-size:13px;cursor:pointer;background-position:right 12px center;background-size:14px 14px}
 select.pill:hover{background-color:rgba(var(--ink),.17)}
 /* The store's pop-up: the page behind is blurred, so the question is the only thing to look at. */
 .modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fadein .15s ease-out}
@@ -284,19 +283,19 @@ body.instate .str.open{border:0;background:none}
 body.instate .str.open .strh{flex-wrap:wrap;padding:0;gap:16px}
 body.instate .str.open .nmb{order:-1;flex-basis:100%;pointer-events:none}
 body.instate .str.open .nmb>:not(.sw){display:none}
-body.instate .str.open .sw{display:grid;flex:1;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;height:auto;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-body.instate .str.open .sw i{height:30px;border-radius:4px}
+body.instate .str.open .strh .sw{display:grid;flex:1;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;height:auto;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+body.instate .str.open .strh .sw i{height:30px;border-radius:4px}
 body.instate .str.open .swt{display:inline-flex}
 body.instate .str.open .strb{padding:18px 0 0}
-.fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields .f:nth-child(n+3){grid-column:1/-1}
-.fields .f:nth-child(-n+2) .fl{display:none}
+.strb .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.strb .fields .f:nth-child(n+3){grid-column:1/-1}
+.strb .fields .f:nth-child(-n+2) .fl{display:none}
 .cf{height:64px;border-radius:16px;background:var(--card);padding:0 14px;gap:12px}.cf i{width:34px;height:34px}.cf .hx{display:none}
 .cfd{display:flex;flex-direction:column;gap:2px;min-width:0}.cfd b{font-size:14px;font-weight:600}.cfd span{font-size:12px;color:var(--t2)}
 .fx .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .chips button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;text-transform:capitalize}
 .chips button[aria-pressed=true]{background:var(--text);color:var(--bg)}.chips .all{border-style:dashed;background:none;text-transform:none}
 .fx select{display:none}.fx.showall select{display:block}
-.fields .f:nth-child(n+5){display:none}.fields .f:nth-child(4){flex-direction:row;align-items:center;gap:14px}.fields .f:nth-child(4) .fl{font-size:14px;font-weight:500;width:60px}.rng{flex:1}
+.strb .fields .f:nth-child(n+5){display:none}.strb .fields .f:nth-child(4){flex-direction:row;align-items:center;gap:14px}.strb .fields .f:nth-child(4) .fl{font-size:14px;font-weight:500;width:60px}.rng{flex:1}
 .sq{box-shadow:0 0 18px -6px currentColor}
 body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolute;right:4px;top:58px}body.instate .swl{display:none}
 .lrows{display:block;margin-top:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
@@ -305,6 +304,46 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 .lrow select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .sfoot{margin-top:16px;flex-direction:column;align-items:stretch}.sfoot .stnote{display:none}.sfoot .try{order:-1;height:52px;border-radius:16px;font-size:15px}.sfoot select.copy{width:100%;height:44px}
 }
+/* Kinds of error, inside the Error row. */
+.kinds{margin-top:18px}.klist{margin-top:12px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.krow{display:flex;align-items:center;gap:14px;min-height:58px;padding:6px 12px;border-top:1px solid var(--line)}.krow:first-child{border-top:0}
+.kic{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);display:grid;place-items:center;color:var(--t2)}
+.kic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.krow .nm b{font-size:14px}.krow .ds{font-size:12.5px}
+.krow .sw{flex:none;display:grid;grid-template-columns:repeat(25,4px);gap:2px;height:7px;margin:0}.krow .sw i{border-radius:1.5px}
+.kc{position:relative;flex:none;width:18px;height:18px}.kc input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.kc i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--line)}
+.kfx{flex:none;width:140px;height:36px;border-radius:10px}
+.kuse{display:none;margin-left:auto;font-size:12.5px;color:var(--t2)}
+.krow.off .sw,.krow.off .kc,.krow.off .kfx{display:none}.krow.off .kuse{display:block}.krow.off .nm b{color:var(--t2)}
+.knote{margin-top:10px;font-size:12.5px;color:var(--t2)}
+.sfoot select.trykind{width:auto;height:40px;border-radius:12px;border:1px solid var(--line);background-color:transparent;font-weight:600}
+@media(max-width:560px){.krow{flex-wrap:wrap;gap:10px 12px;padding:10px 12px}.krow .sw{display:none}.krow .nm{flex-basis:calc(100% - 110px)}.krow .kc{margin-left:52px}.krow .kfx{flex:1;width:auto}
+.krow.off .kuse{margin-left:52px}.sfoot select.trykind{width:100%;height:44px}}
+/* The Printer section: the paired printer first, then the connection, then what happens after a print. */
+.prcard{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.prcard .kic{width:42px;height:42px;border-radius:12px;color:var(--text)}.prcard .kic svg{width:20px;height:20px}.prcard .nm b{font-size:17px}
+.prcard .capdot{flex:none}.prcard .capdot[data-s=""]{display:none}
+.prstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 22px}.prstats:empty{display:none}
+.pst{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.pst span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--t2)}
+.pst b{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14.5px;font-weight:600}
+.pst i{flex:none;width:12px;height:12px;border-radius:50%;border:1px solid var(--line)}
+.prf{margin-top:12px}.prf input,.prf select{height:40px;border-radius:12px;background-color:var(--bg)}
+.unit{display:flex;align-items:center;gap:8px;max-width:220px}.unit input{flex:1;min-width:0}.unit em{font-style:normal;font-size:13px;color:var(--t2)}
+.prf .f button{align-self:flex-start;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
+#fold-printer .sfoot{margin-top:14px;margin-bottom:22px}#fold-printer .lkhead{margin-top:0}
+.prsw{margin-top:16px}.srow2{display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 14px;border-top:1px solid var(--line);cursor:pointer}.srow2:first-child{border-top:0}
+.sfoot{flex-wrap:nowrap}.sfoot .stnote{min-width:0}
+@media(max-width:560px){.prstats{grid-template-columns:repeat(2,minmax(0,1fr))}.prf{grid-template-columns:minmax(0,1fr)}.sfoot{flex-wrap:wrap}#fold-printer .sfoot{flex-direction:row}#fold-printer .sfoot button{flex:1}}
+/* A switch drawn on a button, for settings that save the moment they change. */
+.swb{position:relative;flex:none;width:38px;height:22px;padding:0;border-radius:999px;background:#2A2F3A}.swb:hover{background:#343a46}
+.swb::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.swb[aria-checked=true],.swb[aria-checked=true]:hover{background:#3BA3FF}.swb[aria-checked=true]::after{transform:translateX(16px)}
+.hab{grid-template-columns:repeat(6,minmax(0,1fr))}.hab .f:nth-child(1){grid-column:span 4}.hab .f:nth-child(2){grid-column:span 2}.hab .f:nth-child(n+3){grid-column:span 2}
+#fold-ha .sfoot{margin-top:14px;margin-bottom:22px}
+@media(max-width:560px){.hab{grid-template-columns:minmax(0,1fr)}.hab .f:nth-child(n){grid-column:auto}#fold-ha .sfoot{flex-direction:row}#fold-ha .sfoot button{flex:1}}
+/* Every dropdown has the same arrow, drawn here rather than left to the browser, with the same gap from the edge. */
+select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9B2C1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:16px 16px}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -381,23 +420,33 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 
 <details class="card" id="fold-printer">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="tt"><h2>Printer</h2><span class="sum" id="prsum"></span></span><i class="chev"></i></summary>
-  <div class="sub" id="prstate"></div>
-  <div class="line"><label for="prtype">Printer</label><select id="prtype" style="width:220px"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></div>
-  <div class="line" id="klrow" hidden><input class="grow" id="klhost" type="text" placeholder="Klipper address, e.g. 192.168.1.60 or mainsail.local" autocomplete="off"><input id="klport" type="text" inputmode="numeric" placeholder="7125" style="width:80px"><input class="grow" id="klkey" type="password" placeholder="Moonraker API key, if it asks for one" autocomplete="off"></div>
-  <div class="line" id="bbrow"><input class="grow" id="prip" type="text" placeholder="Printer address, e.g. 192.168.1.50" autocomplete="off"><input class="grow" id="prsn" type="text" placeholder="Serial number" autocomplete="off"><input class="grow" id="prcode" type="password" placeholder="Access code" autocomplete="off"></div>
-  <div class="line"><button class="go" id="pair">Pair</button><button id="unpair">Unpair</button><span class="sub" id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
-  <div class="line"><label for="cmin">After a print, cooling for</label><input id="cmin" type="text" inputmode="numeric" style="width:64px"><label for="cbed">minutes and until the bed is at</label><input id="cbed" type="text" inputmode="numeric" style="width:64px"><label>&deg;C</label><button id="coolsave">Save</button></div>
-  <div class="line"><label class="tog"><input type="checkbox" id="pauseerr"> Show Error when the printer pauses for a problem (Bambu Lab; a pause you press stays Paused)</label></div>
-  <div class="line"><label class="tog"><input type="checkbox" id="doorend"> After a print, go back to idle as soon as the printer's door is opened (printers with a door sensor)</label></div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="nm"><b id="prname"></b><span class="ds" id="prline"></span></span><i class="capdot" id="prdot"></i></div>
+  <div class="prstats" id="prstats"></div>
+  <div class="sub" id="prstate" hidden></div>
+  <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
+  <div class="fields prf"><label class="f"><span class="fl">Printer</span><select id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></label></div>
+  <div class="fields prf" id="bbrow"><label class="f"><span class="fl">Address</span><input id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></label><label class="f"><span class="fl">Serial number</span><input id="prsn" type="text" autocomplete="off" spellcheck="false"></label><label class="f"><span class="fl">Access code</span><input id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"></label></div>
+  <div class="fields prf" id="klrow" hidden><label class="f"><span class="fl">Moonraker address</span><input id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></label><label class="f"><span class="fl">Port</span><input id="klport" type="text" inputmode="numeric" placeholder="7125"></label><label class="f"><span class="fl">API key</span><input id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></label></div>
+  <div class="sfoot"><span class="stnote"></span><button id="unpair">Unpair</button><button class="go" id="pair">Pair</button></div>
+  <div class="lkhead"><b>After a print</b><span>How long Cooling lasts before the bar shows Ready.</span></div>
+  <div class="fields prf"><label class="f"><span class="fl">Cool for at least</span><span class="unit"><input id="cmin" type="text" inputmode="numeric"><em>minutes</em></span></label><label class="f"><span class="fl">And until the bed is at</span><span class="unit"><input id="cbed" type="text" inputmode="numeric"><em>&deg;C</em></span></label><div class="f"><span class="fl">&nbsp;</span><button id="coolsave">Save</button></div></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Error when the printer pauses for a problem</b><span class="ds">Bambu Lab only. A pause you press yourself stays Paused.</span></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2"><span class="nm"><b>Back to idle when the door opens</b><span class="ds">After a print, on printers with a door sensor.</span></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
   <div class="msg" id="prmsg"></div>
 </details>
 
 <details class="card" id="fold-ha">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
-  <div class="upd"><div class="grow"><b id="hatitle">…</b><div class="sub" id="hasub"></div></div><button id="haon"></button></div>
-  <div class="line"><input class="grow" id="hahost" type="text" placeholder="MQTT broker address, e.g. 192.168.1.10" autocomplete="off"><input id="haport" type="text" inputmode="numeric" placeholder="1883" style="width:80px"></div>
-  <div class="line"><input class="grow" id="hauser" type="text" placeholder="User name (if the broker has one)" autocomplete="off"><input class="grow" id="hapass" type="password" placeholder="Password (leave empty to keep)" autocomplete="new-password"><input id="haprefix" type="text" placeholder="homeassistant" style="width:150px" title="Discovery prefix"><button class="go" id="hasave">Save</button></div>
-  <div class="sub" style="margin-top:10px">With MQTT discovery the bar appears in Home Assistant by itself: a light (on, off, brightness, colour, effect; pick &ldquo;Follow the printer&rdquo; to hand it back), what it is showing, the print&rsquo;s progress and its Wi-Fi signal. An automation can also send <code>{"state":"printing","progress":42}</code> to <code id="hatopic"></code><code>/state/set</code>.</div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><button class="swb" id="haon" role="switch" aria-checked="false" aria-label="Home Assistant"></button></div>
+  <div class="lkhead" style="margin-top:22px"><b>Broker</b><span>The MQTT broker your Home Assistant uses.</span></div>
+  <div class="fields prf hab"><label class="f"><span class="fl">Address</span><input id="hahost" type="text" placeholder="e.g. 192.168.1.10" autocomplete="off"></label><label class="f"><span class="fl">Port</span><input id="haport" type="text" inputmode="numeric" placeholder="1883"></label>
+    <label class="f"><span class="fl">User name</span><input id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></label><label class="f"><span class="fl">Password</span><input id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"></label><label class="f"><span class="fl">Discovery prefix</span><input id="haprefix" type="text" placeholder="homeassistant"></label></div>
+  <div class="sfoot"><span class="stnote"></span><button class="go" id="hasave">Save</button></div>
+  <div class="lkhead"><b>In Home Assistant</b><span>The bar appears by itself, under MQTT devices.</span></div>
+  <div class="klist prsw" style="margin-top:12px">
+    <div class="srow2"><span class="nm"><b>A light</b><span class="ds">On, off, brightness, colour and effect. Pick &ldquo;Follow the printer&rdquo; to hand it back.</span></span></div>
+    <div class="srow2"><span class="nm"><b>Sensors</b><span class="ds">What the bar is showing, the print&rsquo;s progress and its Wi-Fi signal.</span></span></div>
+    <div class="srow2"><span class="nm"><b>Set it from an automation</b><span class="ds">Send <code>{"state":"printing","progress":42}</code> to <code id="hatopic"></code><code>/state/set</code></span></span></div>
+  </div>
   <div class="msg" id="hamsg"></div>
 </details>
 
@@ -474,6 +523,28 @@ function buildPresets(){
     $('undo').onclick=async()=>{busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){for(const n of STATES)ROWS[n].set(before[n]);$('cfgmsg').textContent='Put back as it was.';}};});
 }
 /* One state's row. Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
+/* Kinds of error (1.0): a Bambu printer says what went wrong, and each kind can have its own colour and effect. Speed, brightness and timing stay Error's. */
+const KINDS=[['plate','A problem on the build plate','Spaghetti, something left on it, a bad first layer','<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'],
+  ['filament','Filament or the AMS','Ran out, tangled, or stuck in the AMS','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.5v6.5"/>'],
+  ['printer','The printer itself','A heater, fan or motor fault','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/>']];
+function errorKinds(s,row,q,speed){
+  const ek=s.config.errorKinds,wrap=document.createElement('div');wrap.className='kinds';
+  wrap.innerHTML='<div class="lkhead"><b>Kinds of error</b><span>Bambu printers say what went wrong. Give a kind its own look, or leave it on the one above.</span></div><div class="klist">'
+    +KINDS.map(([k,t,d,ic])=>'<div class="krow" data-k="'+k+'"><label class="swt"><input type="checkbox" role="switch" aria-label="Own look for '+t.toLowerCase()+'"><i></i></label><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24">'+ic+'</svg></span><span class="nm"><b>'+t+'</b><span class="ds">'+d+'</span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><label class="kc" title="Colour"><input type="color" aria-label="'+t+' colour"><i></i></label><select class="kfx" aria-label="'+t+' effect">'+s.effects.map(e=>'<option value="'+e+'">'+fxName(e,'error')+'</option>').join('')+'</select><span class="kuse">Uses the error look above</span></div>').join('')
+    +'</div><div class="knote">Any other error uses the look above. Klipper only says when the printer itself has a fault.</div>';
+  q('.sfoot').before(wrap);
+  q('.sfoot .copy').insertAdjacentHTML('beforebegin','<select class="trykind" aria-label="Try a kind of error on the bar"><option value="">Try a kind</option>'+KINDS.map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>');
+  const tk=q('.trykind');tk.onchange=()=>{const k=tk.value;tk.value='';if(k)post('/api/preview',{state:'error',kind:k,progress:60,seconds:8});};
+  const rows=[...wrap.querySelectorAll('.krow')];
+  const paintK=()=>rows.forEach(r=>{const [on,col]=r.querySelectorAll('input'),fx=r.querySelector('.kfx'),sw=r.querySelector('.sw');
+    r.classList.toggle('off',!on.checked);r.querySelector('.kc i').style.background=col.value;lookStrip(sw,fx.value,col.value,null);sw.sim=lookSim({colour:col.value,colour2:null,effect:fx.value,speed:+speed.value});});
+  rows.forEach(r=>{const k=r.dataset.k,o=ek[k]||{},[on,col]=r.querySelectorAll('input'),fx=r.querySelector('.kfx');
+    on.checked=!!o.on;col.value=(o.colour||'#ff0000').toLowerCase();fx.value=o.effect||'flash';
+    const save=async(one)=>{busy=Date.now();paintK();if(row.paintRow)row.paintRow();const r2=await post('/api/config',{errorKinds:{[k]:one}});$('cfgmsg').textContent=r2.ok?'Saved':(r2.message||'Not saved');};
+    on.onchange=()=>save({on:on.checked});col.oninput=paintK;col.onchange=()=>save({colour:col.value});fx.onchange=()=>save({effect:fx.value});});
+  row.kindsPaint=paintK;
+  row.kindsOn=()=>{const n=rows.filter(r=>r.querySelector('input').checked).length;return n?' \u00b7 '+(n===1?'one kind has its own look':(n===2?'two':'three')+' kinds have their own look'):'';};
+}
 function stateRow(s,name){
   const look=s.config.states[name],row=document.createElement('div');row.className='str';
   const then=name==='idle'||name==='offline'?'dark':'idle',FIVE=['fill','solid','breathe','chase','rainbow'];
@@ -486,10 +557,11 @@ function stateRow(s,name){
     +'<div class="f fx"><span class="fl">Effect</span><span class="chips"></span><select aria-label="'+name+' effect"></select></div>'
     +'<div class="f"><span class="fl">Speed</span><span class="rng"><input type="range" min="1" max="100" aria-label="'+name+' speed"><b></b></span></div>'
     +'<div class="f"><span class="fl">Brightness</span><span class="rng"><input type="range" min="0" max="100" step="5" aria-label="'+name+' brightness"><b></b></span></div>'
-    +'<div class="f"><span class="fl">Show it for</span><select class="lim" aria-label="How long '+name+' is shown">'+lims.sort((a,b)=>a-b).map(m=>'<option value="'+m+'">'+(m?(m>=60&&m%60===0?m/60+(m===60?' hour':' hours'):m+' minutes')+', then '+then:'As long as it lasts')+'</option>').join('')+'</select></div>'
+    +'<div class="f"><span class="fl">Show it for</span><select class="lim" aria-label="How long '+name+' is shown">'+lims.sort((a,b)=>a-b).map(m=>'<option value="'+m+'">'+(m?(m>=60&&m%60===0?m/60+(m===60?' hour':' hours'):m+(m===1?' minute':' minutes'))+', then '+then:'As long as it lasts')+'</option>').join('')+'</select></div>'
     +'</div><div class="lrows"><label class="lrow"><span>Brightness</span><b class="lvv"></b><select class="lvsel" aria-label="'+name+' brightness">'+[0,100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,5].map(v=>'<option value="'+v+'">'+(v?v+'%':'The bar\u2019s own')+'</option>').join('')+'</select></label><label class="lrow"><span>Show it for</span><b class="limv"></b><select class="limsel" aria-label="How long '+name+' is shown"></select></label></div><div class="sfoot"><span class="stnote">'+NOTES[name]+'</span><select class="copy" aria-label="Copy this look to another state"><option value="">Copy to another state</option>'+STATES.filter(n=>n!==name).map(n=>'<option value="'+n+'">'+cap(n)+'</option>').join('')+'</select><button class="go try">Try on the bar</button></div></div>';
   const q=c=>row.querySelector(c),lvsel=q('.lvsel'),limsel=q('.limsel'),on=q('.swt input'),nmb=q('.nmb'),sw=q('.sw'),ds=q('.ds'),dots=q('.dots').children,body=q('.strb'),cfs=row.querySelectorAll('.cf');
   const [colour,colour2]=[...row.querySelectorAll('.cf input')],fx=q('.fx select'),chips=q('.chips'),[speed,level]=[...row.querySelectorAll('.rng input')],limit=q('.lim'),copy=q('.copy');
+  if(name==='error'&&s.config.errorKinds)errorKinds(s,row,q,speed);
   for(const e of s.effects){const o=document.createElement('option');o.value=e;o.textContent=fxName(e,name);fx.appendChild(o);}
   limsel.innerHTML=q('.lim').innerHTML;
   colour.value=look.colour.toLowerCase();colour2.value=look.colour2.toLowerCase();fx.value=look.effect;speed.value=look.speed;level.value=look.level||0;limit.value=String(look.limit||0);on.checked=look.on!==false;
@@ -501,12 +573,12 @@ function stateRow(s,name){
   const paint=()=>{const bg=fx.value==='fill'&&!own,c2=bg?'#1A1D25':colour2.value;
     lookStrip(sw,fx.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:fx.value,speed:+speed.value});
     ds.textContent=!on.checked?'Skipped: '+(INSTEAD[name]==='dark'?'the bar goes dark':'shows the '+INSTEAD[name]+' look instead')
-      :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'');
+      :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'')+(row.kindsOn?row.kindsOn():'');
     row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=c2;
     cfs[0].querySelector('i').style.background=colour.value;cfs[0].querySelector('.hx').textContent=colour.value.toUpperCase();
     cfs[1].querySelector('i').style.background=c2;cfs[1].querySelector('.hx').textContent=bg?'Not set':colour2.value.toUpperCase();
     q('.c2l').textContent=fx.value==='fill'?'Behind the fill':'Second colour';q('.c1s').textContent=fx.value==='fill'?'The filled part':'The main colour';q('.c2s').textContent=fx.value==='fill'?'Behind the fill':'For two-colour effects';
-    speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
+    if(row.kindsPaint)row.kindsPaint();speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
     lvsel.value=String(level.value);q('.lvv').textContent=+level.value?level.value+'%':'The bar\u2019s own';limsel.value=limit.value;q('.limv').textContent=limit.selectedOptions[0].textContent.replace(/,.*/,'');level.nextSibling.textContent=+level.value?level.value+'%':'The bar\u2019s';paintChips();};
   const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
   colour.onchange=()=>save({colour:colour.value});fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
@@ -520,7 +592,7 @@ function stateRow(s,name){
   nmb.onclick=()=>{if(row.classList.contains('open')){shut();return;}
     for(const n in ROWS)if(n!==name)ROWS[n].shut();row.classList.add('open');body.hidden=false;nmb.setAttribute('aria-expanded','true');
     if(phone.matches){document.body.classList.add('instate');$('pt').textContent=cap(name);$('pts').textContent=NOTES[name];$('back').textContent='Looks';$('back').hidden=false;document.querySelector('.ptitle').appendChild(swt);window.scrollTo(0,0);}};
-  sw.classList.add('live');sw.repaint=paint;
+  sw.classList.add('live');sw.repaint=paint;row.paintRow=paint;
   ROWS[name]={colour,shut,set(o){if(o.colour)colour.value=o.colour.toLowerCase();if(o.colour2){colour2.value=o.colour2.toLowerCase();own=true;}if(o.effect)fx.value=o.effect;if(o.speed)speed.value=o.speed;paint();}};
   paint();return row;
 }
@@ -741,10 +813,10 @@ function simTick(now){
   const dt=simLast?Math.min(0.1,(now-simLast)/1000):0.033;simLast=now;
   /* Each state's card plays its look as the bar would, from a copy of the bar's own effects. */
   if($('fold-looks').open)document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(!sw.sim)return;const px=sw.sim(now/1000,dt);
-    [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background='rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
+    [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background=c[0]+c[1]+c[2]<15?'':'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
   if(!$('fold-addons').open)return;
   document.querySelectorAll('#storelist .sw[data-f]').forEach(sw=>{const sim=SIMS[sw.dataset.f];if(!sim)return;const px=sim(now/1000,dt);if(!px)return;
-    [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background='rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
+    [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background=c[0]+c[1]+c[2]<15?'':'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
 }
 requestAnimationFrame(simTick);
 openStore();
@@ -876,7 +948,7 @@ $('factory').onclick=()=>ask({title:'Reset all settings?',sub:'Clears everything
 function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
 $('prtype').onchange=showPrType;
 let haOn=false;
-function paintHa(){$('haon').textContent=haOn?'On':'Off';$('haon').className=haOn?'go':'';}
+function paintHa(){$('haon').setAttribute('aria-checked',haOn?'true':'false');}
 async function saveHa(){busy=Date.now();const body={on:haOn,host:$('hahost').value.trim(),port:+($('haport').value||1883),user:$('hauser').value.trim(),prefix:$('haprefix').value.trim()||'homeassistant'};if($('hapass').value)body.password=$('hapass').value;
   const r=await post('/api/ha',body);$('hamsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('hapass').value='';else{haOn=last&&last.homeAssistant?last.homeAssistant.on:false;paintHa();}}
 $('haon').onclick=()=>{haOn=!haOn;paintHa();saveHa();};
@@ -950,6 +1022,7 @@ async function tick(){
     :s.source==='printer'?(s.printer.model||'The printer')+', paired and talking'
     :s.printer.paired?'Not hearing from the printer'+(s.printer.error?': '+s.printer.error:'')
     :'Not paired with a printer, and no controller is speaking';
+  if(s.state==='error'&&s.source==='printer'&&s.printer.errorKind){const k=KINDS.find(x=>x[0]===s.printer.errorKind);if(k)$('said').textContent=k[1]+(s.printer.model?' \u00b7 '+s.printer.model:'');}
   $('clock').textContent=s.clock.known?'The bar makes it '+s.clock.now+(s.clock.dark?' · dark spell on now':''):'The bar has not got the time from the internet yet, so the schedule is waiting';
   $('pinst').textContent=$('state').textContent;$('pinpct').textContent=$('pct').textContent;
   last=s; renderAddons(s); renderUpdate(s); renderWifi(s);
@@ -977,7 +1050,12 @@ async function tick(){
    $('lookssum').textContent=(match?'The '+match+' look':'Your own colours')+(offs.length?' \u00b7 '+offs.join(', ')+' skipped':'');}
   const sc=s.config.schedule;
   $('schedsum').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'Off';
-  $('prsum').textContent=$('prstate').textContent;
+  {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
+   $('prname').textContent=p.paired?nm:'No printer paired';$('prdot').dataset.s=!p.paired?'':p.connected?'ok':'bad';
+   $('prline').textContent=!p.paired?'Pair one below and the bar follows its prints.':p.connected?'Connected at '+p.ip:'Paired with '+p.ip+', not connected'+(p.error?': '+p.error:'');
+   const f=p.filament,tiles=p.paired&&p.connected?[['Printer says',st||'\u2014'],['Bed',p.bed!==undefined?Math.round(p.bed)+'\u00b0C':'\u2014'],['Filament',f?'<i style="background:'+esc(f.colour)+'"></i>'+esc(f.type||'Filament')+(f.loaded?'':', last used'):'None loaded'],['Address',esc(p.ip)]]:[];
+   const html=tiles.map(t=>'<div class="pst"><span>'+t[0]+'</span><b>'+t[1]+'</b></div>').join('');if(html!==$('prstats').dataset.h){$('prstats').dataset.h=html;$('prstats').innerHTML=html;}
+   $('prsum').textContent=!p.paired?'Not paired':nm+(p.connected?(st?' \u00b7 '+st.toLowerCase():'')+(p.bed!==undefined?' \u00b7 bed '+Math.round(p.bed)+'\u00b0':''):' \u00b7 not connected');}
   $('wifisum').textContent=$('wifititle').textContent+(s.ap.up?' · hotspot on':'');
   if(s.hostname){if(document.activeElement!==$('hostname')&&Date.now()-busy>3000)$('hostname').value=s.hostname;
     const h='http://'+s.hostname+'.local';if(Date.now()-busy>5000)$('hosthint').innerHTML='<a href="'+h+'">'+h+'</a>'+(s.hostname!==s.hostnameDefault?' · empty and Save puts back '+s.hostnameDefault:'');}
