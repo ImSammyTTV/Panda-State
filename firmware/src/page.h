@@ -361,6 +361,12 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .wfj{grid-template-columns:repeat(2,minmax(0,1fr))}#fold-wifi .sfoot{margin-top:14px;margin-bottom:22px}#fold-wifi .msg:empty{display:none}
 .unit.wide{max-width:none}#hosthint a{color:var(--text)}
 @media(max-width:560px){.wfj{grid-template-columns:minmax(0,1fr)}#fold-wifi .sfoot{flex-direction:row}#fold-wifi .sfoot button{flex:1}}
+/* The ready-made look in use. */
+.pre{transition:border-color .2s,box-shadow .2s}.pre.on{border-color:#3BA3FF;box-shadow:0 0 0 1px #3BA3FF inset}
+.pa{flex:none;display:flex;align-items:center;gap:8px}
+.inuse{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:999px;background:rgba(59,163,255,.16);color:#7CC4FF;font-size:11.5px;font-weight:600;white-space:nowrap}.pa{flex-direction:column;align-items:flex-end;gap:2px}.pre .pa .undo{height:auto;padding:0 2px;border:0;background:none;font-size:12px;font-weight:500;color:var(--t2);text-decoration:underline}.pre .pa .undo:hover{color:var(--text)}
+.inuse svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -537,14 +543,28 @@ const LOOKS={Classic:{idle:'#DCE3EE',preparing:'#C77DFF',printing:'#3BA3FF',paus
   Quiet:{idle:'#6B7382',preparing:'#A9B2C1',printing:'#DCE3EE',paused:'#A9B2C1',finished:'#F2F4F8',cooling:'#A9B2C1',ready:'#F2F4F8',error:'#FF5A5A',offline:'#2A2F3A'}};
 const ROWS={};
 function buildPresets(){
-  $('presets').innerHTML=Object.entries(LOOKS).map(([n,c])=>'<div class="pre"><span class="pn"><b>'+n+'</b><span class="pd" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(k=>'<i style="background:'+c[k]+'"></i>').join('')+'</span></span><button data-look="'+n+'" aria-label="Apply the '+n+' look">Apply</button></div>').join('');
-  $('presets').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const L=LOOKS[b.dataset.look],before={},states={};
-    for(const n of STATES){before[n]={colour:ROWS[n].colour.value};states[n]={colour:L[n]};}
-    busy=Date.now();const r=await post('/api/config',{states});
-    if(!r.ok){$('cfgmsg').textContent=r.message||'Not saved';return;}
-    for(const n of STATES)ROWS[n].set({colour:L[n]});
-    $('cfgmsg').innerHTML='Colours set from '+b.dataset.look+'.<button id="undo">Undo</button>';
-    $('undo').onclick=async()=>{busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){for(const n of STATES)ROWS[n].set(before[n]);$('cfgmsg').textContent='Put back as it was.';}};});
+  $('presets').innerHTML=Object.entries(LOOKS).map(([n,c])=>'<div class="pre" data-look="'+n+'"><span class="pn"><b>'+n+'</b><span class="pd" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(k=>'<i style="background:'+c[k]+'"></i>').join('')+'</span></span><span class="pa"></span></div>').join('');
+}
+async function applyLook(name){
+  const L=LOOKS[name],before={},states={};
+  for(const n of STATES){before[n]={colour:ROWS[n].colour.value};states[n]={colour:L[n]};}
+  busy=Date.now();const r=await post('/api/config',{states});
+  if(!r.ok){$('cfgmsg').textContent=r.message||'Not saved';return;}
+  for(const n of STATES)ROWS[n].set({colour:L[n]});
+  undoLook={name,before};markPresets();
+}
+/* The ready-made look the colours match now, if any, is marked on its card, with Undo there just after it was applied. Read from the colours, so it is right after a reload and goes as soon as a colour is changed by hand. */
+let undoLook=null;
+function markPresets(){
+  const cur=n=>(ROWS[n]?ROWS[n].colour.value:'').toLowerCase();
+  const inUse=Object.keys(LOOKS).find(k=>STATES.every(n=>cur(n)===LOOKS[k][n].toLowerCase()));
+  if(undoLook&&undoLook.name!==inUse)undoLook=null;
+  $('presets').querySelectorAll('.pre').forEach(p=>{const n=p.dataset.look,on=n===inUse;p.classList.toggle('on',on);
+    const want=on?'on'+(undoLook?'u':''):'off';if(p.dataset.m===want)return;p.dataset.m=want;
+    p.querySelector('.pa').innerHTML=on?'<span class="inuse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>In use</span>'+(undoLook?'<button class="undo">Undo</button>':'')
+      :'<button class="apply" aria-label="Apply the '+n+' look">Apply</button>';
+    const a=p.querySelector('.apply');if(a)a.onclick=()=>applyLook(n);
+    const u=p.querySelector('.undo');if(u)u.onclick=async()=>{const before=undoLook.before;busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){undoLook=null;for(const k of STATES)ROWS[k].set(before[k]);markPresets();}else $('cfgmsg').textContent=r2.message||'Not saved';};});
 }
 /* One state's row. Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
 /* Kinds of error (1.0): a Bambu printer says what went wrong, and each kind can have its own colour and effect. Speed, brightness and timing stay Error's. */
@@ -605,7 +625,7 @@ function stateRow(s,name){
     if(row.kindsPaint)row.kindsPaint();speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
     lvsel.value=String(level.value);q('.lvv').textContent=+level.value?level.value+'%':'The bar\u2019s own';limsel.value=limit.value;q('.limv').textContent=limit.selectedOptions[0].textContent.replace(/,.*/,'');level.nextSibling.textContent=+level.value?level.value+'%':'The bar\u2019s';paintChips();};
   const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-  colour.onchange=()=>save({colour:colour.value});fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
+  colour.onchange=()=>{save({colour:colour.value});markPresets();};fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
   level.onchange=()=>save({level:+level.value});limit.onchange=()=>save({limit:+limit.value});on.onchange=()=>save({on:on.checked});
   lvsel.onchange=()=>{level.value=lvsel.value;level.onchange();};limsel.onchange=()=>{limit.value=limsel.value;limit.onchange();};
   speed.oninput=paint;level.oninput=paint;colour.oninput=paint;colour2.oninput=()=>{own=true;paint();};
@@ -622,7 +642,7 @@ function stateRow(s,name){
 }
 function build(s){
   built=true;
-  $('rows').innerHTML='';buildPresets();for(const name of STATES)$('rows').appendChild(stateRow(s,name));
+  $('rows').innerHTML='';buildPresets();for(const name of STATES)$('rows').appendChild(stateRow(s,name));markPresets();
   for(const o of ['GRB','RGB','BRG','BGR','RBG','GBR']){const e=document.createElement('option');e.value=e.textContent=o;$('order').appendChild(e);}
   $('order').value=s.config.order; $('rev').checked=s.config.reversed;$('glow').checked=GLOW=s.config.glow!==false; $('bri').value=s.config.brightness;
   $('prtype').value=s.printer.type||'bambu'; showPrType();
