@@ -2754,6 +2754,8 @@ static bool readBody(JsonDocument &doc) {
   return true;
 }
 
+static void groupStatusJson(JsonDocument &doc);   // bars kept in step, below
+static void groupChanged(JsonVariantConst doc);
 static void handleStatus() {
   JsonDocument doc;
   doc["firmware"] = FW_NAME;
@@ -2807,6 +2809,7 @@ static void handleStatus() {
   doc["state"] = ST_NAMES[state];
   doc["source"] = haManual && source != SRC_PREVIEW ? "homeassistant" : SRC_NAMES[source];
   doc["lightOff"] = (bool)haOff;
+  groupStatusJson(doc);
   doc["said"] = ST_NAMES[current];
   doc["progress"] = fill;
   doc["previewing"] = source == SRC_PREVIEW;
@@ -2966,7 +2969,444 @@ static void handleConfig() {
   saveConfig();
   // Say so when the store refused it: the change works now but would be gone after a restart.
   if (!cfgSaveOk) { logLine("  not saved: the settings store is full"); return sendResult(false, "Changed, but the bar could not save it: it will be lost on a restart"); }
+  groupChanged(doc.as<JsonVariantConst>());
   sendResult(true);
+}
+
+/* ------------------------------------------------- bars kept in step -- */
+
+/*
+ * Bars kept in step (1.0). Bars on one network can be linked, and then a
+ * change to how they look, made on any of them, reaches all the others.
+ * There is no bar in charge: each keeps the whole list of the group and
+ * sends its own changes straight to every other member.
+ *
+ * What is shared is how the bar looks and behaves (SHARED_KEYS). What
+ * belongs to one bar never travels: its Wi-Fi, its printer pairing, its
+ * board and LED strip, its hotspot, Home Assistant and name.
+ *
+ * Every change carries groupRev, the time it was made (seconds since 1970,
+ * or one more than the last when the clock is not set), and a bar takes
+ * only a change newer than what it has. So a change sent twice, or one
+ * that crosses another on the way, settles on the newest everywhere. A bar
+ * that was off or unreachable is sent it again until it answers, and every
+ * few minutes each bar asks the others whether they have anything newer,
+ * which catches what retries missed (a sender that restarted, say).
+ *
+ * The network work is done by groupTask; the settings are only ever read
+ * and changed from the main loop, as the web handlers do, under groupLock
+ * for what the two share.
+ */
+static const int GROUP_MAX = 8;
+static const char *SHARED_KEYS[] = {"brightness", "glow", "mode", "music", "states", "errorKinds", "schedule", "time", "addon", "cool"};
+struct Peer {
+  char id[14]; char name[33]; char ip[16];
+  bool tellList;   // owes this bar the group's member list
+  bool tellLook;   // owes this bar the shared settings
+  uint32_t retryAt; uint32_t seenAt; uint8_t fails; char why[48];
+};
+static Peer peers[GROUP_MAX];
+static int peerCount = 0;
+static SemaphoreHandle_t groupLock = nullptr;
+static uint32_t groupRev = 0;
+static bool sharedDirty = false;
+static uint32_t sharedDirtyAt = 0;
+static String sharedBody;           // what the task sends: {"from","rev","shared"}
+static String pulledBody;           // newer settings the task fetched, for the main loop to apply
+/* Asked of the task by the page: find bars, add one, take one out, leave. */
+enum GroupJob : uint8_t { GJ_NONE, GJ_ADD, GJ_REMOVE, GJ_LEAVE };
+static volatile GroupJob groupJob = GJ_NONE;
+static char groupJobArg[40];
+static char groupMsg[96] = "";
+static volatile bool barScanWanted = false, barScanning = false;
+static bool barScanDone = false;
+struct FoundBar { char id[14]; char name[33]; char ip[16]; char version[24]; };
+static FoundBar foundBars[12];
+static int foundCount = 0;
+
+static const char *barId() {
+  static char id[14] = "";
+  if (!id[0]) snprintf(id, sizeof id, "panda_%06x", (uint32_t)(ESP.getEfuseMac() >> 24) & 0xFFFFFF);
+  return id;
+}
+static void groupLockTake() { xSemaphoreTake(groupLock, portMAX_DELAY); }
+static void groupLockGive() { xSemaphoreGive(groupLock); }
+
+static void groupSave() {
+  JsonDocument doc;
+  JsonArray list = doc.to<JsonArray>();
+  for (int i = 0; i < peerCount; i++) { JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip; }
+  String text; serializeJson(doc, text);
+  prefs.putString("grp", text);
+  prefs.putUInt("grprev", groupRev);
+}
+static void groupLoad() {
+  groupLock = xSemaphoreCreateMutex();
+  groupRev = prefs.getUInt("grprev", 0);
+  JsonDocument doc;
+  if (deserializeJson(doc, prefs.getString("grp", "[]"))) return;
+  for (JsonObject p : doc.as<JsonArray>()) {
+    if (peerCount >= GROUP_MAX) break;
+    Peer &n = peers[peerCount++];
+    memset(&n, 0, sizeof n);
+    strlcpy(n.id, p["id"] | "", sizeof n.id); strlcpy(n.name, p["name"] | "", sizeof n.name); strlcpy(n.ip, p["ip"] | "", sizeof n.ip);
+  }
+}
+static int peerAt(const char *id) { for (int i = 0; i < peerCount; i++) if (!strcmp(peers[i].id, id)) return i; return -1; }
+static uint32_t nextRev(uint32_t atLeast = 0) {
+  const time_t now = time(nullptr);
+  uint32_t r = now > 1700000000 ? (uint32_t)now : 0;
+  return max(r, max(groupRev, atLeast) + 1);
+}
+static void sharedToJson(JsonVariant out) {
+  JsonDocument all;
+  configToJson(all);
+  for (const char *k : SHARED_KEYS) if (!all[k].isNull()) out[k] = all[k];
+}
+/* A shared setting was changed on this bar: the others are told once it has been quiet for a moment, so a slider dragged across sends one change, not fifty. */
+static void groupChanged(JsonVariantConst doc) {
+  if (!peerCount) return;
+  bool shared = false;
+  for (const char *k : SHARED_KEYS) if (!doc[k].isNull()) shared = true;
+  if (!shared) return;
+  groupRev = nextRev();
+  prefs.putUInt("grprev", groupRev);
+  sharedDirty = true;
+  sharedDirtyAt = millis();
+}
+/* Settings from another bar in the group, newer than this bar's: applied whole or not at all, saved, and not passed on (the bar that made the change tells everyone itself). */
+static bool groupApply(JsonVariantConst shared, uint32_t rev, const char *from) {
+  if (rev <= groupRev) return false;
+  JsonDocument before;
+  configToJson(before);
+  if (const char *error = applyConfig(shared)) { applyConfig(before.as<JsonVariantConst>()); logLine("Group: settings from %s refused: %s", from, error); return false; }
+  saveConfig();
+  groupRev = rev;
+  prefs.putUInt("grprev", groupRev);
+  logLine("Group: settings from %s", from);
+  return true;
+}
+/* From the main loop, once a second. */
+static void groupLoop() {
+  if (sharedDirty && millis() - sharedDirtyAt > 1500) {
+    sharedDirty = false;
+    JsonDocument doc;
+    doc["from"] = barId(); doc["rev"] = groupRev;
+    sharedToJson(doc["shared"].to<JsonObject>());
+    String body; serializeJson(doc, body);
+    groupLockTake();
+    sharedBody = body;
+    for (int i = 0; i < peerCount; i++) { peers[i].tellLook = true; peers[i].retryAt = 0; }
+    groupLockGive();
+  }
+  String pulled;
+  groupLockTake(); pulled = pulledBody; pulledBody = ""; groupLockGive();
+  if (pulled.length()) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, pulled)) groupApply(doc["shared"], doc["rev"] | 0u, doc["name"] | "another bar");
+  }
+}
+
+/* --- what the bars say to each other --- */
+static void groupMembersJson(JsonArray list, const char *leaving = nullptr) {
+  JsonObject me = list.add<JsonObject>();
+  me["id"] = barId(); me["name"] = hostName; me["ip"] = WiFi.localIP().toString();
+  for (int i = 0; i < peerCount; i++) {
+    if (leaving && !strcmp(peers[i].id, leaving)) continue;
+    JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip;
+  }
+}
+/* GET /api/group: who this bar is, its group, and its shared settings with their time. */
+static void handleGroupGet() {
+  JsonDocument doc;
+  doc["id"] = barId(); doc["name"] = hostName; doc["version"] = FW_VERSION; doc["rev"] = groupRev;
+  groupLockTake();
+  JsonArray list = doc["members"].to<JsonArray>();
+  for (int i = 0; i < peerCount; i++) { JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip; }
+  groupLockGive();
+  sharedToJson(doc["shared"].to<JsonObject>());
+  sendJson(200, doc);
+}
+/* POST /api/group/join from another bar: here is the group now. A list without this bar in it, or an empty one, unlinks it. */
+static void handleGroupJoin() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  JsonArrayConst list = doc["members"].as<JsonArrayConst>();
+  bool inIt = false;
+  for (JsonVariantConst m : list) if (!strcmp(m["id"] | "", barId())) inIt = true;
+  groupLockTake();
+  const int was = peerCount;
+  peerCount = 0;
+  if (inIt) for (JsonVariantConst m : list) {
+    const char *id = m["id"] | "";
+    if (!*id || !strcmp(id, barId()) || peerCount >= GROUP_MAX) continue;
+    Peer &n = peers[peerCount++];
+    memset(&n, 0, sizeof n);
+    strlcpy(n.id, id, sizeof n.id); strlcpy(n.name, m["name"] | "", sizeof n.name); strlcpy(n.ip, m["ip"] | "", sizeof n.ip);
+    n.seenAt = millis();
+  }
+  groupSave();
+  groupLockGive();
+  logLine(peerCount ? "Group: now with %d other bar%s" : "Group: unlinked", peerCount, peerCount == 1 ? "" : "s");
+  (void)was;
+  JsonDocument out;
+  out["ok"] = true; out["id"] = barId(); out["name"] = hostName;
+  sendJson(200, out);
+}
+/* POST /api/group/sync from another bar: shared settings, taken if newer. */
+static void handleGroupSync() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const char *from = doc["from"] | "";
+  groupLockTake();
+  const int at = peerAt(from);
+  char name[33] = "";
+  if (at >= 0) { strlcpy(name, peers[at].name, sizeof name); peers[at].seenAt = millis(); }
+  groupLockGive();
+  if (at < 0) return sendResult(false, "This bar is not in a group with that one");
+  groupApply(doc["shared"], doc["rev"] | 0u, name[0] ? name : from);
+  JsonDocument out;
+  out["ok"] = true; out["rev"] = groupRev;
+  sendJson(200, out);
+}
+/* POST /api/group from the page: {add:"address"}, {remove:"id"} or {leave:true}. The asking is done by groupTask; the page follows it in /api/status. */
+static void handleGroup() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (groupJob != GJ_NONE) return sendResult(false, "Still busy with the last one");
+  if (!doc["add"].isNull()) {
+    String host = doc["add"].as<String>(); host.trim();
+    if (host.startsWith("http://")) host.remove(0, 7);
+    while (host.endsWith("/")) host.remove(host.length() - 1);
+    if (!host.length() || host.length() >= sizeof groupJobArg) return sendResult(false, "Give the bar's address, e.g. 192.168.1.50");
+    if (peerCount >= GROUP_MAX) return sendResult(false, "A group holds up to 9 bars");
+    strlcpy(groupJobArg, host.c_str(), sizeof groupJobArg);
+    snprintf(groupMsg, sizeof groupMsg, "Asking %s\xe2\x80\xa6", groupJobArg);
+    groupJob = GJ_ADD;
+  } else if (!doc["remove"].isNull()) {
+    strlcpy(groupJobArg, doc["remove"] | "", sizeof groupJobArg);
+    if (peerAt(groupJobArg) < 0) return sendResult(false, "That bar is not in the group");
+    strlcpy(groupMsg, "Unlinking\xe2\x80\xa6", sizeof groupMsg);
+    groupJob = GJ_REMOVE;
+  } else if (doc["leave"].as<bool>()) {
+    if (!peerCount) return sendResult(false, "This bar is not linked with any other");
+    strlcpy(groupMsg, "Leaving the group\xe2\x80\xa6", sizeof groupMsg);
+    groupJob = GJ_LEAVE;
+  } else {
+    return sendResult(false, "Send add, remove or leave");
+  }
+  sendResult(true);
+}
+/* GET /api/bars: other Panda State bars on the network. The first call starts looking ({scanning:true}); ?again looks afresh. */
+static void handleBars() {
+  if (server.hasArg("again") || !barScanDone) { if (!barScanning) { barScanDone = false; barScanWanted = true; } }
+  JsonDocument doc;
+  if (!barScanDone) { doc["scanning"] = true; return sendJson(200, doc); }
+  JsonArray list = doc["bars"].to<JsonArray>();
+  groupLockTake();
+  for (int i = 0; i < foundCount; i++) {
+    JsonObject b = list.add<JsonObject>();
+    b["id"] = foundBars[i].id; b["name"] = foundBars[i].name; b["ip"] = foundBars[i].ip; b["version"] = foundBars[i].version;
+    b["inGroup"] = peerAt(foundBars[i].id) >= 0;
+  }
+  groupLockGive();
+  sendJson(200, doc);
+}
+static void groupStatusJson(JsonDocument &doc) {
+  doc["id"] = barId();
+  JsonObject g = doc["group"].to<JsonObject>();
+  g["rev"] = groupRev;
+  g["busy"] = groupJob != GJ_NONE;
+  g["message"] = groupMsg;
+  JsonArray list = g["members"].to<JsonArray>();
+  groupLockTake();
+  for (int i = 0; i < peerCount; i++) {
+    const Peer &p = peers[i];
+    JsonObject m = list.add<JsonObject>();
+    m["id"] = p.id; m["name"] = p.name; m["ip"] = p.ip;
+    m["inStep"] = !p.tellLook && !p.tellList && !p.fails;
+    if (p.seenAt) m["seen"] = (millis() - p.seenAt) / 1000;
+    if (p.fails) m["why"] = p.why;
+  }
+  groupLockGive();
+}
+
+/* --- the task that does the talking --- */
+static int groupHttp(const char *ip, const char *path, const String *body, String &reply) {
+  WiFiClient net;
+  HTTPClient http;
+  http.setConnectTimeout(3000);
+  http.setTimeout(5000);
+  if (!http.begin(net, String("http://") + ip + path)) return -1;
+  int code;
+  if (body) { http.addHeader("Content-Type", "application/json"); code = http.POST(*body); }
+  else code = http.GET();
+  if (code == 200) reply = http.getString();
+  http.end();
+  return code;
+}
+static void groupWhy(Peer &p, int code) {
+  if (code < 0) strlcpy(p.why, "Not answering", sizeof p.why);
+  else if (code == 404) strlcpy(p.why, "Needs Panda State 1.0", sizeof p.why);
+  else snprintf(p.why, sizeof p.why, "Answered %d", code);
+}
+/* The bars announce themselves as _panda-state._tcp; finding one by its id also mends an address DHCP has changed. */
+static int groupFind() {
+  const int n = MDNS.queryService("panda-state", "tcp");
+  int kept = 0;
+  FoundBar seen[12];
+  for (int i = 0; i < n && kept < 12; i++) {
+    const String id = MDNS.txt(i, "id");
+    if (!id.length() || id == barId()) continue;
+    FoundBar &b = seen[kept++];
+    strlcpy(b.id, id.c_str(), sizeof b.id);
+    strlcpy(b.name, MDNS.txt(i, "name").length() ? MDNS.txt(i, "name").c_str() : MDNS.hostname(i).c_str(), sizeof b.name);
+    strlcpy(b.ip, MDNS.IP(i).toString().c_str(), sizeof b.ip);
+    strlcpy(b.version, MDNS.txt(i, "ver").c_str(), sizeof b.version);
+  }
+  groupLockTake();
+  memcpy(foundBars, seen, sizeof(FoundBar) * kept);
+  foundCount = kept;
+  for (int i = 0; i < kept; i++) { const int at = peerAt(seen[i].id); if (at >= 0) strlcpy(peers[at].ip, seen[i].ip, sizeof peers[at].ip); }
+  groupLockGive();
+  return kept;
+}
+static String groupListBody(const char *leaving = nullptr, bool empty = false) {
+  JsonDocument doc;
+  doc["from"] = barId();
+  JsonArray list = doc["members"].to<JsonArray>();
+  if (!empty) groupMembersJson(list, leaving);
+  String body; serializeJson(doc, body);
+  return body;
+}
+static void groupDoAdd() {
+  String reply;
+  const int code = groupHttp(groupJobArg, "/api/group", nullptr, reply);
+  JsonDocument them;
+  if (code == 404) { snprintf(groupMsg, sizeof groupMsg, "The bar at %s needs Panda State 1.0 first", groupJobArg); return; }
+  if (code != 200 || deserializeJson(them, reply)) { snprintf(groupMsg, sizeof groupMsg, "No Panda State bar answered at %s", groupJobArg); return; }
+  const char *id = them["id"] | "";
+  if (!strcmp(id, barId())) { strlcpy(groupMsg, "That is this bar", sizeof groupMsg); return; }
+  if (peerAt(id) >= 0) { snprintf(groupMsg, sizeof groupMsg, "%s is already in the group", them["name"] | id); return; }
+  /* A bar already linked with others would leave them believing it is still theirs: it is unlinked there first. */
+  for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) if (peerAt(m["id"] | "") < 0) {
+    snprintf(groupMsg, sizeof groupMsg, "%s is linked with other bars: unlink it on its own page first", them["name"] | id);
+    return;
+  }
+  groupLockTake();
+  Peer &n = peers[peerCount++];
+  memset(&n, 0, sizeof n);
+  strlcpy(n.id, id, sizeof n.id); strlcpy(n.name, them["name"] | "", sizeof n.name);
+  IPAddress ip;
+  strlcpy(n.ip, ip.fromString(groupJobArg) ? groupJobArg : (them["ip"] | groupJobArg), sizeof n.ip);
+  n.seenAt = millis();
+  for (int i = 0; i < peerCount; i++) peers[i].tellList = true;   // everyone hears of the new member
+  groupSave();
+  groupLockGive();
+  /* The new bar takes this bar's settings, whatever the time on its own: the change is dated after both. */
+  groupRev = nextRev(them["rev"] | 0u);
+  sharedDirty = true; sharedDirtyAt = millis() - 2000;
+  snprintf(groupMsg, sizeof groupMsg, "Linked with %s. It takes this bar's looks now.", n.name);
+  logLine("Group: added %s (%s)", n.name, n.ip);
+}
+static void groupDoRemove(bool leave) {
+  groupLockTake();
+  Peer copy[GROUP_MAX];
+  const int count = peerCount;
+  memcpy(copy, peers, sizeof(Peer) * count);
+  groupLockGive();
+  String reply;
+  if (leave) {
+    const String body = groupListBody(barId());   // the group as it will be: everyone but this bar
+    for (int i = 0; i < count; i++) groupHttp(copy[i].ip, "/api/group/join", &body, reply);
+    groupLockTake(); peerCount = 0; groupSave(); groupLockGive();
+    strlcpy(groupMsg, "This bar is no longer linked", sizeof groupMsg);
+    logLine("Group: left");
+    return;
+  }
+  groupLockTake();
+  const int at = peerAt(groupJobArg);
+  if (at < 0) { groupLockGive(); groupMsg[0] = 0; return; }
+  Peer gone = peers[at];
+  for (int i = at; i < peerCount - 1; i++) peers[i] = peers[i + 1];
+  peerCount--;
+  for (int i = 0; i < peerCount; i++) peers[i].tellList = true;
+  groupSave();
+  groupLockGive();
+  const String empty = groupListBody(nullptr, true);
+  groupHttp(gone.ip, "/api/group/join", &empty, reply);   // if it is off, it will find out when it next asks
+  snprintf(groupMsg, sizeof groupMsg, "%s is no longer linked", gone.name);
+  logLine("Group: removed %s", gone.name);
+}
+static void groupTask(void *) {
+  uint32_t pulledAt = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(300));
+    if (WiFi.status() != WL_CONNECTED) continue;
+    if (barScanWanted) { barScanWanted = false; barScanning = true; groupFind(); barScanning = false; barScanDone = true; }
+    switch (groupJob) {
+      case GJ_ADD: groupDoAdd(); groupJob = GJ_NONE; break;
+      case GJ_REMOVE: groupDoRemove(false); groupJob = GJ_NONE; break;
+      case GJ_LEAVE: groupDoRemove(true); groupJob = GJ_NONE; break;
+      default: break;
+    }
+    /* What each member is owed, one at a time, with a growing wait for one that does not answer. */
+    for (int i = 0; i < GROUP_MAX; i++) {
+      groupLockTake();
+      if (i >= peerCount || (!peers[i].tellList && !peers[i].tellLook) || (int32_t)(millis() - peers[i].retryAt) < 0) { groupLockGive(); continue; }
+      char ip[16], id[14];
+      strlcpy(ip, peers[i].ip, sizeof ip); strlcpy(id, peers[i].id, sizeof id);
+      const bool list = peers[i].tellList;
+      const String body = list ? groupListBody() : sharedBody;
+      groupLockGive();
+      String reply;
+      const int code = groupHttp(ip, list ? "/api/group/join" : "/api/group/sync", &body, reply);
+      groupLockTake();
+      const int at = peerAt(id);
+      if (at >= 0) {
+        Peer &p = peers[at];
+        if (code == 200) { if (list) p.tellList = false; else p.tellLook = false; p.fails = 0; p.why[0] = 0; p.seenAt = millis(); }
+        else { if (p.fails < 250) p.fails++; groupWhy(p, code); p.retryAt = millis() + min(30000u * p.fails, 300000u); }
+      }
+      const bool lost = at >= 0 && peers[at].fails == 3;
+      groupLockGive();
+      if (lost) groupFind();   // its address may have changed
+    }
+    /* Every few minutes: has any member something newer? Also what tells a bar it has been taken out while it was off. */
+    if (peerCount && millis() - pulledAt > 180000) {
+      pulledAt = millis();
+      groupLockTake();
+      Peer copy[GROUP_MAX];
+      const int count = peerCount;
+      memcpy(copy, peers, sizeof(Peer) * count);
+      groupLockGive();
+      for (int i = 0; i < count; i++) {
+        String reply;
+        const int code = groupHttp(copy[i].ip, "/api/group", nullptr, reply);
+        JsonDocument them;
+        groupLockTake();
+        const int at = peerAt(copy[i].id);
+        if (at >= 0) {
+          if (code == 200) { peers[at].seenAt = millis(); if (!peers[at].tellLook && !peers[at].tellList) { peers[at].fails = 0; peers[at].why[0] = 0; } }
+          else if (!peers[at].fails) { peers[at].fails = 1; groupWhy(peers[at], code); peers[at].retryAt = millis() + 30000; }
+        }
+        groupLockGive();
+        if (code != 200 || deserializeJson(them, reply)) continue;
+        if (strcmp(them["id"] | "", copy[i].id)) continue;   // someone else at that address now
+        /* That bar no longer counts this one in its group (this one was taken out while it was off): it goes from this bar's list too. Not while it is still owed the list, which is how a newly added bar is told. */
+        bool listsMe = false;
+        for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) if (!strcmp(m["id"] | "", barId())) listsMe = true;
+        if (!listsMe) {
+          groupLockTake();
+          const int at = peerAt(copy[i].id);
+          if (at >= 0 && !peers[at].tellList) { for (int j = at; j < peerCount - 1; j++) peers[j] = peers[j + 1]; peerCount--; groupSave(); logLine("Group: %s no longer has this bar", copy[i].name); }
+          groupLockGive();
+          continue;
+        }
+        if ((them["rev"] | 0u) > groupRev) { groupLockTake(); pulledBody = reply; groupLockGive(); }
+      }
+    }
+  }
 }
 
 /* Try a look for a few seconds without it being taken for the printer's state. */
@@ -3107,6 +3547,9 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
+{"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
+{"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
+{"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}. ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
@@ -5221,6 +5664,8 @@ void setup() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
   xTaskCreate(onlineTask, "online", 14336, nullptr, 1, &taskOnline);
+  groupLoad();
+  xTaskCreate(groupTask, "group", 8192, nullptr, 1, nullptr);
   haLock = xSemaphoreCreateMutex();
   haLoad();
   if (haOn) haStart();
@@ -5278,6 +5723,11 @@ void setup() {
   server.on("/api/update", HTTP_POST, handleUpdateApi);
   server.on("/api/ha", HTTP_POST, handleHa);
   server.on("/api/hostname", HTTP_POST, handleHostName);
+  server.on("/api/group", HTTP_GET, handleGroupGet);
+  server.on("/api/group", HTTP_POST, handleGroup);
+  server.on("/api/group/join", HTTP_POST, handleGroupJoin);
+  server.on("/api/group/sync", HTTP_POST, handleGroupSync);
+  server.on("/api/bars", HTTP_GET, handleBars);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
   server.onNotFound([]() { sendResult(false, "Not found"); });
   server.begin();
@@ -5288,6 +5738,11 @@ void setup() {
   MDNS.begin(hostName);
   mdns_instance_name_set(hostName);
   MDNS.addService("http", "tcp", 80);
+  /* How bars find each other for a group: who this one is, under its own name, so a renamed or same-named bar is still told apart. */
+  MDNS.addService("panda-state", "tcp", 80);
+  MDNS.addServiceTxt("panda-state", "tcp", "id", barId());
+  MDNS.addServiceTxt("panda-state", "tcp", "name", (const char *)hostName);
+  MDNS.addServiceTxt("panda-state", "tcp", "ver", FW_VERSION);
 }
 
 /* The other names (stock's, and "pandastatus") are delegated hosts, which
@@ -5609,6 +6064,7 @@ void loop() {
     watchTrial();
     keepOtherNames();
     trackPrinter();
+    groupLoop();
     /* The filament in use, remembered (and kept across restarts) so it can still be shown once the printer has unloaded it. */
     if (printerFresh()) {
       const int tray = filLoadedTray();
