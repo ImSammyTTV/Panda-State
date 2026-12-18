@@ -448,6 +448,11 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .cpk.sheet{left:0;right:0;bottom:0;top:auto;width:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .cpk.sheet .cpsv{height:190px}
 .cpk.sheet .cpsws{gap:8px}
+/* Half a screen: Music sensitivity keeps its label beside its buttons when the line breaks, and the four tiles stay one row until two by two fits better. */
+.sensgrp{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.stat{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:820px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.sensgrp{flex:1 1 100%}body:not(.music) #moderow .sensgrp{display:none}}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -461,7 +466,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
   <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" data-go="fold-fw">Choose the board</button></div>
   <div class="bar" id="bar"></div>
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
-  <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
+  <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
   <div class="sub" id="mic"></div>
   <div class="sub" id="btnhelp" style="margin-top:10px">Button on the bar: press once for the next Music sensitivity, twice to switch mode, hold five seconds for the setup Wi-Fi network.</div>
 </section>
