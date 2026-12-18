@@ -306,9 +306,13 @@ way: the copy can be put back any time.
   downloads what the bar is doing, its settings and a log of recent events
   (0.7.14 and later). The log survives a restart or a crash, not a power cut.
   After a crash it also says where in the firmware the bar fell over, so the
-  fault can be traced.
+  fault can be traced. It also says what the LEDs are showing and what decided
+  it, what is in the other slot, the chip, the printer's model and what it last
+  said, why Wi-Fi last dropped, and how much memory and stack each part has had
+  to spare.
   It holds no Wi-Fi name or password, access code, serial number or Home
-  Assistant login. Attach it to a [new issue](https://github.com/ImSammyTTV/Panda-State/issues/new).
+  Assistant login: the printer is named by its model, worked out from the
+  first three characters of its serial, which say nothing else. Attach it to a [new issue](https://github.com/ImSammyTTV/Panda-State/issues/new).
 - **Updates are checked.** Downloads must match the release's SHA256 checksum,
   and HTTPS is checked against built-in root certificates, never skipped.
 - **Stock's settings are never written**, so going back to stock finds

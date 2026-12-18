@@ -207,6 +207,15 @@ static void logAppendTo(String &out) {
 
 static void handleLog();   // with loop(), below: it reads most of the firmware's state
 
+/* The tasks the firmware starts, kept so the report can say how close each has come to the end of its stack:
+   running out of stack is a crash that otherwise looks like any other. */
+static TaskHandle_t taskPrinter = nullptr, taskOnline = nullptr, taskAudio = nullptr, taskHa = nullptr;
+
+/* Why Wi-Fi last dropped, as the driver gave it, and how many times it has since the start. Written from the
+   Wi-Fi event task; the loop only reads them. */
+static volatile uint8_t wifiLastReason = 0;
+static volatile uint16_t wifiDropCount = 0;
+
 /* ---------------------------------------------------- crash record -- */
 
 /**
@@ -2331,6 +2340,11 @@ static void startWifi() {
   WiFi.setHostname(boardHost());   // the name stock used, so the router sees the same device. Before mode(): the name is only taken up when the mode changes
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  static bool watching = false;
+  if (!watching) {
+    watching = true;
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wifiLastReason = info.wifi_sta_disconnected.reason; wifiDropCount = wifiDropCount + 1; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  }
   loadAp();
   wifiSsid = prefs.getString("ssid", "");
   wifiPass = prefs.getString("pass", "");
@@ -2980,7 +2994,7 @@ static void handleAddon() {
 /* What the bar can be asked to do, for anyone writing something to talk to it. */
 static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmware for BIQU Panda Status P2, Panda Status, Panda Lux RGB and Panda RGB Controller (board in /api/status). JSON in, JSON out, no sign-in; every POST answers {ok, message?}.",
 "endpoints":[
-{"call":"GET /api/log","does":"A report for a bug report: version, state, settings and a log of what the owner did and what went wrong, kept across restarts. Holds no Wi-Fi name or password, access code, serial or Home Assistant login"},
+{"call":"GET /api/log","does":"A report for a bug report: version, chip, both slots, what the LEDs show and why, printer (by model), Wi-Fi drops, memory and stacks, settings, and a log of what the owner did and what went wrong, kept across restarts. Holds no Wi-Fi name or password, access code, serial or Home Assistant login"},
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
@@ -4889,7 +4903,7 @@ static void haTask(void *) {
 static bool haStarted = false;
 static void haStart() {
   if (haStarted) return;
-  haStarted = xTaskCreate(haTask, "ha", 6144, nullptr, 1, nullptr) == pdPASS;
+  haStarted = xTaskCreate(haTask, "ha", 6144, nullptr, 1, &taskHa) == pdPASS;
   if (!haStarted) strlcpy(haError, "No memory to start it; save again or restart", sizeof haError);
 }
 
@@ -5084,7 +5098,7 @@ void setup() {
     readStockPairing(prIp, prSerial, prCode);
   }
   /* Its own task: a TLS handshake blocks for seconds, and the LEDs and the page must not freeze while it does. */
-  xTaskCreate(printerTask, "printer", 12288, nullptr, 1, nullptr);
+  xTaskCreate(printerTask, "printer", 12288, nullptr, 1, &taskPrinter);
   /* The microphone runs all the time, not only in Music mode: it is a few percent of the processor, and the page can then show the level for setting the sensitivity. */
   if (isP2()) {
     /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
@@ -5095,12 +5109,12 @@ void setup() {
       audioBlocked = true;
     } else {
       if (!tried) prefs.putString("audiotry", BUILD_ID);
-      xTaskCreate(audioTask, "audio", 6144, nullptr, 1, nullptr);
+      xTaskCreate(audioTask, "audio", 6144, nullptr, 1, &taskAudio);
     }
   }
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
-  xTaskCreate(onlineTask, "online", 14336, nullptr, 1, nullptr);
+  xTaskCreate(onlineTask, "online", 14336, nullptr, 1, &taskOnline);
   haLock = xSemaphoreCreateMutex();
   haLoad();
   if (haOn) haStart();
@@ -5222,6 +5236,32 @@ static void handleHostName() {
   sendResult(true, now.c_str());
 }
 
+/* Why the Wi-Fi driver dropped the network, for the log and the report. The common ones in words; the rest by number. */
+static const char *wifiReasonText(uint8_t reason) {
+  static char other[24];
+  switch (reason) {
+    case 0: return "no reason given";
+    case 2: case 3: return "the router ended the sign-in (2/3)";
+    case 4: return "the router dropped it for being quiet (4)";
+    case 8: return "left the network (8)";
+    case 15: case 204: return "handshake timed out, often a wrong password (15/204)";
+    case 200: return "router's signal lost (200)";
+    case 201: return "network not found (201)";
+    case 202: return "sign-in refused, often a wrong password (202)";
+    case 203: return "router refused to join (203)";
+    case 205: return "could not connect (205)";
+    default: snprintf(other, sizeof other, "reason %u", (unsigned)reason); return other;
+  }
+}
+
+/* The time of day as 2026-12-18 19:05:12, in the bar's time zone. */
+static void clockNowText(char *out, size_t size) {
+  const time_t now = time(nullptr);
+  struct tm local;
+  localtime_r(&now, &local);
+  strftime(out, size, "%Y-%m-%d %H:%M:%S", &local);
+}
+
 /* Changes in what the other tasks report, written to the log once a second from here, so that only this task writes it. The same fields the page shows; a line only when one changes. */
 static void logWatch() {
   static bool timedOutWas = false;
@@ -5235,8 +5275,16 @@ static void logWatch() {
   const int wifi = WiFi.status() == WL_CONNECTED;
   if (wifi != wifiWas) {
     if (wifi) logLine("Wi-Fi: joined, %s, %d dBm", WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
-    else if (wifiWas == 1) logLine("Wi-Fi: lost");
+    else if (wifiWas == 1) logLine("Wi-Fi: lost, %s", wifiReasonText(wifiLastReason));
     wifiWas = wifi;
+  }
+  /* Once, when the clock is first set: every line carries the time since the start, and this ties that to the time of day. */
+  static bool clockLogged = false;
+  if (!clockLogged && timeKnown()) {
+    clockLogged = true;
+    char when[24];
+    clockNowText(when, sizeof when);
+    logLine("Clock: set, %s %s", when, timeZone);
   }
   static int apWas = 0;
   if ((int)apUp != apWas) { logLine("Setup hotspot: %s", apUp ? "on" : "off"); apWas = apUp; }
@@ -5278,18 +5326,100 @@ static void logWatch() {
   if (lowest + 4096 < lowestLogged) { logLine("Memory: lowest free so far %u bytes", (unsigned)lowest); lowestLogged = lowest; }
 }
 
-/* A report to attach to a GitHub issue: what the bar is and what it is doing, its settings, and the log. Nothing secret, as above. */
+/* The printer's model, from the first three characters of a Bambu serial: those name the model and nothing else,
+   so the report can say which printer it is without holding the serial. A code not in the list is given as it is,
+   to be added here. Codes from Bambu's own wiki, and for the P1S, P1P and P2S from owners' lists. */
+static const struct { const char *code, *model; } BAMBU_MODELS[] = {
+  {"00M", "X1 Carbon"}, {"03W", "X1E"}, {"01P", "P1S"}, {"01S", "P1P"}, {"22E", "P2S"},
+  {"030", "A1 mini"}, {"039", "A1"}, {"094", "H2D"}, {"239", "H2D Pro"},
+};
+static String bambuModel() {
+  char code[4] = "";
+  xSemaphoreTake(prLock, portMAX_DELAY);
+  if (prSerial.length() >= 3) {
+    for (int i = 0; i < 3; i++) { const char c = prSerial[i]; code[i] = isalnum((unsigned char)c) ? toupper((unsigned char)c) : '?'; }
+    code[3] = 0;
+  }
+  xSemaphoreGive(prLock);
+  if (!code[0]) return "no serial given";
+  for (const auto &m : BAMBU_MODELS) if (!strcmp(code, m.code)) return String(m.model) + " (" + code + ")";
+  return String("model code ") + code + ", not in the list";
+}
+
+/* How much of a task's stack has never been used, in bytes; "-" for one that is not running. */
+static String stackLeft(TaskHandle_t task) { return task ? String((unsigned)uxTaskGetStackHighWaterMark(task)) : String("-"); }
+
+/* A report to attach to a GitHub issue: what the bar is and what it is doing, its settings, and the log. Nothing
+   secret, as above: the printer is named by its model, never its serial. "Report format" goes up whenever a line
+   changes, so anything that reads reports knows which it has. */
 static void handleLog() {
   String out;
-  out.reserve(LOG_SIZE + 3072);
-  out += "Panda State report\n";
+  out.reserve(LOG_SIZE + 4608);
+  out += "Panda State report\nReport format: 2\n";
   out += String("Firmware: ") + BUILD_ID + " on a " + boardName() + (myBoard == BD_NONE ? "" : " (") + boardId() + (myBoard == BD_NONE ? "" : ")") + "\n";
   out += String("Board: ") + boardHowText() + "\n";
+  out += String("Chip: ") + ESP.getChipModel() + " revision " + ESP.getChipRevision() + ", flash " + (ESP.getFlashChipSize() / 1048576) + " MB, IDF " + ESP.getSdkVersion()
+#ifdef ESP_ARDUINO_VERSION_MAJOR
+       + ", Arduino " + ESP_ARDUINO_VERSION_MAJOR + "." + ESP_ARDUINO_VERSION_MINOR + "." + ESP_ARDUINO_VERSION_PATCH
+#endif
+       + "\n";
   const esp_partition_t *running = esp_ota_get_running_partition();
   out += String("Slot: ") + (running ? running->label : "?") + (onTrial ? ", on trial" : "") + "\n";
+  /* What an owner would go back to: stock (which board's), an earlier Panda State, or nothing. */
+  {
+    const esp_partition_t *other;
+    esp_app_desc_t desc;
+    if (otherSlot(other, desc)) {
+      char board[16], build[48];
+      otherSlotTag(other, board, sizeof board, build, sizeof build);
+      char project[sizeof desc.project_name + 1], version[sizeof desc.version + 1];
+      strlcpy(project, desc.project_name, sizeof project);
+      strlcpy(version, desc.version, sizeof version);
+      for (char *c = project; *c; c++) if (*c < 32 || *c > 126) *c = '?';
+      for (char *c = version; *c; c++) if (*c < 32 || *c > 126) *c = '?';
+      out += String("Other slot: ") + other->label + ", " + project + " " + version + (board[0] ? String(", Panda State ") + build + " for " + board : String("")) + "\n";
+    } else {
+      out += String("Other slot: ") + (other ? other->label : "?") + ", nothing that starts\n";
+    }
+  }
   const uint32_t up = millis() / 1000;
   out += String("Up: ") + (up / 86400) + " d " + (up / 3600 % 24) + " h " + (up / 60 % 60) + " min; last start: " + resetText(esp_reset_reason()) + "; starts in this log: " + logStore.starts + "\n";
+  if (timeKnown()) {
+    char when[24];
+    clockNowText(when, sizeof when);
+    out += String("Clock: ") + when + " " + timeZone + "\n";
+  } else {
+    out += "Clock: not set yet\n";
+  }
   out += String("Memory: free ") + ESP.getFreeHeap() + ", lowest " + ESP.getMinFreeHeap() + ", largest block " + ESP.getMaxAllocHeap() + "\n";
+  out += String("Stack never used (bytes): loop ") + stackLeft(xTaskGetCurrentTaskHandle()) + ", printer " + stackLeft(taskPrinter) + ", online " + stackLeft(taskOnline)
+       + ", Home Assistant " + stackLeft(haStarted ? taskHa : nullptr) + ", microphone " + stackLeft(audioRunning ? taskAudio : nullptr) + "\n";
+  /* What the LEDs are showing and who decided it: most reports are about the lights doing the wrong thing. */
+  {
+    float fill;
+    Source source;
+    const State state = shown(fill, source);
+    out += String("Showing: ") + ST_NAMES[state];
+    if (fill > 0) out += String(" ") + (int)(fill + 0.5f) + "%";
+    out += String(", decided by ") + (haManual && source != SRC_PREVIEW ? "Home Assistant" : SRC_NAMES[source]);
+    if (state < ST_OFF && stateOverLimit(state)) out += ", past its time limit";
+    out += String("; mode ") + MODE_NAMES[mode];
+    if (haOff) out += "; switched off from Home Assistant";
+    if (schedActive()) out += "; dark spell on";
+    const Addon *onBar = mode == MODE_MUSIC || source == SRC_PREVIEW ? nullptr : addonNow(state);
+    if (onBar) out += String("; add-on ") + onBar->id + " showing";
+    out += "\n";
+  }
+  out += String("Controller: ") + (everPushed ? String("last spoke ") + (millis() - lastPushAt) / 1000 + " s ago, said " + ST_NAMES[current] : String("none since the start")) + "\n";
+  {
+    String list;
+    for (int i = 0; i < ADDON_SLOTS; i++) {
+      if (!addons[i].used) continue;
+      list += String(list.length() ? ", " : "") + addons[i].id + " (" + ADDON_KINDS[addons[i].kind] + ", " + (millis() - addons[i].at) / 1000 + " s ago" + (addonFresh(addons[i]) ? "" : ", expired") + ")";
+    }
+    out += String("Add-ons posting: ") + (list.length() ? list : String("none")) + "\n";
+  }
+  if (isP2()) out += String("Microphone: ") + (audioBlocked ? "not started, it crashed the bar once" : audioRunning ? (codecFound ? "running" : "running, codec did not answer") : "not running") + ", " + (int)micDb + " dB\n";
   if (crashRecord.have == 2) {
     char first[288], second[CRASH_STACK * 9 + 4];
     crashText(first, sizeof first, second, sizeof second);
@@ -5301,8 +5431,33 @@ static void handleLog() {
     if (nvs_get_stats(NULL, &st) == ESP_OK) out += String("Settings store: ") + st.used_entries + " of " + st.total_entries + " entries used, " + st.free_entries + " free; last save " + (cfgSaveOk ? "ok" : "failed") + "\n";
   }
   out += String("Add-on library: ") + (libPart ? String(libPart->label) : String("none")) + "\n";
-  out += String("Wi-Fi: ") + (WiFi.status() == WL_CONNECTED ? String("joined, ") + WiFi.RSSI() + " dBm" : String("not joined")) + (apUp ? "; setup hotspot on" : "") + "\n";
-  out += String("Printer: ") + (prKind == PR_KLIPPER ? "Klipper" : "Bambu Lab") + (prConnected ? ", linked" : ", not linked") + (prGcode[0] ? String(", says ") + prGcode : String("")) + (prError[0] ? String(", ") + prError : String("")) + "\n";
+  out += String("Wi-Fi: ") + (WiFi.status() == WL_CONNECTED ? String("joined, ") + WiFi.RSSI() + " dBm, channel " + WiFi.channel() : String("not joined"))
+       + "; dropped " + wifiDropCount + " times since the start" + (wifiDropCount ? String(", last: ") + wifiReasonText(wifiLastReason) : String("")) + (apUp ? "; setup hotspot on" : "") + "\n";
+  {
+    xSemaphoreTake(prLock, portMAX_DELAY);
+    const bool paired = prIp.length() > 0 && (prKind == PR_KLIPPER || prSerial.length() > 0);
+    const bool hasKey = prCode.length() > 0;
+    xSemaphoreGive(prLock);
+    out += "Printer: ";
+    if (prKind == PR_KLIPPER) out += String("Klipper, port ") + prPort + (hasKey ? ", API key set" : ", no API key");
+    else out += String("Bambu Lab ") + bambuModel();
+    out += String(paired ? "" : ", not paired") + (prConnected ? ", linked" : ", not linked");
+    if (prLastMsgAt) out += String(", last heard ") + (millis() - prLastMsgAt) / 1000 + " s ago";
+    if (prError[0]) out += String(", ") + prError;
+    out += "\n";
+    if (printerFresh()) {
+      out += String("Print: ") + (prGcode[0] ? prGcode : "?") + ", stage " + (int)prStage;
+      if (prPercent >= 0) out += String(", ") + (int)prPercent + "%";
+      if (prLayer >= 0) out += String(", layer ") + (int)prLayer;
+      if (prTimeLeft >= 0) out += String(", ") + (int)prTimeLeft + " min left";
+      if (prFault) { char code[12]; snprintf(code, sizeof code, "%08X", (unsigned)prFault); out += String(", error code ") + code; }
+      if (prDoor >= 0) out += prDoor ? ", door open" : ", door shut";
+      if (!isnan(prNozzle)) out += String(", nozzle ") + (int)prNozzle + (isnan(prNozzleTarget) ? String("") : String("/") + (int)prNozzleTarget) + " C";
+      if (!isnan(prBed)) out += String(", bed ") + (int)prBed + (isnan(prBedTarget) ? String("") : String("/") + (int)prBedTarget) + " C";
+      if (!isnan(prChamber)) out += String(", chamber ") + (int)prChamber + " C";
+      out += "\n";
+    }
+  }
   out += String("Home Assistant: ") + (haOn ? (haConnected ? "connected" : "not connected") : "off") + (haError[0] ? String(", ") + haError : String("")) + "\n";
   out += String("Add-on file: ") + FA_NAMES[faKind] + (faId[0] ? String(" ") + faId : String("")) + (faError.length() ? String(", ") + faError : String("")) + "\n";
   out += String("Update check: ") + UPD_NAMES[updPhase] + (updMessage.length() ? String(", ") + updMessage : String("")) + "\n";
