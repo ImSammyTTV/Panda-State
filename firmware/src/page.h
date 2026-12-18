@@ -385,6 +385,14 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .netbusy{display:flex;align-items:center;gap:12px;padding:16px;color:var(--t2);font-size:13px}
 .spin{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid rgba(var(--ink),.18);border-top-color:var(--text);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.netempty{flex-wrap:wrap}.netempty button{width:100%;height:44px}.netlist .rows{max-height:none}}
+/* Other bars. */
+.grrow{cursor:default}.grrow .nm b{font-size:14.5px}.grrow button{flex:none;height:34px;padding:0 14px;border-radius:10px;font-weight:600}
+.grtag{flex:none;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;background:rgba(53,208,127,.14);color:#5FE39C}
+.grtag.wait{background:rgba(255,200,61,.14);color:#FFC83D}
+#grmembers:empty{display:none}#grmembers{margin-top:12px}
+#fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
+.barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
+@media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -410,7 +418,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
   <button class="st" data-go="fold-ha"><span class="l">Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
 </nav>
 <nav class="setlist" aria-label="Settings">
-  <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button></div>
+  <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
   <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
   <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
@@ -476,6 +484,17 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
   <div class="msg" id="prmsg"></div>
 </details>
 
+<details class="card" id="fold-group">
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="tt"><h2>Other bars</h2><span class="sum" id="grsum"></span></span><i class="chev"></i></summary>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="nm"><b id="grtitle"></b><span class="ds" id="grsub"></span></span></div>
+  <div class="klist prsw" id="grmembers"></div>
+  <div class="lkhead" style="margin-top:22px"><b>Add a bar</b><span>It takes this bar's looks, then any change on one reaches them all.</span></div>
+  <div class="netlist" id="barlist"><div class="netempty"><span class="nm"><b>Bars on this network</b><span class="ds">Bars running Panda State 1.0 or later.</span></span><button class="go" id="barscan">Find bars</button></div></div>
+  <div class="fields prf fwb"><label class="f"><span class="fl">Or its address</span><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off"></label><div class="f"><span class="fl">&nbsp;</span><button id="graddbtn">Add</button></div></div>
+  <div class="knote">Shared: the looks and kinds of error, brightness, mode, the schedule and time zone, add-on choices and the cool-down. Each bar keeps its own Wi-Fi, printer, board and LED strip, hotspot, Home Assistant and name. An add-on a bar does not have yet shows there once it does.</div>
+  <div class="sfoot" id="grleavebox" hidden><span class="stnote"></span><button class="warnb" id="grleave">Unlink this bar</button></div>
+  <div class="msg" id="grmsg"></div>
+</details>
 <details class="card" id="fold-ha">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><button class="swb" id="haon" role="switch" aria-checked="false" aria-label="Home Assistant"></button></div>
@@ -1035,6 +1054,46 @@ function paintCtrl(s){if(Date.now()-busy>3000)$('ctrlon').checked=s.config.contr
 function paintHa(){$('haon').setAttribute('aria-checked',haOn?'true':'false');}
 async function saveHa(){busy=Date.now();const body={on:haOn,host:$('hahost').value.trim(),port:+($('haport').value||1883),user:$('hauser').value.trim(),prefix:$('haprefix').value.trim()||'homeassistant'};if($('hapass').value)body.password=$('hapass').value;
   const r=await post('/api/ha',body);$('hamsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('hapass').value='';else{haOn=last&&last.homeAssistant?last.homeAssistant.on:false;paintHa();}}
+/* Other bars: a group whose members pass every change to how they look on to each other. */
+let bars=null;
+function renderGroup(s){
+  const g=s.group;if(!g)return;
+  const m=g.members||[],n=m.length,behind=m.filter(x=>!x.inStep);
+  $('grtitle').textContent=n?'Kept in step with '+(n===1?'one other bar':n+' other bars'):'Not linked with other bars';
+  $('grsub').textContent=n?(behind.length?behind.length+' not caught up yet: '+behind.map(x=>x.name).join(', '):'All showing the same looks. A change on any of them reaches the others.'):'Link bars on other printers so they share one set of looks.';
+  $('grsum').textContent=n?(n+1)+' bars linked'+(behind.length?' \u00b7 '+behind.length+' catching up':''):'Not linked';
+  if($('sl-group'))$('sl-group').textContent=n?(n+1)+' bars':'Off';
+  const h=m.map(x=>'<div class="srow2 grrow"><span class="nm"><b>'+esc(x.name||x.id)+'</b><span class="ds">'+esc(x.ip)+(x.why?' \u00b7 '+esc(x.why):'')+'</span></span><span class="grtag'+(x.inStep?'':' wait')+'">'+(x.inStep?'In step':'Catching up')+'</span><button data-rm="'+esc(x.id)+'">Unlink</button></div>').join('');
+  if(h!==$('grmembers').dataset.h){$('grmembers').dataset.h=h;$('grmembers').innerHTML=h;
+    $('grmembers').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const x=m.find(y=>y.id===b.dataset.rm);ask({title:'Unlink '+(x?x.name:'this bar')+'?',sub:'It keeps the looks it has now, and stops taking changes from this group.',ok:'Unlink',warn:true,act:async()=>{const r=await post('/api/group',{remove:b.dataset.rm});if(!r.ok)throw new Error(r.message||'Not unlinked');}});});}
+  $('grleavebox').hidden=!n;
+  if(g.message&&Date.now()-busy>2000)$('grmsg').textContent=g.message;
+  $('graddbtn').disabled=g.busy;
+  if(Array.isArray(bars))drawBars(m);
+}
+function drawBars(members){
+  const L=$('barlist');
+  if(bars==='busy'){L.innerHTML='<div class="netbusy"><i class="spin"></i>Looking for bars\u2026</div>';return;}
+  if(!Array.isArray(bars))return;
+  const ids=new Set((members||[]).map(x=>x.id));
+  L.innerHTML='<div class="nethead"><span>'+(bars.length?bars.length+(bars.length===1?' other bar':' other bars')+' found':'No other bars found. A bar on Panda State 0.7 or earlier is not listed: add it by address once it is on 1.0.')+'</span><button id="barscan">Look again</button></div><div class="rows">'
+    +bars.map(b=>'<div class="netrow barrow"><span class="nm"><b>'+esc(b.name)+'</b><span class="ds">'+esc(b.ip)+(b.version?' \u00b7 '+esc(b.version):'')+'</span></span>'+(ids.has(b.id)?'<span class="grtag">In the group</span>':'<button class="add go" data-ip="'+esc(b.ip)+'">Add</button>')+'</div>').join('')+'</div>';
+  $('barscan').onclick=()=>scanBars(true);
+  L.querySelectorAll('.add').forEach(b=>b.onclick=()=>addBar(b.dataset.ip));
+}
+async function scanBars(again){
+  bars='busy';drawBars();
+  for(let i=0;i<12;i++){let r={};try{r=await fetch('/api/bars'+(again&&i===0?'?again':'')).then(x=>x.json());}catch(e){}
+    if(r.bars){bars=r.bars;drawBars(last&&last.group?last.group.members:[]);return;}
+    await new Promise(z=>setTimeout(z,700));}
+  bars=[];drawBars(last&&last.group?last.group.members:[]);
+}
+async function addBar(ip){
+  busy=Date.now();const r=await post('/api/group',{add:ip});$('grmsg').textContent=r.ok?'Asking '+ip+'\u2026':(r.message||'Not added');if(r.ok)$('graddr').value='';
+}
+$('barscan').onclick=()=>scanBars(true);
+$('graddbtn').onclick=()=>{const a=$('graddr').value.trim();if(!a){$('grmsg').textContent='Type the other bar\u2019s address first';return;}addBar(a);};
+$('grleave').onclick=()=>ask({title:'Unlink this bar?',sub:'It keeps the looks it has now. The other bars stay linked with each other.',ok:'Unlink',warn:true,act:async()=>{const r=await post('/api/group',{leave:true});if(!r.ok)throw new Error(r.message||'Not unlinked');}});
 $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onclick=()=>{haOn=!haOn;paintHa();saveHa();};
 $('hasave').onclick=saveHa;
@@ -1150,6 +1209,7 @@ async function tick(){
   $('fwsum').textContent=$('updtitle').textContent;
   const h=s.homeAssistant;
   paintCtrl(s);
+  renderGroup(s);
   $('hatitle').textContent=!h.on?'Off':h.connected?'Connected to '+h.host:'Not connected'+(h.error?': '+h.error:'');
   $('hasub').textContent=h.on?(h.connected?'Discovery prefix '+h.prefix+' · device topics under '+h.topic+(h.manual?' · Home Assistant has the light':''):'Broker '+h.host+':'+h.port):'Turn on, give the broker address (and user and password if it has them), and the bar appears under MQTT devices.';
   $('hasum').textContent=$('hatitle').textContent;
