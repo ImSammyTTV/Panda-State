@@ -43,7 +43,13 @@ input[type=color]{width:44px;height:32px;padding:0;border:0;border-radius:10px;b
 select,input[type=text],input[type=search],input[type=password],input[type=file]{width:100%;height:34px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 10px;font:inherit;font-size:13.5px}
 /* The open list of a select is drawn by the browser, not by the rule above: without these it came up as white text on a white list. */
 select,input[type=time]{color-scheme:var(--scheme)}
-input[type=time]{height:34px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 10px;font:inherit;font-size:13.5px}
+.tbox{display:inline-flex;align-items:center;height:34px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 10px;font:inherit;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums}
+/* The browser's own time box and list cannot be styled, and its 12 or 24 hours cannot be read, so the page has its own: a button showing the time (the real box stays, hidden, holding the value) that opens the list below it. */
+.tbox{position:relative;cursor:pointer;padding-right:30px}.tbox::after{content:"";position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237D8696' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.2'/%3E%3Cpath d='M8 4.8V8l2.2 1.4'/%3E%3C/svg%3E") no-repeat center/14px}
+input[type=time][hidden]{display:none}
+.tpop{position:fixed;z-index:90;display:flex;gap:4px;padding:6px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.tpop .col{display:flex;flex-direction:column;gap:2px;max-height:228px;overflow-y:auto;scrollbar-width:none}.tpop .col::-webkit-scrollbar{display:none}.tpop .col+.col{border-left:1px solid var(--line);padding-left:4px}
+.tpop button{flex:none;height:34px;min-width:50px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--text);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.tpop button:hover{background:rgba(var(--ink),.07)}.tpop button.on{background:var(--c);color:#fff}
 code{font:12px ui-monospace,Consolas,monospace;color:var(--t2);word-break:break-all}a{color:var(--text)}
 select option{background:var(--card);color:var(--text)}
 input[type=file]{padding:6px 10px;height:auto}
@@ -426,7 +432,7 @@ body.insu{overflow:hidden}
 .suopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .suopt{min-height:60px;padding:0 16px;border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:14px;cursor:pointer}
 .suopt.sel{border-color:var(--c)}
-.suopt input[type=radio],.surad input[type=radio]{flex:none;width:20px;height:20px;margin:0;accent-color:var(--c)}
+.su input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:22px;height:22px;margin:0;border-radius:50%;border:2px solid var(--t3);background:none;display:grid;place-content:center;cursor:pointer}.su input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);transform:scale(0);transition:transform .12s}.su input[type=radio]:checked{border-color:var(--c)}.su input[type=radio]:checked::before{transform:scale(1)}.surad:has(input:checked){background:rgba(var(--ink),.05)}.sulist>.surad:first-child{border-radius:17px 17px 0 0}.sulist>.surad:last-child{border-radius:0 0 17px 17px}.sulist>.surad:only-child{border-radius:17px}
 .sn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sn b{font-size:15px;font-weight:600}.sn>span{font-size:13px;color:var(--t2)}
 .suwarn{margin-top:6px;padding:16px;border-radius:18px;background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.5);display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
 .suic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}.suic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
@@ -446,14 +452,14 @@ body.insu{overflow:hidden}
 .suseg button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}.suseg button.on{background:var(--text);color:var(--bg)}
 .sugood{padding:14px 16px;border-radius:18px;background:rgba(53,208,127,.08);border:1px solid rgba(53,208,127,.45);display:flex;align-items:center;gap:14px}.sugood .suic{width:36px;height:36px}
 .sugood.bad{background:rgba(255,90,90,.08);border-color:rgba(255,90,90,.45)}.sugood.bad .suic{background:rgba(255,90,90,.14);color:#FF6B6B}
-.sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off)}
+.sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor;transition:background-color .2s linear,color .2s linear}
 .sulooks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
 .sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
 .su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--c)}
 .suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
-.suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes input{height:32px;width:auto;padding:0 8px;border-radius:10px;font-size:13px}
+.suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes .tbox::after{right:8px}.su .sutimes .tbox{height:32px;width:auto;padding:0 28px 0 9px;border-radius:10px;font-size:13px}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
 @media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
@@ -522,7 +528,7 @@ body.insu{overflow:hidden}
 @media(max-width:820px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.sensgrp{flex:1 1 100%}body:not(.music) #moderow .sensgrp{display:none}}
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
-.setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows input[type=time]{flex:none;width:132px}
+.setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows .tbox{flex:none;width:132px}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
 /* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
 #fw{display:none}
@@ -1444,6 +1450,7 @@ function suLights(s){
   /* The state tapped stays lit for the 8 seconds the bar shows it. */
   for(const b of document.querySelectorAll('.suchips button'))b.onclick=()=>{post('/api/preview',{state:b.dataset.s,progress:60,seconds:8});
     for(const o of document.querySelectorAll('.suchips button'))o.classList.toggle('on',o===b);clearTimeout(SU.chipT);SU.chipT=setTimeout(()=>b.classList.remove('on'),8000);};
+  tpWire($('subody'));
   $('subri').oninput=()=>{$('subriv').textContent=$('subri').value+'%';};
   $('subri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('subri').value});};
   const dark=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:$('sufrom').value||'22:00',to:$('suto').value||'07:00',level:sc.level||0}});};
@@ -1452,8 +1459,49 @@ function suLights(s){
   const done=async()=>{await post('/api/setup',{done:true});suClose();showTab('bar');};
   $('suback').onclick=done;$('sunext').onclick=done;
 }
-function SUSTRIP(hex){const S=$('sustrip');if(!S)return;[...S.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6);el.style.backgroundColor=c==='#000000'?'':c;});}
+function SUSTRIP(hex){const S=$('sustrip');if(!S)return;[...S.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;});}
 $('suagain').onclick=async()=>{await post('/api/setup',{again:true});SU.closed=false;suOpen(1);};
+/* ------------------------------------------------------------ Time picker
+   Every time box on the page is read-only (so a phone does not open its own picker) and opens this list instead:
+   hours, minutes in fives (and the time's own minute, if it is between), and AM/PM where this device shows 12-hour
+   times. Choosing sets the box and fires change, as typing into it would; a minute closes the list. */
+const TP={el:null,input:null},TPH12=!!new Intl.DateTimeFormat(undefined,{hour:'numeric'}).resolvedOptions().hour12;
+const tpText=v=>{if(!v)return '--:--';let [h,m]=v.split(':').map(Number);return TPH12?((h%12)||12)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM'):String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');};
+/* Each time box gets its button; setting the box's value from code shows on the button too. */
+const TPVAL=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function tpWire(root){for(const inp of root.querySelectorAll('input[type=time]:not([hidden])')){
+  const b=document.createElement('button');b.type='button';b.className='tbox';b.setAttribute('aria-label',inp.getAttribute('aria-label')||'Time');b.tpInput=inp;inp.tpBox=b;
+  inp.hidden=true;inp.after(b);b.textContent=tpText(TPVAL.get.call(inp));
+  Object.defineProperty(inp,'value',{configurable:true,get(){return TPVAL.get.call(this);},set(v){TPVAL.set.call(this,v);b.textContent=tpText(TPVAL.get.call(this));}});}}
+function tpClose(){if(TP.el){TP.el.remove();TP.el=null;TP.input=null;}}
+function tpOpen(inp){
+  tpClose();const box=inp.tpBox;
+  let [h,m]=(inp.value||'00:00').split(':').map(Number);
+  const pad=n=>String(n).padStart(2,'0'),mins=[...Array(12).keys()].map(i=>i*5);if(!mins.includes(m)){mins.push(m);mins.sort((a,b)=>a-b);}
+  const cols=TPH12?[['h',[12,1,2,3,4,5,6,7,8,9,10,11]],['m',mins],['p',['AM','PM']]]:[['h',[...Array(24).keys()]],['m',mins]];
+  const el=document.createElement('div');el.className='tpop';el.setAttribute('role','dialog');el.setAttribute('aria-label',inp.getAttribute('aria-label')||'Time');
+  const on=(c,v)=>c==='h'?(TPH12?((h%12)||12)===v:h===v):c==='m'?m===v:(h<12?'AM':'PM')===v;
+  const draw=()=>{for(const b of el.querySelectorAll('button'))b.classList.toggle('on',on(b.dataset.c,b.dataset.c==='p'?b.dataset.v:+b.dataset.v));};
+  el.innerHTML=cols.map(([c,vals])=>'<div class="col">'+vals.map(v=>'<button type="button" data-c="'+c+'" data-v="'+v+'">'+(c==='p'?v:c==='h'&&TPH12?v:pad(v))+'</button>').join('')+'</div>').join('');
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c,v=b.dataset.v;
+    if(c==='h')h=TPH12?(+v%12)+(h>=12?12:0):+v;else if(c==='m')m=+v;else h=(h%12)+(v==='PM'?12:0);
+    inp.value=pad(h)+':'+pad(m);inp.dispatchEvent(new Event('change'));draw();if(c==='m'){tpClose();box.focus();}};
+  document.body.appendChild(el);TP.el=el;TP.input=inp;draw();
+  const r=box.getBoundingClientRect(),w=el.offsetWidth,ht=el.offsetHeight;
+  el.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  el.style.top=(r.bottom+6+ht<innerHeight||r.top-6-ht<0?r.bottom+6:r.top-6-ht)+'px';
+  for(const col of el.querySelectorAll('.col')){const b=col.querySelector('.on');if(b)col.scrollTop=b.offsetTop-col.offsetTop-col.clientHeight/2+17;}
+  (el.querySelector('.on')||el.querySelector('button')).focus({preventScroll:true});
+}
+document.addEventListener('click',e=>{const t=e.target.closest?e.target.closest('.tbox'):null;
+  if(t){if(TP.input===t.tpInput)tpClose();else tpOpen(t.tpInput);return;}
+  if(TP.el&&!TP.el.contains(e.target))tpClose();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&TP.el){const i=TP.input;tpClose();i.tpBox.focus();return;}
+  if(e.key==='ArrowDown'&&e.target.tpInput){e.preventDefault();tpOpen(e.target.tpInput);}});
+tpWire(document);
+addEventListener('scroll',e=>{if(TP.el&&!TP.el.contains(e.target))tpClose();},true);
+addEventListener('resize',tpClose);
 $('mirror').onchange=async()=>{busy=Date.now();const r=await post('/api/mirror',{id:$('mirror').value});$('grmsg').textContent=r.ok?'':(r.message||'Not changed');};
 function drawBars(members){
   const L=$('barlist');

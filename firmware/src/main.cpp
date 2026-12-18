@@ -6126,7 +6126,11 @@ static void logWatch() {
   /* Memory running low is behind most of the failures the secure connections have shown. */
   static uint32_t lowestLogged = UINT32_MAX;
   const uint32_t lowest = ESP.getMinFreeHeap();
-  if (lowest + 4096 < lowestLogged) { logLine("Memory: lowest free so far %u bytes", (unsigned)lowest); lowestLogged = lowest; }
+  /* With the last page request and whether the printer is linked, so a low can be put down to what caused it. */
+  if (lowest + 4096 < lowestLogged) {
+    logLine("Memory: lowest free so far %u bytes (last request %s, printer %s)", (unsigned)lowest, server.uri().c_str(), prConnected ? "linked" : "not linked");
+    lowestLogged = lowest;
+  }
 }
 
 /* The printer's model: what the printer calls itself when asked (get_version), and until it has said, or if it
