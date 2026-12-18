@@ -462,8 +462,11 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
 .setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows input[type=time]{flex:none;width:132px}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
-#schrows.off .dep{opacity:.45}#schmsg:empty,#ledmsg:empty{display:none}
-@media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}}
+#schrows.off .dep{opacity:.45}
+.setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
+.setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
+.setrows .inb button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
+@media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
 .bar i,.pbar i{transition:background-color .22s linear,color .22s linear}
 /* Until the bar has answered once, nothing is shown: the empty tiles and strip of the first second read as a broken page. The page then fades in, already filled. */
@@ -556,13 +559,25 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prstats" id="prstats"></div>
   <div class="sub" id="prstate" hidden></div>
   <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
-  <div class="fields prf"><label class="f"><span class="fl">Printer</span><select id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></label></div>
-  <div class="fields prf" id="bbrow"><label class="f"><span class="fl">Address</span><input id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></label><label class="f"><span class="fl">Serial number</span><input id="prsn" type="text" autocomplete="off" spellcheck="false"></label><label class="f"><span class="fl">Access code</span><input id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"></label></div>
-  <div class="fields prf" id="klrow" hidden><label class="f"><span class="fl">Moonraker address</span><input id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></label><label class="f"><span class="fl">Port</span><input id="klport" type="text" inputmode="numeric" placeholder="7125"></label><label class="f"><span class="fl">API key</span><input id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></label></div>
+  <div class="klist prsw setrows">
+    <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></div>
+    <div class="grp" id="bbrow">
+    <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Serial number</b></span><input aria-label="Serial number" id="prsn" type="text" autocomplete="off" spellcheck="false"></div>
+    <div class="srow2 stack"><span class="nm"><b>Access code</b><span class="ds">Needed only to pair; the bar keeps it.</span></span><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"></div>
+    </div>
+    <div class="grp" id="klrow" hidden>
+    <div class="srow2 stack"><span class="nm"><b>Moonraker address</b></span><input aria-label="Moonraker address" id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></div>
+    <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Port" id="klport" type="text" inputmode="numeric" placeholder="7125"></div>
+    <div class="srow2 stack"><span class="nm"><b>API key</b><span class="ds">Only if Moonraker asks for one.</span></span><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></div>
+    </div>
+  </div>
   <div class="sfoot"><span class="stnote"></span><button id="unpair">Unpair</button><button class="go" id="pair">Pair</button></div>
   <div class="lkhead"><b>After a print</b><span>How long Cooling lasts before the bar shows Ready.</span></div>
-  <div class="fields prf"><label class="f"><span class="fl">Cool for at least</span><span class="unit"><input id="cmin" type="text" inputmode="numeric"><em>minutes</em></span></label><label class="f"><span class="fl">And until the bed is at</span><span class="unit"><input id="cbed" type="text" inputmode="numeric"><em>&deg;C</em></span></label><div class="f"><span class="fl">&nbsp;</span><button id="coolsave">Save</button></div></div>
-  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Error when the printer pauses for a problem</b><span class="ds">Bambu Lab only. A pause you press yourself stays Paused.</span></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2"><span class="nm"><b>Back to idle when the door opens</b><span class="ds">After a print, on printers with a door sensor.</span></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
+  <div class="klist prsw setrows">
+    <div class="srow2"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
+    <div class="srow2"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
+    <label class="srow2"><span class="nm"><b>Error when the printer pauses for a problem</b><span class="ds">Bambu Lab only. A pause you press yourself stays Paused.</span></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2"><span class="nm"><b>Back to idle when the door opens</b><span class="ds">After a print, on printers with a door sensor.</span></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
   <div class="msg" id="prmsg"></div>
 </details>
 
@@ -572,7 +587,9 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw" id="grmembers"></div>
   <div class="lkhead" style="margin-top:22px"><b>Add a bar</b><span>It takes this bar's looks, then any change on one reaches them all.</span></div>
   <div class="netlist" id="barlist"><div class="netempty"><span class="nm"><b>Bars on this network</b><span class="ds">Bars running Panda State 1.0 or later.</span></span><button class="go" id="barscan">Find bars</button></div></div>
-  <div class="fields prf fwb"><label class="f"><span class="fl">Or its address</span><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off"></label><div class="f"><span class="fl">&nbsp;</span><button id="graddbtn">Add</button></div></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Or add it by its address</b><span class="ds">For a bar the search does not find.</span></span><span class="inb"><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="The other bar’s address"><button id="graddbtn">Add</button></span></div>
+  </div>
   <div class="knote">Shared: the looks and kinds of error, brightness, mode, the schedule and time zone, add-on choices and the cool-down. Each bar keeps its own Wi-Fi, printer, board and LED strip, hotspot, Home Assistant and name. An add-on a bar does not have yet shows there once it does.</div>
   <div class="sfoot" id="grleavebox" hidden><span class="stnote"></span><button class="warnb" id="grleave">Unlink this bar</button></div>
   <div class="msg" id="grmsg"></div>
@@ -582,8 +599,13 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><button class="swb" id="haon" role="switch" aria-checked="false" aria-label="Home Assistant"></button></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Let other apps set the state</b><span class="ds" id="ctrlsub">A dashboard or an automation sending the bar what to show. Off, the bar turns them away and follows the printer itself.</span></span><span class="swt"><input type="checkbox" id="ctrlon" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Broker</b><span>The MQTT broker your Home Assistant uses.</span></div>
-  <div class="fields prf hab"><label class="f"><span class="fl">Address</span><input id="hahost" type="text" placeholder="e.g. 192.168.1.10" autocomplete="off"></label><label class="f"><span class="fl">Port</span><input id="haport" type="text" inputmode="numeric" placeholder="1883"></label>
-    <label class="f"><span class="fl">User name</span><input id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></label><label class="f"><span class="fl">Password</span><input id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"></label><label class="f"><span class="fl">Discovery prefix</span><input id="haprefix" type="text" placeholder="homeassistant"></label></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Broker address" id="hahost" type="text" placeholder="e.g. 192.168.1.10" autocomplete="off"></div>
+    <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Broker port" id="haport" type="text" inputmode="numeric" placeholder="1883"></div>
+    <div class="srow2 stack"><span class="nm"><b>User name</b></span><input aria-label="Broker user name" id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Password</b></span><input aria-label="Broker password" id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"></div>
+    <div class="srow2 stack"><span class="nm"><b>Discovery prefix</b><span class="ds">Change it only if Home Assistant uses another.</span></span><input aria-label="Discovery prefix" id="haprefix" type="text" placeholder="homeassistant"></div>
+  </div>
   <div class="sfoot"><span class="stnote"></span><button class="go" id="hasave">Save</button></div>
   <div class="lkhead"><b>In Home Assistant</b><span>The bar appears by itself, under MQTT devices.</span></div>
   <div class="klist prsw" style="margin-top:12px">
@@ -599,14 +621,23 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.1"/></svg></span><span class="nm"><b id="wifititle"></b><span class="ds" id="wifisub"></span></span><button id="scan" hidden>Scan</button></div>
   <div class="lkhead" style="margin-top:22px"><b>Join a network</b><span>Pick one from the list, or type a hidden one's name.</span></div>
   <div class="netlist" id="netlist"><div class="netempty"><span class="nm"><b>Networks around the bar</b><span class="ds">The bar looks for them when you ask. Its page may pause for a few seconds while it does.</span></span><button class="go" id="netscan">Scan</button></div></div>
-  <div class="fields prf wfj"><label class="f"><span class="fl">Network name</span><input id="ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="f"><span class="fl">Password</span><input id="pass" type="password" autocomplete="off"></label></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Network name</b></span><input aria-label="Network name" id="ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Password</b></span><input aria-label="Wi-Fi password" id="pass" type="password" autocomplete="off"></div>
+  </div>
   <div class="sfoot"><span class="stnote"></span><button class="go" id="wifi">Save and join</button></div>
   <div class="msg" id="wifimsg"></div>
   <div class="lkhead"><b>Name on the network</b><span id="hosthint"></span></div>
-  <div class="fields prf fwb"><label class="f"><span class="fl">Open the page at</span><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"><em>.local</em></span></label><div class="f"><span class="fl">&nbsp;</span><button id="hostsave">Save</button></div></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Open the page at</b></span><span class="inb"><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Name on the network"><em>.local</em></span><button id="hostsave">Save</button></span></div>
+  </div>
   <div class="lkhead" style="margin-top:26px"><b>The bar's own hotspot</b><span>For setting it up, or when Wi-Fi is down.</span></div>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><span class="nm"><b id="aptitle"></b><span class="ds" id="apsub"></span></span></div>
-  <div class="fields prf"><label class="f"><span class="fl">Hotspot</span><select id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></label><label class="f"><span class="fl">Name</span><input id="apssid" type="text" autocomplete="off"></label><label class="f"><span class="fl">New password</span><input id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"></label></div>
+  <div class="klist prsw setrows">
+    <div class="srow2"><span class="nm"><b>Turn it on</b></span><select aria-label="Hotspot" id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></div>
+    <div class="srow2 stack"><span class="nm"><b>Name</b></span><input aria-label="Hotspot name" id="apssid" type="text" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>New password</b><span class="ds">Leave it empty to keep the one it has.</span></span><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"></div>
+  </div>
   <div class="sfoot"><span class="stnote"></span><button id="apsave">Save</button></div>
   <div class="msg" id="apmsg"></div>
 </details>
@@ -618,7 +649,9 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prstats fwst" id="slots"></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">It is never installed without you.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
-  <div class="fields prf fwb"><label class="f"><span class="fl">This board is a</span><select id="boardsel"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select></label><div class="f"><span class="fl">&nbsp;</span><button id="boardsave">Set</button></div></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>This board is a</b></span><span class="inb"><select id="boardsel" aria-label="This board is a"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></span></div>
+  </div>
   <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
   <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
   <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b><span>None of these are needed day to day.</span></div>
@@ -1201,7 +1234,8 @@ $('unpair').onclick=()=>ask({title:'Unpair from the printer?',sub:'The bar stops
   act:async()=>{const r=await post('/api/printer',{forget:true});if(!r.ok)throw new Error(r.message||'It did not unpair');$('prmsg').textContent=r.message||'';$('prip').value='';$('prsn').value='';$('klhost').value='';}});
 $('pauseerr').onchange=()=>post('/api/config',{pauseError:$('pauseerr').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
 $('doorend').onchange=()=>post('/api/config',{doorEndsFinish:$('doorend').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
-$('coolsave').onclick=async()=>{const r=await post('/api/config',{cool:{minutes:+$('cmin').value,target:+$('cbed').value}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+/* Kept as each is changed, as in the other settings rows. */
+$('cmin').onchange=$('cbed').onchange=async()=>{const r=await post('/api/config',{cool:{minutes:+$('cmin').value,target:+$('cbed').value}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('order').onchange=()=>post('/api/config',{order:$('order').value});
 $('rev').onchange=()=>post('/api/config',{reversed:$('rev').checked});
 $('glow').onchange=()=>{GLOW=$('glow').checked;document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(sw.repaint)sw.repaint();});post('/api/config',{glow:$('glow').checked});};
