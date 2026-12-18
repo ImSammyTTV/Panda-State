@@ -226,7 +226,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .setlist h2{margin:22px 4px 10px;color:var(--t2);letter-spacing:.14em}
 .setlist .grp{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .setlist button{width:100%;height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:0;background:none;border-top:1px solid var(--line);font-size:16px;text-align:left}
-.setlist button:first-child{border-top:0}.setlist button:hover{background:rgba(var(--ink),.04)}
+.setlist button:first-child{border-top:0}.setlist button{gap:14px;padding-left:12px}.setlist .ic{flex:none;width:32px;height:32px;border-radius:10px;background:rgba(var(--ink),.05);border:1px solid var(--line);display:grid;place-items:center;color:var(--c)}.setlist .ic svg{width:17px;height:17px}.setlist button:hover{background:rgba(var(--ink),.04)}
 .setlist .v{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--t2);font-size:15px}
 .setlist button::after{content:'';flex:none;width:7px;height:7px;margin:0 2px 0 4px;border-right:2px solid var(--t2);border-top:2px solid var(--t2);transform:rotate(45deg)}
 .tabbar{height:auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent)}
@@ -426,7 +426,7 @@ body.insu{overflow:hidden}
 .susub{margin:0 0 6px;font-size:15px;line-height:1.45;color:var(--t2)}
 .sunote{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}
 .sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}
-.sulink{height:44px;padding:0 8px;border:0;background:none;color:var(--t2);font-size:14px;font-weight:600}
+.sulink{height:44px;padding:0 8px;flex:none;border:0;background:none;color:var(--t2);font-size:14px;font-weight:600}
 .sugo{height:50px;min-width:180px;margin-left:auto;padding:0 24px;border-radius:16px;font-size:16px;font-weight:650}
 .sucard .msg:empty{display:none}
 .suopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
@@ -546,7 +546,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </head><body data-tab="bar" class="wait"><div class="su" id="su" hidden><div class="sutop"><b>Panda State</b><span class="chip" id="suver"></span><span class="sufirst">First set-up</span><button class="sulink" id="suskip">Skip set-up</button></div>
 <section class="sucard" role="dialog" aria-modal="true" aria-labelledby="sut"><div class="suprog" id="suprog" aria-hidden="true"></div><span class="sustep" id="sustep"></span>
 <h1 id="sut"></h1><p class="susub" id="susub"></p><div id="subody" style="display:flex;flex-direction:column;gap:12px"></div><p class="sunote" id="sunote"></p>
-<div class="msg" id="sumsg"></div><div class="sufoot"><button class="sulink" id="suback"></button><button class="go sugo" id="sunext"></button></div></section></div>
+<div class="msg" id="sumsg"></div><div class="sufoot"><button class="sulink" id="suprev">Back</button><button class="sulink" id="suback"></button><button class="go sugo" id="sunext"></button></div></section></div>
 <div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
@@ -726,7 +726,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">It is never installed without you.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>This board is a</b></span><span class="inb"><select id="boardsel" aria-label="This board is a"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></span></div>
   </div>
   <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
   <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
@@ -1318,6 +1318,7 @@ function suDraw(){
   $('suprog').innerHTML=[1,2,3,4].map(i=>'<i'+(i<=n?' class="on"':'')+'></i>').join('');
   $('sustep').textContent='Step '+n+' of 4 \u00b7 '+['Board','Wi-Fi','Printer','Lights'][n-1];
   [suBoard,suWifi,suPrinter,suLights][n-1](s);
+  $('suprev').hidden=n===1;$('suprev').onclick=()=>suGo(n-1);
 }
 /* 1. Board: what the bar took itself for, to confirm or change; and, while the stock firmware is still in the other slot, a copy of it to keep. */
 function suBoard(s){
@@ -1699,6 +1700,8 @@ function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle
   window.scrollTo(0,0);pinShow();}
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settings',b.dataset.sub));
+/* The phone's list of Settings shows each section's own icon, taken from the section so the two never differ. */
+document.querySelectorAll('.setlist [data-sub]').forEach(b=>{const ic=document.querySelector('#'+b.dataset.sub+' summary .ic');if(ic)b.prepend(ic.cloneNode(true));});
 $('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks':'settings');
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go,t=$(g);if(!t)return;
   if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}

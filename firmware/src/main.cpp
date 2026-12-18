@@ -155,6 +155,17 @@ static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
 struct PandaServer : WebServer {
   using WebServer::WebServer;
   bool uploading() const { return (bool)_currentUpload; }
+  /* The library serves one connection at a time and waits up to five seconds for a request on it. Browsers open
+     connections ahead of need and may send nothing on them for a while, and meanwhile every other request queued, or
+     was turned away and tried again a second or more later: the picture of the lights stalled. One that has sent
+     nothing for a quarter second is let go as soon as another is waiting. */
+  void handleClient() {
+    if (_currentStatus == HC_WAIT_READ && millis() - _statusChange > 250 && !_currentClient.available() && _server.hasClient()) {
+      _currentClient = WiFiClient();
+      _currentStatus = HC_NONE;
+    }
+    WebServer::handleClient();
+  }
 };
 static PandaServer server(80);
 
