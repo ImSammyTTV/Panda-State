@@ -16,7 +16,7 @@ and is added by its address instead.
 What it does not do: Wi-Fi, firmware, Home Assistant, add-ons or a real printer. Calls for those
 are answered with ok and a note that it only pretends.
 """
-import argparse, colorsys, copy, http.server, json, math, os, random, shutil, socket, subprocess, threading, time, urllib.request
+import argparse, copy, http.server, json, math, os, random, shutil, socket, subprocess, threading, time, urllib.request
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--page', required=True, help='firmware/src/page.h')
@@ -179,66 +179,366 @@ def printer_now():
     return 'ready', 0, 24, 0
 
 
+# The state a switched-off one gives way to, as the bar's ST_INSTEAD.
+INSTEAD = {'idle': 'off', 'printing': 'idle', 'paused': 'printing', 'finished': 'ready', 'cooling': 'finished',
+           'ready': 'idle', 'error': 'idle', 'offline': 'off', 'preparing': 'printing'}
+AUTO = None   # a second colour worked out from the first
+
+
+def switched_on(name, states):
+    for _ in range(len(STATES)):
+        if name == 'off' or states.get(name, {}).get('on', True):
+            break
+        name = INSTEAD[name]
+    return name if name == 'off' or states.get(name, {}).get('on', True) else 'off'
+
+
+def hexint(c):
+    try:
+        return int((c or '#000000').lstrip('#')[:6], 16)
+    except ValueError:
+        return 0
+
+
 def shown():
-    """What the strip shows now: the state, where it came from, how far along, and the look."""
+    """What the strip shows now, as the bar's shown(): the state, where it came from, the printer's percent and bed, the look, the fill (0-100) and the kind of error."""
     name, pct, bed, frac = printer_now()
-    source, kind = 'printer', None
-    if preview['state'] and time.time() < preview['until']:
-        name, source, kind = preview['state'], 'preview', preview['kind']
+    source, kind, fill = 'printer', None, (1 - frac) * 100 if name == 'cooling' else pct
     cfg = bar['config']
-    lk = dict(cfg['states'].get(name, look('#000000', '#000000', 'solid')))
-    if name == 'error' and kind and cfg.get('errorKinds', {}).get(kind, {}).get('on'):
-        lk.update({k: v for k, v in cfg['errorKinds'][kind].items() if k in ('colour', 'effect')})
-    fill = pct / 100 if name == 'printing' else (1 - frac if name == 'cooling' else frac)
+    if preview['state'] and time.time() < preview['until']:
+        name, source, kind, fill = preview['state'], 'preview', preview['kind'], preview.get('progress', 60)
+    else:
+        name = switched_on(name, cfg['states'])
+    one = cfg['states'].get(name, {})
+    lk = {'colour': hexint(one.get('colour')), 'colour2': AUTO if one.get('colour2Auto') else hexint(one.get('colour2')),
+          'effect': one.get('effect', 'solid'), 'speed': one.get('speed', 50), 'level': one.get('level', 0)}
+    k = cfg.get('errorKinds', {}).get(kind or '', {})
+    if name == 'error' and kind and (source == 'preview' or k.get('on')):
+        lk.update({'colour': hexint(k.get('colour')), 'effect': k.get('effect', lk['effect']), 'colour2': AUTO})
     return name, source, pct, bed, lk, fill, kind
 
 
-def rgb(hexs):
-    h = (hexs or '#000000').lstrip('#')
+# ---------------------------------------------------------------- the bar's own drawing
+# A line-for-line copy of render() and paintEffect() in firmware/src/main.cpp, so a look shows here as it does on a bar.
+# Keep it in step when those change.
+def partner_of(colour):
+    r, g, b = ((colour >> 16) & 255) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255
+    hi, lo = max(r, g, b), min(r, g, b)
+    span = hi - lo
+    if span < 0.08:
+        return 0x4060FF
+    h = math.fmod((g - b) / span, 6) if hi == r else (b - r) / span + 2 if hi == g else (r - g) / span + 4
+    h = math.fmod(h / 6 + 1 + 1 / 6, 1) * 6
+    s_, v = span / hi, hi
+    f = h - int(h)
+    p, q, u = v * (1 - s_), v * (1 - s_ * f), v * (1 - s_ * (1 - f))
+    rr, gg, bb = [(v, u, p), (q, v, p), (p, v, u), (p, q, v), (u, p, v), (v, p, q)][int(h) % 6]
+    return (int(rr * 255) << 16) | (int(gg * 255) << 8) | int(bb * 255)
+
+
+def hsv(h):
+    x = h * 6
+    sector, f = int(x) % 6, x - int(x)
+    q = 1 - f
+    rr, gg, bb = [(1, f, 0), (q, 1, 0), (0, 1, f), (0, q, 1), (f, 0, 1), (1, 0, q)][sector]
+    return int(rr * 255), int(gg * 255), int(bb * 255)
+
+
+def cmix(a, b, k):
+    return [a[c] + (b[c] - a[c]) * k for c in range(3)]
+
+
+def along(pal, x):
+    f = math.fmod(math.fmod(x, 1) + 1, 1) * 2
+    i = int(f)
+    return cmix(pal[i % 2], pal[(i + 1) % 2], f - i)
+
+
+def clamp(x, lo, hi):
+    return lo if x < lo else hi if x > hi else x
+
+
+LAMP = EFFECTS.index('gradient')   # this one and every effect after it are drawn by paint_effect
+
+
+class Painter:
+    def __init__(self):
+        n = LEDS
+        self.heat, self.glow, self.flick, self.dis = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
+        self.tint = [[0.0, 0.0, 0.0] for _ in range(n)]
+        self.dis_to = [False] * n
+        self.drops, self.flick_all, self.bolt, self.bolt_from, self.bolt_to = [], 1.0, 0.0, 0, 0
+        self.fxc = [[0.0, 0.0, 0.0] for _ in range(n)]
+        self.fxl = [1.0] * n
+        self.last = None
+        self.frame = '0' * (n * 6)
+
+    def paint_effect(self, effect, colour, colour2, speed, t, dt):
+        rnd = random.random
+        pal = [[(colour >> 16) & 255, (colour >> 8) & 255, colour & 255], [(colour2 >> 16) & 255, (colour2 >> 8) & 255, colour2 & 255]]
+        WHITE = [255, 255, 255]
+        s = 0.5 + speed / 100 * 7.5
+        N = LEDS
+        TAU = 2 * math.pi
+        cyc = lambda x, period: math.fmod(x, period)
+        wave_drift, wave_bend, wave_level = cyc(t * 0.05 * s, 1), cyc(t * 0.6 * s, TAU), cyc(t * 0.9 * s, TAU)
+        scroll, scanner, meteor = cyc(t * 0.07 * s, 1), cyc(t * s * 1.5, TAU), cyc(t * s * 2.6, N + 14)
+        theatre = int(cyc(t * s * 3, 3))
+        aurora1, aurora2, aurora_drift = cyc(t * s * 0.35, TAU), cyc(t * s * 0.25, TAU), cyc(t * 0.02 * s, 1)
+        heart, strobe, ripple, stack = cyc(t * s * 0.25, 1), cyc(t * s * 0.6, 1), cyc(t * s * 1.6, TAU), cyc(t * s * 0.12, 2)
+        fade, plasma1, plasma2, plasma_drift = cyc(t * s * 0.4, TAU), cyc(t * s * 0.9, TAU), cyc(t * s * 0.6, TAU), cyc(t * 0.03 * s, 1)
+        lava1, lava2, drip = cyc(t * s * 0.15, TAU), cyc(t * s * 0.11, TAU), cyc(t * s * 0.2, 1)
+        juggle = [(N - 1) * (0.5 + 0.5 * math.sin(cyc(t * s * (0.55 + 0.21 * n) + n * 2.1, TAU))) for n in range(3)]
+        bounce = [(N - 1) * abs(math.sin(cyc(t * s * (0.45 + 0.13 * n) + n * 0.9, TAU / 2))) for n in range(3)]
+        fxc, fxl = self.fxc, self.fxl
+        for i in range(N):
+            c, k = fxc[i], 1.0
+            if effect == 'gradient':
+                c = cmix(pal[0], pal[1], i / (N - 1))
+            elif effect == 'waves':
+                c = along(pal, i / N + wave_drift + 0.12 * math.sin(wave_bend + i / 3))
+                k = 0.55 + 0.45 * math.sin(i / 2.5 - wave_level)
+            elif effect == 'scroll':
+                c = along(pal, i / N + scroll)
+            elif effect == 'theatre':
+                on = (i + theatre) % 3 == 0
+                c, k = list(pal[0] if on else pal[1]), 1 if on else 0.25
+            elif effect == 'scanner':
+                pos = (N - 1) * (0.5 - 0.5 * math.cos(scanner))
+                m = clamp(1 - abs(i - pos) / 3, 0, 1)
+                c, k = cmix(pal[1], pal[0], m), 0.25 + 0.75 * m
+            elif effect == 'meteor':
+                behind = meteor - i
+                glow_at = math.exp(-(behind * behind) / 2.2) if behind < 0 else math.exp(-behind / 4.5)
+                c, k = along(pal, 1 - i / N * 0.6), math.sqrt(clamp(glow_at, 0, 1))
+            elif effect == 'aurora':
+                v = clamp(0.5 + 0.5 * math.sin(i * 0.35 + aurora1) * math.sin(i * 0.17 - aurora2 + 1.7) + 0.15, 0, 1)
+                c, k = along(pal, 0.5 * v + i / N * 0.3 + aurora_drift), 0.5 + 0.5 * v
+            elif effect == 'heartbeat':
+                beat = lambda x, at: math.exp(-((x - at) / 0.045) ** 2)
+                b = max(beat(heart, 0.08), 0.7 * beat(heart, 0.28))
+                c, k = cmix(pal[1], pal[0], b), math.sqrt(0.04 + 0.96 * b)
+            elif effect == 'strobe':
+                on = strobe < 0.12
+                c, k = list(pal[0] if on else pal[1]), 1 if on else 0
+            elif effect == 'ripple':
+                w = 0.5 + 0.5 * math.sin(abs(i - (N - 1) / 2) * 0.9 - ripple)
+                c, k = cmix(pal[1], pal[0], w), 0.3 + 0.7 * w
+            elif effect == 'stack':
+                edge = stack * N if stack < 1 else (2 - stack) * N
+                on = clamp(edge - i, 0, 1)
+                c, k = cmix(pal[1], pal[0], on), 0.35 + 0.65 * on
+            elif effect == 'fade':
+                c = cmix(pal[0], pal[1], 0.5 - 0.5 * math.cos(fade))
+            elif effect == 'plasma':
+                x = 0.5 + 0.25 * (math.sin(i * 0.4 + plasma1) + math.sin(i * 0.23 - plasma2))
+                c, k = along(pal, 0.5 * x + plasma_drift), 0.55 + 0.45 * x
+            elif effect == 'lava':
+                raw = 0.5 + 0.5 * math.sin(i * 0.31 + lava1) * math.cos(i * 0.13 - lava2)
+                m = clamp((raw - 0.35) / 0.3, 0, 1)
+                sm = m * m * (3 - 2 * m)
+                c, k = cmix(pal[1], pal[0], sm), 0.45 + 0.55 * sm
+            elif effect in ('juggle', 'bounce'):
+                k = 0
+                for n, at in enumerate(juggle if effect == 'juggle' else bounce):
+                    d = (i - at) / (1.3 if effect == 'juggle' else 0.8)
+                    g = math.exp(-d * d)
+                    if g > k:
+                        k, c = g, along(pal, n / 3)
+                k = math.sqrt(k)
+            elif effect == 'drip':
+                c, k = list(pal[0]), 0
+                if drip < 0.5:
+                    if i == N - 1:
+                        k = math.sqrt(drip * 2)
+                else:
+                    f = (drip - 0.5) * 2
+                    pos = (N - 1) * (1 - f * f)
+                    behind = i - pos
+                    k = 0 if behind < -0.5 else 1 if behind < 0.5 else 1 - behind / 3 if behind < 3 else 0
+                    if f > 0.9 and i < 3:
+                        k = max(k, (1 - (f - 0.9) * 10) * (1 - i / 3))
+                        c = cmix(pal[0], pal[1], 0.5)
+                k = math.sqrt(clamp(k, 0, 1))
+            fxc[i], fxl[i] = c, k
+
+        if effect == 'fire':
+            for _ in range(max(1, round(dt * 30 * max(0.5, s / 4)))):
+                for i in range(N):
+                    self.heat[i] = max(0, self.heat[i] - rnd() * ((55 * 10 / N + 2) / 255))
+                for i in range(N - 1, 1, -1):
+                    self.heat[i] = (self.heat[i - 1] + self.heat[i - 2] + self.heat[i - 2]) / 3
+                if rnd() < 0.65:
+                    at = int(rnd() * 4)
+                    self.heat[at] = min(1, self.heat[at] + 0.6 + rnd() * 0.4)
+            for i in range(N):
+                x = clamp(self.heat[i], 0, 1) * 3
+                fxc[i] = [x * 255 if x < 1 else 255, 0 if x < 1 else (x - 1) * 255 if x < 2 else 255, 0 if x < 2 else (x - 2) * 255]
+                fxl[i] = 1
+        elif effect == 'candle':
+            self.flick_all = clamp(self.flick_all + (rnd() - 0.5) * dt * s * 2.2, 0.55, 1)
+            self.flick_all += (0.85 - self.flick_all) * min(1, dt * 1.5)
+            for i in range(N):
+                if self.flick[i] <= 0:
+                    self.flick[i] = 0.8
+                self.flick[i] = clamp(self.flick[i] + (rnd() - 0.5) * dt * s * 1.6, 0.5, 1)
+                v = clamp(self.flick_all * self.flick[i], 0, 1)
+                fxc[i], fxl[i] = cmix(pal[1], pal[0], v), v
+        elif effect == 'twinkle':
+            for i in range(N):
+                self.glow[i] = max(0, self.glow[i] - dt * 0.9 * s / 4)
+                if rnd() < dt * s * 0.5:
+                    self.glow[i], self.tint[i] = 1, along(pal, rnd())
+                fxc[i], fxl[i] = list(self.tint[i]), self.glow[i]
+        elif effect == 'sparkle':
+            for i in range(N):
+                self.glow[i] = max(0, self.glow[i] - dt * 6)
+                if rnd() < dt * s * 0.8:
+                    self.glow[i] = 1
+                fxc[i], fxl[i] = cmix(pal[0], WHITE, self.glow[i]), 0.55 + 0.45 * self.glow[i]
+        elif effect == 'dissolve':
+            for i in range(N):
+                if rnd() < dt * s * 0.25:
+                    self.dis_to[i] = not self.dis_to[i]
+                self.dis[i] += ((1 if self.dis_to[i] else 0) - self.dis[i]) * min(1, dt * 4)
+                fxc[i], fxl[i] = cmix(pal[0], pal[1], self.dis[i]), 1
+        elif effect == 'fireworks':
+            if rnd() < dt * s * 0.6:
+                at, col = int(rnd() * N), along(pal, rnd())
+                for j in range(-2, 3):
+                    i = at + j
+                    if 0 <= i < N:
+                        v = 1 if j == 0 else 0.6 if abs(j) == 1 else 0.25
+                        if v >= self.glow[i]:
+                            self.glow[i], self.tint[i] = v, list(col)
+            for i in range(N):
+                self.glow[i] = max(0, self.glow[i] - dt * 1.4)
+                fxc[i] = cmix(self.tint[i], WHITE, (self.glow[i] - 0.85) * 4 if self.glow[i] > 0.85 else 0)
+                fxl[i] = self.glow[i]
+        elif effect == 'lightning':
+            if self.bolt > 0:
+                self.bolt = max(0, self.bolt - dt * 7)
+            elif rnd() < dt * s * 0.25:
+                self.bolt, self.bolt_from = 1, int(rnd() * N)
+                self.bolt_to = min(N, self.bolt_from + 4 + int(rnd() * 14))
+            elif rnd() < dt * 1.2 and self.bolt_to > self.bolt_from:
+                self.bolt = 0.7
+            if self.bolt == 0 and rnd() < dt * 1.5:
+                self.bolt_to = self.bolt_from
+            for i in range(N):
+                lit = self.bolt > 0 and self.bolt_from <= i < self.bolt_to
+                fxc[i] = cmix(pal[0], WHITE, 0.5) if lit else list(pal[1])
+                fxl[i] = self.bolt if lit else 0.25
+        elif effect == 'highlight':
+            for i in range(N):
+                if self.glow[i] <= 0 and rnd() < dt * s * 0.12:
+                    self.glow[i] = 2
+                if self.glow[i] > 0:
+                    self.glow[i] = max(0, self.glow[i] - dt * 0.8)
+                w = 2 - self.glow[i] if self.glow[i] > 1 else self.glow[i]
+                fxc[i], fxl[i] = cmix(pal[0], pal[1], w), 0.7 + 0.3 * w
+        elif effect == 'rain':
+            self.drops = [d - dt * s * 5 for d in self.drops]
+            self.drops = [d for d in self.drops if d >= -4]
+            if len(self.drops) < 8 and rnd() < dt * s * 0.9:
+                self.drops.append(N - 1)
+            for i in range(N):
+                fxc[i], fxl[i] = list(pal[0]), 0
+            for d in self.drops:
+                for j in range(4):
+                    i = round(d + j)
+                    if 0 <= i < N:
+                        fxl[i] = max(fxl[i], 1 - j / 4)
+
+    def render(self):
+        name, source, pct, bed, lk, fill, kind = shown()
+        cfg = bar['config']
+        music = cfg.get('mode') == 'music' and source != 'preview'
+        dark = name == 'off'
+        fill_to = fill / 100 * LEDS
+        now = time.monotonic()
+        t = math.fmod(now - started_mono, 10000)
+        dt = min(0.1, now - self.last) if self.last else 0.025
+        self.last = now
+        rate = 0.1 + lk['speed'] / 100 * 1.9
+        sched = cfg.get('schedule', {})
+        level = (sched.get('level', 0) if sched_active(sched) else lk['level'] or cfg.get('brightness', 100)) / 100
+        colour, colour2 = lk['colour'], lk['colour2']
+        base = ((colour >> 16) & 255, (colour >> 8) & 255, colour & 255)
+        unlit = 0.2 if cfg.get('glow', True) else 0
+        eff = lk['effect'] if lk['effect'] in EFFECTS else 'solid'
+        lamp = not dark and EFFECTS.index(eff) >= LAMP
+        if lamp:
+            self.paint_effect(eff, colour, partner_of(colour) if colour2 is AUTO else colour2, lk['speed'], now - started_mono, dt)
+        out = []
+        for i in range(LEDS):
+            r, g, b = base
+            v = 1
+            if music:
+                v = 0   # no microphone here: the meter stays at the bottom, as a bar's does in a silent room
+            elif (eff if not dark else 'solid') == 'breathe':
+                v = (0.10 if unlit else 0) + (0.90 if unlit else 1) * (0.5 - 0.5 * math.cos(2 * math.pi * t * rate * 0.5))
+            elif not dark and eff == 'fill':
+                lit = fill_to - i
+                v = 1 if lit >= 1 else max(lit, unlit) if lit > 0 else unlit
+                if colour2 is not AUTO:
+                    k = clamp(lit, 0, 1)
+                    under = (1 - k) * 0.1225
+                    r = base[0] * k + ((colour2 >> 16) & 255) * under
+                    g = base[1] * k + ((colour2 >> 8) & 255) * under
+                    b = base[2] * k + (colour2 & 255) * under
+                    v = 1
+            elif not dark and eff == 'flash':
+                v = 1 if math.fmod(t * rate * 2, 1) < 0.5 else (0.15 if unlit else 0)
+            elif not dark and eff == 'chase':
+                head = math.fmod(t * rate * LEDS * 0.5, LEDS)
+                behind = math.fmod(head - i + LEDS, LEDS)
+                v = max(1 - behind / 6 if behind < 6 else unlit, unlit)
+            elif not dark and eff == 'rainbow':
+                r, g, b = hsv(math.fmod(i / LEDS + t * rate * 0.2, 1))
+            elif lamp:
+                r, g, b = (clamp(x, 0, 255) for x in self.fxc[i])
+                v = self.fxl[i]
+            if dark and not music:
+                v = 0
+            scale = v * v * level
+            out.append('%02x%02x%02x' % tuple(int(int(x) * scale) for x in (r, g, b)))
+        self.frame = ''.join(out)
+
+
+def sched_active(sched):
+    """The schedule's dark spell, in the bar's time zone (the shared setting), as the bar's schedActive()."""
+    if not sched.get('enabled') or sched.get('from') == sched.get('to'):
+        return False
     try:
-        return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-    except ValueError:
-        return [0, 0, 0]
+        tz = bar['config'].get('time', {}).get('tz')
+        if tz and hasattr(time, 'tzset') and os.environ.get('TZ') != tz:
+            os.environ['TZ'] = tz
+            time.tzset()
+        lt = time.localtime()
+        now = lt.tm_hour * 60 + lt.tm_min
+        a, b = [int(x.split(':')[0]) * 60 + int(x.split(':')[1]) for x in (sched['from'], sched['to'])]
+    except (ValueError, KeyError, AttributeError, IndexError):
+        return False
+    return a <= now < b if a < b else now >= a or now < b
 
 
-def mix(a, b, f):
-    return [a[i] + (b[i] - a[i]) * f for i in range(3)]
+painter = Painter()
+started_mono = time.monotonic()
+
+
+def paint_task():
+    while True:
+        try:
+            painter.render()
+        except Exception as e:   # a bad look must not stop the strip for good
+            log('Drawing failed: %s', e)
+            time.sleep(1)
+        time.sleep(0.025)
 
 
 def frame():
-    name, source, pct, bed, lk, fill, kind = shown()
-    cfg = bar['config']
-    if name == 'off' or not lk.get('on', True):
-        return '0' * (LEDS * 6)
-    c1, c2 = rgb(lk.get('colour')), rgb(lk.get('colour2'))
-    eff, speed = lk.get('effect', 'solid'), max(1, lk.get('speed', 50))
-    t = time.time() * (0.3 + speed / 35)
-    px = []
-    for i in range(LEDS):
-        x = i / (LEDS - 1)
-        if eff == 'solid':
-            c = c1
-        elif eff in ('breathe', 'fade', 'candle', 'heartbeat'):
-            c = mix([0, 0, 0], c1, 0.2 + 0.8 * math.sin(t * 1.5) ** 2)
-        elif eff in ('fill', 'stack'):
-            c = c1 if x <= fill else mix([0, 0, 0], c2, 0.25)
-        elif eff in ('flash', 'strobe', 'lightning'):
-            c = c1 if int(t * (4 if eff == 'strobe' else 2)) % 2 else [0, 0, 0]
-        elif eff in ('chase', 'theatre', 'scroll', 'rain', 'drip'):
-            c = c1 if (i + int(t * 6)) % 5 < 2 else mix([0, 0, 0], c2, 0.3)
-        elif eff in ('scanner', 'meteor', 'bounce', 'juggle', 'highlight', 'ripple'):
-            pos = (math.sin(t) + 1) / 2 * (LEDS - 1)
-            c = mix(mix([0, 0, 0], c2, 0.2), c1, max(0, 1 - abs(i - pos) / 3))
-        elif eff in ('rainbow', 'plasma', 'aurora'):
-            c = [v * 255 for v in colorsys.hsv_to_rgb((x + t * 0.1) % 1, 1, 1)]
-        elif eff in ('gradient', 'waves', 'lava'):
-            c = mix(c1, c2, (math.sin(x * 6 + t) + 1) / 2)
-        else:  # twinkle, sparkle, fire, fireworks, dissolve and the rest: specks of the colour on the second
-            random.seed(int(t * 4) * 100 + i)
-            c = c1 if random.random() < 0.3 else mix([0, 0, 0], c2, 0.3)
-        px.append(c)
-    level = cfg.get('brightness', 100) / 100
-    return ''.join('%02x%02x%02x' % tuple(max(0, min(255, int(v * level))) for v in c) for c in px)
+    return painter.frame
 
 
 # ---------------------------------------------------------------- status
@@ -551,7 +851,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/api/preview':
             if doc.get('state') not in STATES:
                 return self.result(False, 'Unknown state')
-            preview.update({'state': doc['state'], 'kind': doc.get('kind'), 'until': time.time() + (doc.get('seconds') or 8)})
+            preview.update({'state': doc['state'], 'kind': doc.get('kind'), 'progress': doc.get('progress', 60), 'until': time.time() + (doc.get('seconds') or 8)})
             return self.result(True)
         if path == '/api/hostname':
             name = (doc.get('hostname') or doc.get('name') or '').strip()
@@ -614,6 +914,7 @@ def announce():
 if __name__ == '__main__':
     server = http.server.ThreadingHTTPServer(('0.0.0.0', args.port), Handler)
     threading.Thread(target=group_task, daemon=True).start()
+    threading.Thread(target=paint_task, daemon=True).start()
     pub = announce()
     log('Virtual bar %s (%s) at http://%s%s', bar['name'], args.id, my_ip(), '' if args.port == 80 else ':%d' % args.port)
     try:
