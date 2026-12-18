@@ -1024,7 +1024,7 @@ $('ssid').oninput=()=>{netPick=$('ssid').value;if(Array.isArray(nets))drawNets()
 async function scanNets(again){
   $('scan').disabled=true;nets='busy';drawNets();$('wifimsg').textContent='';
   /* The bar's radio leaves its channel while it scans, so a request now and then goes unanswered: keep asking. */
-  for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again':'')).then(x=>x.json());}catch(e){}
+  for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
     if(r.networks){const seen=new Set();nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);drawNets();$('scan').disabled=false;return;}
     await new Promise(z=>setTimeout(z,800));}
   nets='failed';drawNets();$('scan').disabled=false;
@@ -1087,7 +1087,7 @@ function drawBars(members){
 }
 async function scanBars(again){
   bars='busy';drawBars();
-  for(let i=0;i<12;i++){let r={};try{r=await fetch('/api/bars'+(again&&i===0?'?again':'')).then(x=>x.json());}catch(e){}
+  for(let i=0;i<12;i++){let r={};try{r=await fetch('/api/bars'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
     if(r.bars){bars=r.bars;drawBars(last&&last.group?last.group.members:[]);return;}
     await new Promise(z=>setTimeout(z,700));}
   bars=[];drawBars(last&&last.group?last.group.members:[]);
