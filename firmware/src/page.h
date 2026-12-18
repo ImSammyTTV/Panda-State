@@ -222,9 +222,92 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .tabbar button{gap:4px;font-weight:600}.tabbar button::before{display:none}
 .tabbar button[aria-current]{color:var(--text)}.tabbar button[aria-current] svg{color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent)}
 }
+/* 1.0 Looks: ready-made looks, then a row per state. On a computer a row opens in place; on a phone it is a list, and a state opens as a screen of its own. */
+.lkhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:6px}.lkhead b{font-size:15px;font-weight:650}.lkhead span{font-size:13px;color:var(--t2)}
+#presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px;margin-bottom:22px}
+.pre{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line);min-width:0}
+.pre .pn{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}.pre b{font-size:15px;font-weight:600}
+.pd{display:flex;gap:5px}.pd i{width:14px;height:6px;border-radius:3px}
+.pre button{flex:none;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+.msg button{height:28px;margin-left:6px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:none;font-size:12.5px;font-weight:600}
+#rows{display:block;margin-top:12px;border-radius:18px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.str{border-top:1px solid var(--line)}.str:first-child{border-top:0}.str.open{background:rgba(var(--ink),.025)}
+.strh{display:flex;align-items:center;gap:16px;padding:0 14px 0 16px}
+.swt{position:relative;flex:none;display:inline-flex;align-items:center;gap:12px;cursor:pointer}
+.swt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.swt i{position:relative;width:38px;height:22px;border-radius:999px;background:#2A2F3A;transition:background .2s}
+.swt i::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.swt input:checked+i{background:#3BA3FF}.swt input:checked+i::after{transform:translateX(16px)}
+.swt input:focus-visible+i{outline:2px solid var(--text);outline-offset:2px}
+.swl{display:none}
+.nmb{flex:1;min-width:0;height:auto;min-height:62px;padding:0;border-radius:0;background:none;display:flex;align-items:center;gap:16px;text-align:left;white-space:normal}
+.nmb:hover{background:none}
+.sq{display:none}
+.nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.nm b{font-size:15px;font-weight:600}.ds{font-size:13px;color:var(--t2)}
+.str.off .nm b{color:var(--t2)}
+.strh .sw{flex:none;display:grid;grid-template-columns:repeat(25,5px);gap:2px;height:7px;margin:0}.strh .sw i{border-radius:1.5px}
+.str.off .strh .sw{opacity:.35}
+.dots{flex:none;display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line)}
+.exp{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+.exp::before{content:'';width:6px;height:6px;border-right:2px solid var(--t2);border-bottom:2px solid var(--t2);transform:translateY(-2px) rotate(45deg)}
+.str.open .exp::before{transform:translateY(2px) rotate(-135deg)}
+.strb{padding:4px 16px 18px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.f{display:flex;flex-direction:column;gap:8px;min-width:0}.fl{font-size:12.5px;font-weight:600;color:var(--t2)}
+.cf{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.cf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
+.cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
+.f select{height:40px;border-radius:12px;background-color:var(--bg)}.fx .chips{display:none}
+.rng{display:flex;align-items:center;gap:12px;height:40px}.rng input{flex:1;min-width:0;accent-color:#3BA3FF}.rng b{min-width:42px;text-align:right;font-size:13.5px}
+.lrows{display:none}
+.sfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}.sfoot .stnote{flex:1;min-width:200px;font-size:13px;color:var(--t2)}
+.sfoot button{height:40px;padding:0 18px;border-radius:12px;font-weight:600}
+.sfoot select.copy{width:auto;height:40px;border-radius:12px;border:1px solid var(--line);background-color:transparent;font-weight:600}
+/* The live strip, pinned to the top of a computer's window once the page has scrolled past it. */
+.pin{position:fixed;top:0;left:0;right:0;z-index:45;display:flex;align-items:center;gap:14px;padding:10px max(20px,calc(50% - 410px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.pin b{font-size:15px;font-weight:650;text-transform:capitalize}.pin #pinpct{font-size:15px;font-weight:600;color:var(--c)}
+.pbar{flex:1;display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;padding:6px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.pbar i{height:12px;border-radius:3px;background:var(--off);color:transparent;box-shadow:0 0 8px -2px currentColor}
+.pin button{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+@media(max-width:560px){
+.pin{display:none}
+#presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pre{padding:10px 10px 10px 12px;gap:8px}.pd{gap:3px}.pd i{width:10px}.pre button{height:30px;padding:0 10px;font-size:12px}
+#rows{display:flex;flex-direction:column;gap:8px;background:none;border:0;border-radius:0;overflow:visible}
+.str,.str:first-child{border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.strh{padding:0 14px 0 8px}.strh .swt,.strh .sw,.dots{display:none}
+.nmb{min-height:58px;gap:14px}.sq{display:block;flex:none;width:42px;height:42px;border-radius:12px}.nm b{font-size:16px}
+.str.off .sq{opacity:.35}
+.exp{width:16px;border:0}.exp::before,.str.open .exp::before{transform:rotate(-45deg)}
+body.instate #presets,body.instate .lkhead,body.instate .str:not(.open){display:none}
+body.instate .str.open{border:0;background:none}
+body.instate .str.open .strh{flex-wrap:wrap;padding:0;gap:16px}
+body.instate .str.open .nmb{order:-1;flex-basis:100%;pointer-events:none}
+body.instate .str.open .nmb>:not(.sw){display:none}
+body.instate .str.open .sw{display:grid;flex:1;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;height:auto;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+body.instate .str.open .sw i{height:30px;border-radius:4px}
+body.instate .str.open .swt{display:inline-flex}
+body.instate .str.open .strb{padding:18px 0 0}
+.fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields .f:nth-child(n+3){grid-column:1/-1}
+.fields .f:nth-child(-n+2) .fl{display:none}
+.cf{height:64px;border-radius:16px;background:var(--card);padding:0 14px;gap:12px}.cf i{width:34px;height:34px}.cf .hx{display:none}
+.cfd{display:flex;flex-direction:column;gap:2px;min-width:0}.cfd b{font-size:14px;font-weight:600}.cfd span{font-size:12px;color:var(--t2)}
+.fx .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chips button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;text-transform:capitalize}
+.chips button[aria-pressed=true]{background:var(--text);color:var(--bg)}.chips .all{border-style:dashed;background:none;text-transform:none}
+.fx select{display:none}.fx.showall select{display:block}
+.fields .f:nth-child(n+5){display:none}.fields .f:nth-child(4){flex-direction:row;align-items:center;gap:14px}.fields .f:nth-child(4) .fl{font-size:14px;font-weight:500;width:60px}.rng{flex:1}
+.sq{box-shadow:0 0 18px -6px currentColor}
+body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolute;right:4px;top:58px}body.instate .swl{display:none}
+.lrows{display:block;margin-top:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.lrow{position:relative;display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-top:1px solid var(--line);font-size:15px}.lrow:first-child{border-top:0}
+.lrow b{margin-left:auto;font-size:14px;font-weight:500;color:var(--t2)}.lrow::after{content:'';width:6px;height:6px;border-right:2px solid var(--t2);border-top:2px solid var(--t2);transform:rotate(45deg)}
+.lrow select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sfoot{margin-top:16px;flex-direction:column;align-items:stretch}.sfoot .stnote{display:none}.sfoot .try{order:-1;height:52px;border-radius:16px;font-size:15px}.sfoot select.copy{width:100%;height:44px}
+}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-</head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><main>
+</head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
@@ -254,6 +337,9 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 
 <details class="card" id="fold-looks">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="5.4"/><circle cx="8.4" cy="14.8" r="5.4"/><circle cx="15.6" cy="14.8" r="5.4"/></svg></span><span class="tt"><h2>What each state looks like</h2><span class="sum" id="lookssum"></span></span><i class="chev"></i></summary>
+  <div class="lkhead"><b>Start from a ready-made look</b><span>Sets the colours of every state in one go. Anything you change after is yours.</span></div>
+  <div id="presets"></div>
+  <div class="lkhead"><b>Each state</b><span>Switch one off and the bar skips it.</span></div>
   <div id="rows"></div>
   <div class="msg" id="cfgmsg"></div>
 </details>
@@ -363,44 +449,84 @@ const INSTEAD={idle:'dark',preparing:'printing',printing:'idle',paused:'printing
 const NOTE={preparing:'heating, levelling and calibrating before the first layer'};
 let built=false, busy=0;
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
+const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
+new IntersectionObserver(e=>{$('pin').hidden=e[0].isIntersecting||e[0].boundingClientRect.top>0;}).observe(bar);
+$('pintop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 
+/* What each state is for, said where it is set. */
+const NOTES={idle:'Shown when the printer has nothing to do.',preparing:'Heating, levelling and calibrating before the first layer.',printing:'Shown while a print is running. The fill follows the print\u2019s progress.',paused:'Shown while a print is paused.',finished:'Shown when a print ends, before the bed cools.',cooling:'After a print, while the bed cools. A fill drains as it does.',ready:'The print is done and cool, ready to take off. Idle takes over after two hours.',error:'Shown when the printer stops for a problem.',offline:'Shown when the bar cannot reach the printer.'};
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const fxName=(fx,name)=>fx==='fill'?(name==='cooling'?'Drains as the bed cools':'Fill with progress'):cap(fx);
+/* Ready-made looks: a colour for every state. Apply sends only the colours, so each state keeps its effect and speed. */
+const LOOKS={Classic:{idle:'#DCE3EE',preparing:'#C77DFF',printing:'#3BA3FF',paused:'#FFC83D',finished:'#35D07F',cooling:'#4FD8E8',ready:'#35D07F',error:'#FF5A5A',offline:'#3A4150'},
+  Warm:{idle:'#FFB27A',preparing:'#FFD27A',printing:'#FF8A3D',paused:'#FFC83D',finished:'#FFE9A8',cooling:'#FFB27A',ready:'#FFE9A8',error:'#FF5A5A',offline:'#3A4150'},
+  Neon:{idle:'#C77DFF',preparing:'#B04FFF',printing:'#FF4FD8',paused:'#3BE8FF',finished:'#7CFF6B',cooling:'#3BE8FF',ready:'#7CFF6B',error:'#FF3B3B',offline:'#3A4150'},
+  Quiet:{idle:'#6B7382',preparing:'#A9B2C1',printing:'#DCE3EE',paused:'#A9B2C1',finished:'#F2F4F8',cooling:'#A9B2C1',ready:'#F2F4F8',error:'#FF5A5A',offline:'#2A2F3A'}};
+const ROWS={};
+function buildPresets(){
+  $('presets').innerHTML=Object.entries(LOOKS).map(([n,c])=>'<div class="pre"><span class="pn"><b>'+n+'</b><span class="pd" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(k=>'<i style="background:'+c[k]+'"></i>').join('')+'</span></span><button data-look="'+n+'" aria-label="Apply the '+n+' look">Apply</button></div>').join('');
+  $('presets').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const L=LOOKS[b.dataset.look],before={},states={};
+    for(const n of STATES){before[n]={colour:ROWS[n].colour.value};states[n]={colour:L[n]};}
+    busy=Date.now();const r=await post('/api/config',{states});
+    if(!r.ok){$('cfgmsg').textContent=r.message||'Not saved';return;}
+    for(const n of STATES)ROWS[n].set({colour:L[n]});
+    $('cfgmsg').innerHTML='Colours set from '+b.dataset.look+'.<button id="undo">Undo</button>';
+    $('undo').onclick=async()=>{busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){for(const n of STATES)ROWS[n].set(before[n]);$('cfgmsg').textContent='Put back as it was.';}};});
+}
+/* One state's row. Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
+function stateRow(s,name){
+  const look=s.config.states[name],row=document.createElement('div');row.className='str';
+  const then=name==='idle'||name==='offline'?'dark':'idle',FIVE=['fill','solid','breathe','chase','rainbow'];
+  const lims=[0,5,10,15,30,60,120,240,480];if(look.limit&&!lims.includes(+look.limit))lims.push(+look.limit);
+  row.innerHTML='<div class="strh"><label class="swt" title="Switched off, the bar skips this state"><input type="checkbox" role="switch" aria-label="Show the '+name+' state"><i></i><span class="swl">Show this state</span></label>'
+    +'<button class="nmb" aria-expanded="false"><span class="sq"></span><span class="nm"><b>'+cap(name)+'</b><span class="ds"></span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><span class="dots" aria-hidden="true"><i></i><i></i></span><span class="exp" aria-hidden="true"></span></button></div>'
+    +'<div class="strb" hidden><div class="fields">'
+    +'<label class="f"><span class="fl">Colour</span><span class="cf"><input type="color" aria-label="'+name+' colour"><i></i><span class="hx"></span><span class="cfd"><b>Colour</b><span class="c1s"></span></span></span></label>'
+    +'<label class="f"><span class="fl c2l"></span><span class="cf"><input type="color" aria-label="'+name+' second colour"><i></i><span class="hx"></span><span class="cfd"><b>Second colour</b><span class="c2s"></span></span></span></label>'
+    +'<div class="f fx"><span class="fl">Effect</span><span class="chips"></span><select aria-label="'+name+' effect"></select></div>'
+    +'<div class="f"><span class="fl">Speed</span><span class="rng"><input type="range" min="1" max="100" aria-label="'+name+' speed"><b></b></span></div>'
+    +'<div class="f"><span class="fl">Brightness</span><span class="rng"><input type="range" min="0" max="100" step="5" aria-label="'+name+' brightness"><b></b></span></div>'
+    +'<div class="f"><span class="fl">Show it for</span><select class="lim" aria-label="How long '+name+' is shown">'+lims.sort((a,b)=>a-b).map(m=>'<option value="'+m+'">'+(m?(m>=60&&m%60===0?m/60+(m===60?' hour':' hours'):m+' minutes')+', then '+then:'As long as it lasts')+'</option>').join('')+'</select></div>'
+    +'</div><div class="lrows"><label class="lrow"><span>Brightness</span><b class="lvv"></b><select class="lvsel" aria-label="'+name+' brightness">'+[0,100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,5].map(v=>'<option value="'+v+'">'+(v?v+'%':'The bar\u2019s own')+'</option>').join('')+'</select></label><label class="lrow"><span>Show it for</span><b class="limv"></b><select class="limsel" aria-label="How long '+name+' is shown"></select></label></div><div class="sfoot"><span class="stnote">'+NOTES[name]+'</span><select class="copy" aria-label="Copy this look to another state"><option value="">Copy to another state</option>'+STATES.filter(n=>n!==name).map(n=>'<option value="'+n+'">'+cap(n)+'</option>').join('')+'</select><button class="go try">Try on the bar</button></div></div>';
+  const q=c=>row.querySelector(c),lvsel=q('.lvsel'),limsel=q('.limsel'),on=q('.swt input'),nmb=q('.nmb'),sw=q('.sw'),ds=q('.ds'),dots=q('.dots').children,body=q('.strb'),cfs=row.querySelectorAll('.cf');
+  const [colour,colour2]=[...row.querySelectorAll('.cf input')],fx=q('.fx select'),chips=q('.chips'),[speed,level]=[...row.querySelectorAll('.rng input')],limit=q('.lim'),copy=q('.copy');
+  for(const e of s.effects){const o=document.createElement('option');o.value=e;o.textContent=fxName(e,name);fx.appendChild(o);}
+  limsel.innerHTML=q('.lim').innerHTML;
+  colour.value=look.colour.toLowerCase();colour2.value=look.colour2.toLowerCase();fx.value=look.effect;speed.value=look.speed;level.value=look.level||0;limit.value=String(look.limit||0);on.checked=look.on!==false;
+  /* The second colour counts only once it has been chosen: until then it follows the first, and a fill shows the strip's dark behind it. */
+  let own=!look.colour2Auto;
+  const paintChips=()=>{const five=FIVE.includes(fx.value)?FIVE:[fx.value,...FIVE.slice(1)];
+    chips.innerHTML=five.map(e=>'<button data-fx="'+e+'" aria-pressed="'+(e===fx.value)+'">'+(e==='fill'?'Fill':e)+'</button>').join('')+'<button class="all">All '+s.effects.length+' \u203a</button>';
+    chips.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{fx.value=b.dataset.fx;fx.onchange();});chips.lastChild.onclick=()=>q('.fx').classList.toggle('showall');};
+  const paint=()=>{const bg=fx.value==='fill'&&!own,c2=bg?'#1A1D25':colour2.value;
+    lookStrip(sw,fx.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:fx.value,speed:+speed.value});
+    ds.textContent=!on.checked?'Skipped: '+(INSTEAD[name]==='dark'?'the bar goes dark':'shows the '+INSTEAD[name]+' look instead')
+      :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'');
+    row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=c2;
+    cfs[0].querySelector('i').style.background=colour.value;cfs[0].querySelector('.hx').textContent=colour.value.toUpperCase();
+    cfs[1].querySelector('i').style.background=c2;cfs[1].querySelector('.hx').textContent=bg?'Not set':colour2.value.toUpperCase();
+    q('.c2l').textContent=fx.value==='fill'?'Behind the fill':'Second colour';q('.c1s').textContent=fx.value==='fill'?'The filled part':'The main colour';q('.c2s').textContent=fx.value==='fill'?'Behind the fill':'For two-colour effects';
+    speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
+    lvsel.value=String(level.value);q('.lvv').textContent=+level.value?level.value+'%':'The bar\u2019s own';limsel.value=limit.value;q('.limv').textContent=limit.selectedOptions[0].textContent.replace(/,.*/,'');level.nextSibling.textContent=+level.value?level.value+'%':'The bar\u2019s';paintChips();};
+  const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+  colour.onchange=()=>save({colour:colour.value});fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
+  level.onchange=()=>save({level:+level.value});limit.onchange=()=>save({limit:+limit.value});on.onchange=()=>save({on:on.checked});
+  lvsel.onchange=()=>{level.value=lvsel.value;level.onchange();};limsel.onchange=()=>{limit.value=limsel.value;limit.onchange();};
+  speed.oninput=paint;level.oninput=paint;colour.oninput=paint;colour2.oninput=()=>{own=true;paint();};
+  q('.try').onclick=()=>post('/api/preview',{state:name,progress:60,seconds:8});
+  copy.onchange=async()=>{const to=copy.value;copy.value='';if(!to)return;const one={colour:colour.value,effect:fx.value,speed:+speed.value};if(own)one.colour2=colour2.value;
+    busy=Date.now();const r=await post('/api/config',{states:{[to]:one}});if(r.ok)ROWS[to].set(one);$('cfgmsg').textContent=r.ok?'Copied to '+cap(to):(r.message||'Not saved');};
+  const swt=q('.swt'),shut=()=>{if(swt.parentNode!==q('.strh'))q('.strh').prepend(swt);row.classList.remove('open');body.hidden=true;nmb.setAttribute('aria-expanded','false');};
+  nmb.onclick=()=>{if(row.classList.contains('open')){shut();return;}
+    for(const n in ROWS)if(n!==name)ROWS[n].shut();row.classList.add('open');body.hidden=false;nmb.setAttribute('aria-expanded','true');
+    if(phone.matches){document.body.classList.add('instate');$('pt').textContent=cap(name);$('pts').textContent=NOTES[name];$('back').textContent='Looks';$('back').hidden=false;document.querySelector('.ptitle').appendChild(swt);window.scrollTo(0,0);}};
+  sw.classList.add('live');sw.repaint=paint;
+  ROWS[name]={colour,shut,set(o){if(o.colour)colour.value=o.colour.toLowerCase();if(o.colour2){colour2.value=o.colour2.toLowerCase();own=true;}if(o.effect)fx.value=o.effect;if(o.speed)speed.value=o.speed;paint();}};
+  paint();return row;
+}
 function build(s){
   built=true;
-  $('rows').innerHTML='';
-  for(const name of STATES){
-    const look=s.config.states[name]; const card=document.createElement('div'); card.className='stc';
-    card.innerHTML='<div class="top"><b>'+name+'</b><span class="sub"></span><label class="tog" title="Switched off, the bar skips this state and shows the next one instead"><input type="checkbox" aria-label="Show the '+name+' state"> On</label></div>'+(NOTE[name]?'<div class="sub" style="margin-top:-6px">'+NOTE[name]+'</div>':'')+'<div class="sw"></div><div class="ctl"><input type="color" title="Colour" aria-label="'+name+' colour"><input type="color" title="Second colour: for the two-colour effects, and the background of fill" aria-label="'+name+' second colour"><select aria-label="'+name+' effect"></select><span class="acts"><button>Try</button><button title="More for this state: its own brightness, and how long it is shown">More</button></span></div><div class="spdl"><label>Speed</label><input class="spd" type="range" min="1" max="100" aria-label="'+name+' speed"></div><div class="badges"><span></span><span></span></div>';
-    const kids=[...card.children].filter(e=>e.className!=='sub'),[top,sw,ctl,spdl,badges]=kids; const onBox=top.querySelector('input'); const [colour,colour2,effect,acts]=ctl.children; const [tryIt,moreBtn]=acts.children; const speed=spdl.children[1];
-    for(let i=0;i<25;i++) sw.appendChild(document.createElement('i'));
-    /* The rest of a state's options, folded away under its row. */
-    const more=document.createElement('div'); more.className='rowmore'; more.hidden=true;
-    const goesTo=name==='idle'||name==='offline'?'go dark':'go back to the idle look';
-    more.innerHTML='<label>Brightness</label><select></select><label>Show it for</label><input type="text" inputmode="numeric" style="width:56px"><label>minutes, then '+goesTo+' (0: as long as it lasts)</label>';
-    const [,level,,limit]=more.children;
-    const lv=document.createElement('option'); lv.value='0'; lv.textContent="the bar's"; level.appendChild(lv);
-    for(let p=100;p>=5;p-=p>20?10:5){const o=document.createElement('option');o.value=String(p);o.textContent=p+'%';level.appendChild(o);}
-    if(look.level&&![...level.options].some(o=>o.value===String(look.level))){const o=document.createElement('option');o.value=String(look.level);o.textContent=look.level+'%';level.appendChild(o);}
-    level.value=String(look.level||0); limit.value=look.limit||0;
-    moreBtn.onclick=()=>{more.hidden=!more.hidden;};
-    colour.value=look.colour.toLowerCase(); colour2.value=look.colour2.toLowerCase(); speed.value=look.speed;
-    for(const fx of s.effects){const o=document.createElement('option');o.value=o.textContent=fx;effect.appendChild(o);} effect.value=look.effect;
-    /* The second colour is only sent when it is the one changed, so an untouched one keeps following the first. */
-    /* Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
-    /* The card's picture and badges, from its own controls, so they follow an edit at once. */
-    /* Fill shows a background only for a second colour that was chosen, not one worked out. */
-    let own=!look.colour2Auto;
-    const paint=()=>{const bg=effect.value==='fill'&&!own;lookStrip(sw,effect.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:effect.value,speed:+speed.value});top.children[1].textContent=effect.value+' · speed '+speed.value;
-      badges.children[0].textContent=+level.value?level.value+'% brightness':"bar's brightness";
-      badges.children[1].textContent=+limit.value?(limit.value>=60&&limit.value%60===0?limit.value/60+' h':limit.value+' min')+' → '+(name==='idle'||name==='offline'?'dark':'idle'):'as long as it lasts';
-      card.style.opacity=onBox.checked?'':'.55';if(!onBox.checked)badges.children[1].textContent='switched off → shows '+INSTEAD[name];};
-    const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-    colour.onchange=()=>save({colour:colour.value}); effect.onchange=()=>save({effect:effect.value}); speed.onchange=()=>save({speed:+speed.value}); colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
-    level.onchange=()=>save({level:+level.value}); limit.onchange=()=>save({limit:+limit.value});
-    onBox.checked=look.on!==false; onBox.onchange=()=>save({on:onBox.checked});
-    tryIt.onclick=()=>post('/api/preview',{state:name,progress:60,seconds:8});
-    speed.oninput=paint; colour.oninput=paint; colour2.oninput=()=>{own=true;paint();}; effect.oninput=paint; sw.classList.add('live'); sw.repaint=paint;
-    card.appendChild(more); $('rows').appendChild(card); paint();
-  }
+  $('rows').innerHTML='';buildPresets();for(const name of STATES)$('rows').appendChild(stateRow(s,name));
   for(const o of ['GRB','RGB','BRG','BGR','RBG','GBR']){const e=document.createElement('option');e.value=e.textContent=o;$('order').appendChild(e);}
   $('order').value=s.config.order; $('rev').checked=s.config.reversed;$('glow').checked=GLOW=s.config.glow!==false; $('bri').value=s.config.brightness;
   $('prtype').value=s.printer.type||'bambu'; showPrType();
@@ -825,6 +951,7 @@ async function tick(){
     :s.printer.paired?'Not hearing from the printer'+(s.printer.error?': '+s.printer.error:'')
     :'Not paired with a printer, and no controller is speaking';
   $('clock').textContent=s.clock.known?'The bar makes it '+s.clock.now+(s.clock.dark?' · dark spell on now':''):'The bar has not got the time from the internet yet, so the schedule is waiting';
+  $('pinst').textContent=$('state').textContent;$('pinpct').textContent=$('pct').textContent;
   last=s; renderAddons(s); renderUpdate(s); renderWifi(s);
   if(Date.now()-busy>3000) $('adwhen').value=s.config.addon.when;
   if(s.addonShowing){const a=s.addons.find(x=>x.id===s.addonShowing);$('state').textContent=a?a.name:s.addonShowing;$('said').textContent='An add-on has the bar';$('pct').textContent='';}
@@ -846,7 +973,8 @@ async function tick(){
   $('backup').textContent=o.project&&o.ours?'Dump previous version':'Dump stock firmware';
   $('backup').title=!o.project?'There is no firmware in the other slot to copy.':o.ours?'Saves a copy of the firmware in the other slot to this device. That is the Panda State that ran before this one: the stock firmware is no longer on the bar.':'Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.';
   /* What a closed section says about itself. */
-  $('lookssum').textContent=['idle','printing','error'].map(n=>{const l=s.config.states[n];return n.charAt(0).toUpperCase()+n.slice(1)+' '+(l?l.effect:'');}).join(' · ')+' · and five more';
+  {const st=s.config.states,match=Object.keys(LOOKS).find(k=>STATES.every(n=>st[n]&&st[n].colour.toUpperCase()===LOOKS[k][n])),offs=STATES.filter(n=>st[n]&&st[n].on===false);
+   $('lookssum').textContent=(match?'The '+match+' look':'Your own colours')+(offs.length?' \u00b7 '+offs.join(', ')+' skipped':'');}
   const sc=s.config.schedule;
   $('schedsum').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'Off';
   $('prsum').textContent=$('prstate').textContent;
@@ -891,8 +1019,8 @@ tick(); setInterval(tick,1000);
 /* The live picture: its own small request five times a second, each LED fading to the next reading (CSS transition) so effects move smoothly instead of jumping once a second. One request at a time, so a slow bar is never queued up. */
 /* On a computer the tiles open the section they name and bring it into view. On a phone each tab is a screen of its own: Looks and Add-ons are their sections, and Settings is a list that opens one section at a time, with a way back. */
 const phone=matchMedia('(max-width:560px)');
-const TABS={looks:['Looks','One card per state: its colour, effect and speed.','fold-looks'],addons:['Add-ons','Something else on the bar when the printer has nothing to say.','fold-addons'],settings:['Settings','']};
-function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle('insub',!!sub);
+const TABS={looks:['Looks','One row per state. Tap one for its colours, effect and timing.','fold-looks'],addons:['Add-ons','Something else on the bar when the printer has nothing to say.','fold-addons'],settings:['Settings','']};
+function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle('insub',!!sub);b.classList.remove('instate');for(const n in ROWS)ROWS[n].shut();$('back').textContent='Settings';
   document.querySelectorAll('.tabbar button').forEach(x=>{if(x.dataset.tab===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
   document.querySelectorAll('main>details.card').forEach(d=>d.classList.remove('shown'));
   const f=sub||(TABS[t]&&TABS[t][2]);if(f){$(f).classList.add('shown');$(f).open=true;}
@@ -901,7 +1029,7 @@ function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle
   window.scrollTo(0,0);}
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settings',b.dataset.sub));
-$('back').onclick=()=>showTab('settings');
+$('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks':'settings');
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go,t=$(g);if(!t)return;
   if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}
   if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}));
@@ -910,7 +1038,7 @@ async function frameTick(){
   if(framing||document.hidden)return; framing=true;
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;});}catch(e){}
+  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}catch(e){}
   clearTimeout(giveUp);
   framing=false;
 }
