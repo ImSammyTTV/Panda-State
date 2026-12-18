@@ -76,6 +76,7 @@ def default_config():
 
 
 # ---------------------------------------------------------------- what it keeps
+upd = {'auto': True, 'self': False, 'from': '02:00', 'to': '05:00'}   # the update settings; not kept between runs
 bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': [], 'follow': ''}
 if os.path.exists(STATE_FILE):
     try:
@@ -651,7 +652,8 @@ def status():
         'addons': [], 'addonShowing': None,
         'addonFile': {'from': '', 'url': '', 'id': '', 'name': '', 'author': '', 'description': '', 'kind': 'none', 'loading': False, 'error': ''},
         'library': [], 'librarySlots': 6,
-        'update': {'phase': 'current', 'latest': 'v1.0.0', 'percent': 0, 'message': '', 'page': '', 'auto': False,
+        'update': {'phase': 'current', 'latest': 'v1.0.0', 'percent': 0, 'message': '', 'page': '', 'auto': upd['auto'],
+                   'self': upd['self'], 'from': upd['from'], 'to': upd['to'],
                    'repo': 'ImSammyTTV/Panda-State', 'checkedAgo': 60},
         'homeAssistant': {'on': False, 'host': '', 'port': 1883, 'user': '', 'hasPassword': False, 'prefix': 'homeassistant',
                           'connected': False, 'error': '', 'topic': 'panda/' + args.id, 'manual': False},
@@ -971,6 +973,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if doc.get('state') not in STATES:
                 return self.result(False, 'Unknown state')
             preview.update({'state': doc['state'], 'kind': doc.get('kind'), 'progress': doc.get('progress', 60), 'until': time.time() + (doc.get('seconds') or 8)})
+            return self.result(True)
+        if path == '/api/update':
+            # Only the settings are kept: a virtual bar has nothing to look for or install.
+            for k in ('auto', 'self'):
+                if k in doc: upd[k] = bool(doc[k])
+            for k in ('from', 'to'):
+                if k in doc:
+                    v = str(doc[k])
+                    if len(v) != 5 or v[2] != ':' or not (v[:2] + v[3:]).isdigit() or int(v[:2]) > 23 or int(v[3:]) > 59:
+                        return self.result(False, 'Times are HH:MM, 24-hour')
+                    upd[k] = v
             return self.result(True)
         if path == '/api/hostname':
             name = (doc.get('hostname') or doc.get('name') or '').strip()
