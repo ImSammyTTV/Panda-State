@@ -25,6 +25,7 @@ ap.add_argument('--id', default='panda_v1rt01', help='up to 13 characters')
 ap.add_argument('--port', type=int, default=80)
 ap.add_argument('--state-file', default=None, help='where its settings and group are kept between runs')
 ap.add_argument('--no-announce', action='store_true')
+ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
 VERSION = '0.7.32-virtual'
 STATE_FILE = args.state_file or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vbar-%s.json' % args.id)
@@ -75,7 +76,7 @@ def default_config():
 
 
 # ---------------------------------------------------------------- what it keeps
-bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': []}
+bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': [], 'follow': ''}
 if os.path.exists(STATE_FILE):
     try:
         bar.update(json.load(open(STATE_FILE)))
@@ -84,6 +85,8 @@ if os.path.exists(STATE_FILE):
 bar['config'].get('states', {}).pop('off', None)   # a real bar has no look of its own for off: it is dark
 for m in bar['members']:
     m.update({'tellList': False, 'tellLook': False, 'fails': 0, 'retryAt': 0, 'seenAt': 0, 'why': ''})
+if args.follow is not None:
+    bar['follow'] = args.follow
 logs = []
 preview = {'state': None, 'kind': None, 'until': 0}
 group = {'job': None, 'arg': '', 'msg': '', 'dirtyAt': None, 'body': '', 'pulled': None, 'pulledAt': 0}
@@ -100,7 +103,7 @@ def log(text, *a):
 
 def save():
     with lock:
-        keep = {'name': bar['name'], 'config': bar['config'], 'rev': bar['rev'],
+        keep = {'name': bar['name'], 'config': bar['config'], 'rev': bar['rev'], 'follow': bar.get('follow', ''),
                 'members': [{k: m[k] for k in ('id', 'name', 'ip')} for m in bar['members']]}
     tmp = STATE_FILE + '.tmp'
     with open(tmp, 'w') as f:
@@ -538,7 +541,48 @@ def paint_task():
 
 
 def frame():
-    return painter.frame
+    return followed['frame'] if following() and followed['frame'] else painter.frame
+
+
+# ---------------------------------------------------------------- following a linked bar
+# With "follow" set to a linked bar's id, this one shows what that bar shows: its strip, its state and its add-on, read from
+# it about four times a second, in place of its own pretend printer. Its own settings and the group go on as before.
+followed = {'frame': None, 'status': None, 'at': 0, 'ok': False}
+
+
+def follow_target():
+    with lock:
+        m = peer(bar.get('follow') or '')
+        return dict(m) if m else None
+
+
+def follow_task():
+    last_status = 0
+    while True:
+        m = follow_target()
+        if not m:
+            followed.update({'frame': None, 'status': None, 'ok': False})
+            time.sleep(0.5)
+            continue
+        try:
+            with urllib.request.urlopen('http://%s/api/frame' % m['ip'], timeout=1.5) as r:
+                hexs = r.read().decode()
+            if len(hexs) == LEDS * 6:
+                followed.update({'frame': hexs, 'at': time.time()})
+            if time.time() - last_status > 2:
+                last_status = time.time()
+                code, st = http_json(m['ip'], '/api/status', timeout=3)
+                if code == 200 and isinstance(st, dict):
+                    followed['status'] = st
+        except (OSError, ValueError):
+            pass
+        followed['ok'] = time.time() - followed['at'] < 5
+        time.sleep(0.25)
+
+
+def following():
+    """The status of the bar being followed, while it answers; None otherwise."""
+    return followed['status'] if bar.get('follow') and followed['ok'] and followed['status'] else None
 
 
 # ---------------------------------------------------------------- status
@@ -577,7 +621,19 @@ def status():
         'slot': 'app0', 'otherSlot': {'label': 'app1', 'project': 'arduino-lib-builder', 'version': '', 'built': '', 'board': 'all',
                                       'panda': VERSION, 'ours': True},
         'frame': frame(), 'effects': EFFECTS, 'config': cfg,
-    }
+    } | followed_part()
+
+
+def followed_part():
+    """What is taken from the bar being followed: what it shows and why. Its printer's serial and file are left out."""
+    st = following()
+    if not st:
+        return {}
+    pr = dict(st.get('printer') or {})
+    pr.update({'serial': '', 'gcode': ''})
+    keep = {k: st[k] for k in ('state', 'source', 'said', 'progress', 'previewing', 'lightOff', 'addonShowing', 'addons', 'addonFile',
+                               'library', 'librarySlots', 'mode', 'clock', 'mic') if k in st}
+    return dict(keep, printer=pr, frame=frame())
 
 
 # ---------------------------------------------------------------- talking to other bars
@@ -759,10 +815,26 @@ def group_task():
 
 
 # ---------------------------------------------------------------- the web side
+VPANEL = """<div id="vbar" style="position:fixed;left:16px;bottom:16px;z-index:80;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.35);font-size:13px">
+<b style="font-weight:650">Virtual bar</b><span style="color:var(--t2)">shows</span>
+<select id="vfollow" aria-label="What the virtual bar shows" style="width:auto;height:32px;padding:0 34px 0 10px;font-size:13px"></select><span id="vnote" style="color:var(--t2)"></span></div>
+<style>@media(max-width:560px){#vbar{left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}}</style>
+<script>(function(){const sel=document.getElementById('vfollow'),note=document.getElementById('vnote');let busy=0;
+async function tick(){try{const v=await fetch('/api/virtual').then(r=>r.json());
+  const opts='<option value="">its own pretend printer</option>'+v.members.map(m=>'<option value="'+m.id+'">'+m.name.replace(/[<&"]/g,'')+', as it is now</option>').join('');
+  if(sel.dataset.o!==opts){sel.innerHTML=opts;sel.dataset.o=opts;}
+  if(Date.now()-busy>3000)sel.value=v.follow||'';
+  note.textContent=v.follow&&!v.ok?'(not answering: showing its own)':v.members.length?'':'(link a bar to follow it)';}catch(e){}}
+sel.onchange=async()=>{busy=Date.now();await fetch('/api/virtual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({follow:sel.value})});tick();};
+tick();setInterval(tick,3000);})();</script>
+"""
+
+
 def page():
     s = open(args.page, encoding='utf-8').read()
     a = s.index('R"HTML(') + 7
-    return s[a:s.index(')HTML"', a)].encode('utf-8')
+    html = s[a:s.index(')HTML"', a)]
+    return html.replace('</body>', VPANEL + '</body>', 1).encode('utf-8')
 
 
 PRETEND = 'This is a virtual bar: it only pretends to do that'
@@ -801,6 +873,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, 'text/html; charset=utf-8', page())
         if path == '/api/status':
             return self.json(status())
+        if path == '/api/virtual':
+            with lock:
+                members = [{'id': m['id'], 'name': m['name']} for m in bar['members']]
+            return self.json({'follow': bar.get('follow', ''), 'ok': bool(following()), 'members': members})
         if path == '/api/frame':
             return self.send(200, 'text/plain', frame().encode())
         if path == '/api/log':
@@ -897,6 +973,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 return self.result(False, 'Send add, remove or leave')
             return self.result(True)
+        if path == '/api/virtual':
+            want = str(doc.get('follow') or '')
+            if want and not peer(want):
+                return self.result(False, 'Only a linked bar can be followed')
+            bar['follow'] = want
+            save()
+            log('Following %s' % (peer(want)['name'] if want else 'nothing: its own pretend printer'))
+            return self.result(True)
         return self.result(True, PRETEND)
 
     do_PUT = do_DELETE = do_POST
@@ -915,6 +999,7 @@ if __name__ == '__main__':
     server = http.server.ThreadingHTTPServer(('0.0.0.0', args.port), Handler)
     threading.Thread(target=group_task, daemon=True).start()
     threading.Thread(target=paint_task, daemon=True).start()
+    threading.Thread(target=follow_task, daemon=True).start()
     pub = announce()
     log('Virtual bar %s (%s) at http://%s%s', bar['name'], args.id, my_ip(), '' if args.port == 80 else ':%d' % args.port)
     try:
