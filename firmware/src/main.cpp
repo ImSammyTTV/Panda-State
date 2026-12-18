@@ -391,6 +391,16 @@ static Look looks[ST_COUNT] = {
   /* off      */ {0x000000, FX_SOLID, 50},
 };
 
+/* Kinds of error (1.0). What went wrong, read from the printer's error code, can have a look of its own: only its colour and effect differ from Error's, and speed, brightness and how long it is shown stay Error's. Each kind is off until it is switched on, so a bar updated to this shows errors as it did before. */
+enum ErrKind : int8_t { EK_NONE = -1, EK_PLATE, EK_FILAMENT, EK_PRINTER, EK_COUNT };
+static const char *EK_NAMES[EK_COUNT] = {"plate", "filament", "printer"};
+struct KindLook {
+  uint32_t colour; uint8_t effect; bool on;
+  KindLook(uint32_t c = 0, uint8_t e = 0) : colour(c), effect(e), on(false) {}
+};
+static KindLook kinds[EK_COUNT] = { {0xFF4FD8, FX_HEARTBEAT}, {0xFF8A3D, FX_CHASE}, {0xFF0000, FX_STROBE} };
+static KindLook kindDefaults[EK_COUNT];
+
 static uint8_t brightness = 100;     // 0-100, the same scale the stock bar uses
 /* GRB is the WS2812 strips' usual order. The RGB Controller's PWM channels are wired R, G, B (RGB_PINS), and GRB as the default there swapped red and green: boardBegin makes it RGB on that board. */
 static char order[4] = "GRB";
@@ -429,6 +439,7 @@ static const uint32_t LINK_TIMEOUT_MS = 45000;
 static State previewState = ST_IDLE;
 static float previewProgress = 0;
 static uint32_t previewUntil = 0;
+static ErrKind previewKind = EK_NONE;   // a kind of error being tried, with the error state
 
 static uint8_t frame[LED_COUNT][3];  // what is on the LEDs now, as R,G,B, for the page's preview
 
@@ -532,6 +543,13 @@ static void configToJson(JsonDocument &doc) {
     one["limit"] = looks[i].limit;
     one["on"] = looks[i].on;
   }
+  JsonObject ek = doc["errorKinds"].to<JsonObject>();
+  for (int i = 0; i < EK_COUNT; i++) {
+    JsonObject one = ek[EK_NAMES[i]].to<JsonObject>();
+    one["colour"] = colourText(kinds[i].colour);
+    one["effect"] = FX_NAMES[kinds[i].effect];
+    one["on"] = kinds[i].on;
+  }
 }
 
 /* Applies whatever is present and valid, leaves the rest alone. Returns an error message or nullptr. */
@@ -633,6 +651,23 @@ static const char *applyConfig(JsonVariantConst doc) {
     }
     if (!one["on"].isNull()) looks[at].on = one["on"].as<bool>();
   }
+  JsonObjectConst ek = doc["errorKinds"].as<JsonObjectConst>();
+  for (JsonPairConst pair : ek) {
+    int at = findName(EK_NAMES, EK_COUNT, pair.key().c_str());
+    if (at < 0) return "Unknown kind of error";
+    JsonVariantConst one = pair.value();
+    if (!one["colour"].isNull()) {
+      uint32_t colour;
+      if (!parseColour(one["colour"].as<const char *>(), colour)) return "Colour must be #RRGGBB";
+      kinds[at].colour = colour;
+    }
+    if (!one["effect"].isNull()) {
+      int fx = findName(FX_NAMES, FX_COUNT, one["effect"].as<const char *>());
+      if (fx < 0) return "Unknown effect";
+      kinds[at].effect = fx;
+    }
+    if (!one["on"].isNull()) kinds[at].on = one["on"].as<bool>();
+  }
   return nullptr;
 }
 
@@ -668,6 +703,16 @@ static void pruneLooks(JsonDocument &doc) {
     if (!one.size()) states.remove(ST_NAMES[i]);
   }
   if (!states.size()) doc.remove("states");
+  JsonObject ek = doc["errorKinds"];
+  for (int i = 0; i < EK_COUNT; i++) {
+    JsonObject one = ek[EK_NAMES[i]];
+    if (one.isNull()) continue;
+    if (kinds[i].colour == kindDefaults[i].colour) one.remove("colour");
+    if (kinds[i].effect == kindDefaults[i].effect) one.remove("effect");
+    if (kinds[i].on == kindDefaults[i].on) one.remove("on");
+    if (!one.size()) ek.remove(EK_NAMES[i]);
+  }
+  if (!ek.size()) doc.remove("errorKinds");
 }
 
 static void saveConfigNow() {
@@ -770,6 +815,23 @@ static char prGcode[12] = "";                 // RUNNING, PAUSE, FINISH, IDLE, F
 static volatile bool prCancelled = false;
 /* The error code the printer is reporting (print.print_error), 0 none. Kept through a pause even if the printer goes back to 0, until the print is running again. */
 static volatile uint32_t prFault = 0;
+static volatile bool klFault = false;   // Klipper says it is shut down or in error
+/* Which kind of error a Bambu code is. The kinds are not the code's first digits (0300 holds spaghetti, runout and heater faults alike), so the ones that matter are named one by one, from Bambu's own list of print_error codes; 07xx and 18xx are all filament and AMS. Anything else is just an error. */
+static ErrKind faultKind(uint32_t code) {
+  switch (code) {
+    case 0: return EK_NONE;
+    case 0x03008002: case 0x03008003: case 0x03008017:                       // first layer (lidar), spaghetti, something left on the plate
+    case 0x0C008001: case 0x0C00C003: case 0x0C00C004: case 0x0C008005: case 0x0C008009:   // the camera: first layer, spaghetti, pile-up at the chute, plate marker
+      return EK_PLATE;
+    case 0x03008004: return EK_FILAMENT;                                      // ran out
+    case 0x03008008: case 0x03008009: case 0x03008018: case 0x0300806E: case 0x0300806F:   // heater faults
+      return EK_PRINTER;
+  }
+  const uint8_t top = code >> 24;
+  return top == 0x07 || top == 0x18 ? EK_FILAMENT : EK_NONE;
+}
+/* The kind of error the printer is reporting now. Klipper says only that it has shut down or is in error, which is the printer itself. */
+static ErrKind errKindNow() { return prKind == PR_KLIPPER ? (klFault ? EK_PRINTER : EK_NONE) : faultKind(prFault); }
 static volatile int prPercent = -1;
 static volatile float prBed = NAN;
 static volatile uint32_t prLastMsgAt = 0;
@@ -1155,7 +1217,8 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   const char *hooks = st["webhooks"]["state"] | "ready";
   const char *ps = st["print_stats"]["state"] | "standby";
   const char *gcode = "IDLE";
-  if (!strcmp(hooks, "shutdown") || !strcmp(hooks, "error")) gcode = "FAILED";
+  klFault = !strcmp(hooks, "shutdown") || !strcmp(hooks, "error");
+  if (klFault) gcode = "FAILED";
   else if (!strcmp(ps, "printing")) gcode = "RUNNING";
   else if (!strcmp(ps, "paused")) gcode = "PAUSE";
   else if (!strcmp(ps, "complete")) gcode = "FINISH";
@@ -1200,7 +1263,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false; prFault = 0;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false; prFault = 0; klFault = false;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
@@ -1744,6 +1807,14 @@ static const char *applyExtraConfig(JsonVariantConst doc) {
 /* ------------------------------------------------------------ LEDs -- */
 
 enum Source : uint8_t { SRC_NONE, SRC_PREVIEW, SRC_CONTROLLER, SRC_PRINTER };
+/* The look a state is drawn with. Error takes the look of the kind of error the printer reports, when that kind has one of its own; a kind being tried shows whether it is on or not. */
+static Look stateLook(State state, Source source) {
+  Look look = looks[state];
+  if (state != ST_ERROR) return look;
+  const ErrKind k = source == SRC_PREVIEW ? previewKind : source == SRC_PRINTER ? errKindNow() : EK_NONE;
+  if (k != EK_NONE && (source == SRC_PREVIEW || kinds[k].on)) { look.colour = kinds[k].colour; look.effect = kinds[k].effect; look.colour2 = AUTO; }
+  return look;
+}
 static const char *SRC_NAMES[] = {"none", "preview", "controller", "printer"};
 
 /* A state switched off on the page gives way to the next one that is on: cooling off goes straight to finished (or ready), preparing off shows printing. A look being tried is always shown as it is. */
@@ -2197,7 +2268,7 @@ static void render() {
   /* An add-on gets the bar only in the mode that follows the printer, and never over a look being tried. */
   const Addon *addon = manual || music || source == SRC_PREVIEW ? nullptr : addonNow(state);
   /* An add-on that sends a "look" is drawn by the same effects as the bar's own states. */
-  const Look look = manual ? haLook : addon && addon->kind == ADDON_LOOK ? addon->look : looks[state];
+  const Look look = manual ? haLook : addon && addon->kind == ADDON_LOOK ? addon->look : stateLook(state, source);
   if (addon && addon->kind == ADDON_LOOK) fill = addon->fill;
   if (manual) fill = 100;
   const bool dark = state == ST_OFF && !addon && !manual;
@@ -2788,6 +2859,7 @@ static void handleStatus() {
   xSemaphoreGive(prLock);
   printer["connected"] = (bool)prConnected;
   printer["error"] = prError;
+  { const ErrKind k = errKindNow(); printer["errorKind"] = k == EK_NONE ? "" : EK_NAMES[k]; }   // the kind of the error the printer reports, "" for none or one of no kind
   if (printerFresh()) {
     float own;
     printer["gcode"] = prGcode;
@@ -2899,7 +2971,14 @@ static void handlePreview() {
   int at = findName(ST_NAMES, ST_COUNT, doc["state"].as<const char *>());
   if (at < 0) return sendResult(false, "Unknown state");
   int seconds = doc["seconds"].isNull() ? 8 : doc["seconds"].as<int>();
+  ErrKind kind = EK_NONE;
+  if (!doc["kind"].isNull()) {
+    int k = findName(EK_NAMES, EK_COUNT, doc["kind"].as<const char *>());
+    if (k < 0) return sendResult(false, "Unknown kind of error");
+    kind = (ErrKind)k;
+  }
   previewState = (State)at;
+  previewKind = kind;
   previewProgress = doc["progress"].isNull() ? 60 : constrain(doc["progress"].as<float>(), 0.0f, 100.0f);
   previewUntil = seconds <= 0 ? 0 : millis() + (uint32_t)constrain(seconds, 1, 120) * 1000;
   sendResult(true);
@@ -3017,8 +3096,8 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off"},"does":"Change any subset of the settings; saved"},
-{"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120"},"does":"Show a state briefly without it counting as the printer's"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
@@ -3165,7 +3244,7 @@ static void handlePrinter() {
   prIp = ip; prSerial = serial; prCode = code; prProduct[0] = 0;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
-  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0;
+  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0; klFault = false;
   lastGcode[0] = 0; finishedAt = 0; finishSeenAt = 0; finishedHot = NAN;   // the last printer's print is not this one's
   prRestart = true;
   sendResult(true, !ip.length() ? "Unpaired." : klipper ? "Saved. Asking Klipper." : "Saved. Connecting to the printer.");
@@ -4815,7 +4894,7 @@ static String haLightState() {
   float fill;
   Source source;
   const State state = shown(fill, source);
-  const uint32_t colour = haManual ? haLook.colour : looks[state].colour;
+  const uint32_t colour = haManual ? haLook.colour : stateLook(state, source).colour;
   JsonDocument d;
   d["state"] = haOff ? "OFF" : "ON";
   d["brightness"] = brightness;
@@ -4979,6 +5058,8 @@ static void handleHa() {
   haOn = on; haHost = host; haUser = user; haPass = pass; haPrefix = prefix; haPort = port;
   xSemaphoreGive(haLock);
   haRestart = true;
+  /* Home Assistant switched off can no longer turn the light back on or hand it back, so whatever it last set lets go: the bar follows the printer again. */
+  if (!on) { haOff = false; haManual = false; }
   if (on) haStart();
   if (!saved) return sendResult(false, "Changed, but the bar could not save it: it will be lost on a restart");
   sendResult(true, on ? "Saved. Connecting to the broker." : "Saved. Home Assistant is off.");
@@ -5067,6 +5148,7 @@ void setup() {
   prefs.begin("panda", false);
   boardBegin();
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
+  for (int i = 0; i < EK_COUNT; i++) kindDefaults[i] = kinds[i];
   loadConfig();
   saveConfig();   // rewritten in the shorter form the first time a build that writes it starts (0.7.23); after that it matches and nothing is written
 #ifdef SIM_LIGHTS
