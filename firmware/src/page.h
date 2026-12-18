@@ -367,6 +367,24 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .inuse{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:999px;background:rgba(59,163,255,.16);color:#7CC4FF;font-size:11.5px;font-weight:600;white-space:nowrap}.premsg{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding:8px 8px 8px 14px;border-radius:12px;background:rgba(59,163,255,.08);border:1px solid rgba(59,163,255,.25);font-size:13px}.premsg[hidden]{display:none}.premsg span{flex:1;min-width:0}.premsg button{flex:none;height:32px;padding:0 14px;border-radius:10px;font-weight:600}
 .inuse svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
+/* Networks the bar found, as a list. */
+.netlist{margin-top:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
+.netlist .rows{max-height:340px;overflow-y:auto}
+.netempty{display:flex;align-items:center;gap:14px;padding:14px 16px}.netempty button{flex:none;height:38px;padding:0 18px;border-radius:12px;font-weight:600}
+.nethead{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--t2)}.nethead span{flex:1}
+.nethead button{height:30px;padding:0 12px;border-radius:9px;font-size:12.5px;font-weight:600}
+.netrow{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+.netrow:first-child{border-top:0}.netrow:hover{background:rgba(var(--ink),.04)}
+.netrow.sel{background:rgba(59,163,255,.10);box-shadow:inset 3px 0 0 #3BA3FF}
+.netrow .nm{flex:1;min-width:0}.netrow .nm b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14.5px;font-weight:600}.netrow .ds{font-size:12.5px}
+.bars{flex:none;display:flex;align-items:flex-end;gap:2px;width:20px;height:16px}.bars i{flex:1;border-radius:1.5px;background:rgba(var(--ink),.16)}
+.bars i:nth-child(1){height:30%}.bars i:nth-child(2){height:55%}.bars i:nth-child(3){height:78%}.bars i:nth-child(4){height:100%}
+.bars i.on{background:var(--text)}.netrow.sel .bars i.on{background:#7CC4FF}
+.netlock{flex:none;width:15px;height:15px;fill:none;stroke:var(--t2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nettag{flex:none;height:22px;padding:0 9px;border-radius:999px;background:rgba(53,208,127,.14);color:#5FE39C;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center}
+.netbusy{display:flex;align-items:center;gap:12px;padding:16px;color:var(--t2);font-size:13px}
+.spin{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid rgba(var(--ink),.18);border-top-color:var(--text);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:560px){.netempty{flex-wrap:wrap}.netempty button{width:100%;height:44px}.netlist .rows{max-height:none}}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -477,9 +495,10 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 
 <details class="card" id="fold-wifi">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>Wi-Fi</h2><span class="sum" id="wifisum"></span></span><i class="chev"></i></summary>
-  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.1"/></svg></span><span class="nm"><b id="wifititle"></b><span class="ds" id="wifisub"></span></span><button id="scan">Scan</button></div>
-  <div class="lkhead" style="margin-top:22px"><b>Join a network</b><span>Scan, then pick its name, or type it.</span></div>
-  <div class="fields prf wfj"><label class="f"><span class="fl">Network name</span><input id="ssid" type="text" list="nets" autocomplete="off"><datalist id="nets"></datalist></label><label class="f"><span class="fl">Password</span><input id="pass" type="password" autocomplete="off"></label></div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.1"/></svg></span><span class="nm"><b id="wifititle"></b><span class="ds" id="wifisub"></span></span><button id="scan" hidden>Scan</button></div>
+  <div class="lkhead" style="margin-top:22px"><b>Join a network</b><span>Pick one from the list, or type a hidden one's name.</span></div>
+  <div class="netlist" id="netlist"><div class="netempty"><span class="nm"><b>Networks around the bar</b><span class="ds">The bar looks for them when you ask. Its page may pause for a few seconds while it does.</span></span><button class="go" id="netscan">Scan</button></div></div>
+  <div class="fields prf wfj"><label class="f"><span class="fl">Network name</span><input id="ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="f"><span class="fl">Password</span><input id="pass" type="password" autocomplete="off"></label></div>
   <div class="sfoot"><span class="stnote"></span><button class="go" id="wifi">Save and join</button></div>
   <div class="msg" id="wifimsg"></div>
   <div class="lkhead"><b>Name on the network</b><span id="hosthint"></span></div>
@@ -963,15 +982,31 @@ function renderWifi(s){
   $('apsub').textContent=sub;
   if(Date.now()-busy>3000&&document.activeElement!==$('apssid')){$('apmode').value=a.always?'always':'fallback';if(!$('apssid').value)$('apssid').value=a.ssid;}
 }
+/* What a scan found, drawn as a list: strongest first, each name once (a mesh answers from several points), the bar's own network marked. A row picks its name and moves on to the password. */
+let nets=null,netPick='';
+const sigWord=r=>r>=-60?'Strong':r>=-70?'Good':r>=-80?'Fair':'Weak',sigBars=r=>r>=-60?4:r>=-70?3:r>=-80?2:1;
+function drawNets(){
+  const L=$('netlist');
+  if(nets===null)return;
+  if(nets==='busy'){L.innerHTML='<div class="netbusy"><i class="spin"></i>Looking for networks\u2026</div>';return;}
+  if(nets==='failed'){L.innerHTML='<div class="netempty"><span class="nm"><b>The scan did not finish</b><span class="ds">The bar may have been busy. Try again.</span></span><button class="go" id="netscan">Scan again</button></div>';$('netscan').onclick=()=>scanNets(true);return;}
+  const here=last&&last.wifiConnected?last.wifiName:'';
+  const lock='<svg class="netlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  L.innerHTML='<div class="nethead"><span>'+(nets.length?nets.length+(nets.length===1?' network':' networks')+' in range':'No networks in range')+'</span><button id="netscan">Scan again</button></div><div class="rows">'
+    +nets.map((n,i)=>'<button class="netrow'+(n.ssid===netPick?' sel':'')+'" data-i="'+i+'"><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span><span class="nm"><b>'+esc(n.ssid)+'</b><span class="ds">'+sigWord(n.rssi)+' signal'+(n.open?' \u00b7 no password':'')+'</span></span>'+(n.ssid===here?'<span class="nettag">Connected</span>':'')+(n.open?'':lock)+'</button>').join('')+'</div>';
+  $('netscan').onclick=()=>scanNets(true);
+  L.querySelectorAll('.netrow').forEach(b=>b.onclick=()=>{const n=nets[+b.dataset.i];netPick=n.ssid;$('ssid').value=n.ssid;$('pass').value='';$('pass').placeholder=n.open?'None needed':'';drawNets();if(!n.open)$('pass').focus();});
+}
+$('ssid').oninput=()=>{netPick=$('ssid').value;if(Array.isArray(nets))drawNets();};
 async function scanNets(again){
-  $('scan').disabled=true;$('wifimsg').textContent='Looking for networks…';
+  $('scan').disabled=true;nets='busy';drawNets();$('wifimsg').textContent='';
   /* The bar's radio leaves its channel while it scans, so a request now and then goes unanswered: keep asking. */
   for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again':'')).then(x=>x.json());}catch(e){}
-    if(r.networks){$('nets').innerHTML=r.networks.map(n=>'<option value="'+esc(n.ssid)+'">'+n.rssi+' dBm'+(n.open?' · open':'')+'</option>').join('');
-      $('wifimsg').textContent=r.networks.length+' networks found: click the name box to pick one';$('scan').disabled=false;return;}
+    if(r.networks){const seen=new Set();nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);drawNets();$('scan').disabled=false;return;}
     await new Promise(z=>setTimeout(z,800));}
-  $('wifimsg').textContent='The scan did not finish';$('scan').disabled=false;
+  nets='failed';drawNets();$('scan').disabled=false;
 }
+$('netscan').onclick=()=>scanNets(true);
 $('scan').onclick=()=>scanNets(true);
 $('apsave').onclick=async()=>{busy=Date.now();const body={always:$('apmode').value==='always',ssid:$('apssid').value.trim()};if($('appass').value)body.password=$('appass').value;
   const r=await post('/api/ap',body);$('apmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('appass').value='';};
