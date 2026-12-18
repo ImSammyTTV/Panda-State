@@ -53,3 +53,36 @@ A small I2S microphone module (INMP441 type) on three free pins would give
 Music mode on any board without a phone or computer. Needs someone to measure
 which pins are free on the original Panda Status, the Lux RGB and the RGB
 Controller first (HARDWARE.md covers only the P2), and it means soldering.
+
+## Claude and Codex usage add-on
+
+**What:** an add-on anyone can use that shows how much of their Claude or
+Codex allowance they have used, for example two meters side by side: the
+5-hour limit and the weekly one, each filling as they get close.
+
+**Why it cannot be a plain store add-on:** a store add-on's live meter
+(`source`) only reads public addresses with no sign-in, and the bar has no way
+to send a key or token. Someone's usage belongs to their account, so the bar
+cannot fetch it itself. An admin key for paid API usage is out for the same
+reason.
+
+**The plan if this is picked up:** a small program the owner runs on the
+computer where they use Claude Code or Codex, built like `addons/meter.py`. It
+reads the usage those tools already keep on that computer and posts it to the
+bar as meters (with a `ttl`, so the meter goes away if the program stops). It
+would be listed in the store with a "run this on your computer" note.
+
+**To find out first:** whether the two tools keep real limit percentages on
+the computer, or only token counts. That decides whether the meters can show
+"how close to your limit" or only "how much was used".
+
+- Codex: its session logs are thought to record how much of each limit is
+  used. Not checked: no Codex sessions on the computer this was written on.
+- Claude Code: not known whether the plan's limits are kept anywhere a
+  program can read.
+
+**A smaller extra with no sign-in:** an add-on showing whether Claude or
+ChatGPT is having an outage, read from their public status pages. Those pages
+report words ("major outage"), and the bar's live meters read only numbers, so
+it needs a firmware change: a `source` that maps text values to colours or
+effects.
