@@ -394,6 +394,41 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 #fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
 .barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
 @media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
+/* Add-ons 1.0: what is on the bar first, then the store straight in the section (not a box in a box), its cards led by the strip. */
+#fold-addons .tiles{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#adtiles .empty{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;border:1px dashed var(--line);color:var(--t2);font-size:13.5px;line-height:1.45}
+#adtiles .empty b{display:block;color:var(--text);font-size:15px;font-weight:600}
+#adtiles .empty .kic{flex:none;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:rgba(var(--ink),.06);color:var(--t2)}
+#adtiles .empty .kic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#adtiles .tile .sw{height:12px;gap:3px;margin:4px 0 2px}#adtiles .tile .sw i{border-radius:3px}
+.adopts{margin-top:12px;border-radius:18px;border:1px solid var(--line);background:rgba(var(--ink),.025)}
+.adopts .line{margin:0;padding:10px 14px;flex-wrap:wrap}.adopts .line+.line{border-top:1px solid var(--line)}
+.adopts .line label{min-width:150px;font-weight:600}
+#storepanel{margin-top:24px;padding:22px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+#storepanel .head2{flex-wrap:wrap;margin:0}#storepanel .head2 h2{font-size:20px;font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--text)}
+#fold-addons .tag{font-style:normal}#admsg:empty{display:none}
+#storepanel .head2 .sp{align-items:center}
+.storebar{margin:14px 0 4px}.storebar input{height:40px;padding:0 16px}
+.storebar .chips button{height:36px;padding:0 14px}
+.store{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.store .tile{padding:16px;gap:10px;border-radius:18px;transition:border-color .15s}
+.store .tile:hover{border-color:color-mix(in srgb,var(--text) 22%,var(--line))}
+.store .tile .t{font-size:15px}
+.store .tile .sw{height:12px;gap:3px;margin:0}.store .tile .sw i{border-radius:3px}
+.store .tile .d{-webkit-line-clamp:3;font-size:13px;line-height:1.45;min-height:calc(13px*1.45*3)}
+.store .tile .foot{display:flex;align-items:center;gap:8px;margin-top:auto}
+.store .tile .foot .sub{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store .tile .foot .acts{margin:0 0 0 auto;padding:0;flex:none}
+.store .tile button{height:36px;padding:0 14px;border-radius:11px}
+@media(max-width:560px){
+#fold-addons .tiles,.store{grid-template-columns:1fr}
+.storebar input{flex-basis:100%}
+.storebar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.storebar .chips::-webkit-scrollbar{display:none}
+.storebar .chips button{flex:none}
+.store .tile .d{min-height:0}
+.adopts .line label{min-width:0;width:100%}
+#fold-addons>.sub{display:none}
+}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -438,8 +473,10 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span class="tt"><h2>Add-ons</h2><span class="sum" id="adsum"></span></span><i class="chev"></i></summary>
   <div class="sub">Show something else on the bar when the printer has nothing to say.</div>
   <div class="tiles" id="adtiles"></div>
+  <div class="adopts">
   <div class="line"><label for="adwhen">Show it</label><select class="pill" id="adwhen"><option value="idle">while the printer is not busy with a print</option><option value="always">always, even while printing</option></select><button id="adnone" hidden>Show nothing</button></div>
   <div class="line" id="turnrow" hidden><label for="turnevery">Take turns, each for</label><select class="pill" id="turnevery"><option value="10">10 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="900">15 minutes</option></select><span class="sub" id="turnnote"></span></div>
+  </div>
   <div class="msg" id="admsg"></div>
   <div class="panel" id="storepanel">
     <div class="head2" style="margin:0"><h2>Store</h2><span class="sp"><span class="sub" id="storenote" style="align-self:center"></span><button id="adup">Upload a file</button><input id="adfile" type="file" accept=".json,application/json" hidden></span></div>
@@ -735,22 +772,25 @@ const esc=(t)=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const ago=(n)=>n<60?n+' s':n<3600?Math.round(n/60)+' min':n<172800?Math.round(n/3600)+' h':Math.round(n/86400)+' days';
 let last=null;
 function pick(id){busy=Date.now();post('/api/config',{addon:{show:id}}).then(r=>{$('admsg').textContent=r.ok?'':(r.message||'Not saved');});}
+/* The strip of the store add-on a tile came from, when it came from the store: it moves as the store card does. */
+function adStrip(url){const idx=window.storeIdx;if(!idx||!url||url.indexOf(STORE))return '';const a=idx.addons.find(x=>STORE+x.file===url),cols=a&&(a.preview||'').match(/[0-9a-fA-F]{6}/g)||[];
+  return cols.length===25?'<div class="sw" data-f="'+esc(a.file)+'">'+cols.map(c=>'<i style="background:#'+c+'"></i>').join('')+'</div>':'';}
 function renderAddons(s){
   const f=s.addonFile, want=s.config.addon.show, tiles=[], turns=s.config.addon.rotate||[], keptIds=(s.library||[]).map(k=>k.id);
   if(f.from||f.loading||f.error){
     const posted=s.addons.find(a=>a.id===f.id);
-    tiles.push({id:f.id,name:f.name||(f.loading?'Loading…':'Add-on file'),desc:f.error||f.description,tag:'',
+    tiles.push({url:f.url,id:f.id,name:f.name||(f.loading?'Loading…':'Add-on file'),desc:f.error||f.description,tag:'',
       sub:[f.kind!=='none'?f.kind:'',f.kind==='maintenance'&&f.value!==undefined?(+f.value).toFixed(1)+' of '+f.every+' print hours'+(f.due?' · due now':''):f.value!==undefined?'reads '+Math.round(+f.value*10)/10+(f.unit?' '+f.unit:''):'',f.author?'by '+f.author:''].filter(Boolean).join(' · '),live:posted&&posted.fresh,bad:!!f.error,file:true,maint:f.kind==='maintenance',kept:keptIds.includes(f.id)});
   }
   /* The others kept on the bar: a tap swaps one in, with nothing to download. */
-  for(const k of (s.library||[])){if(k.active||k.id===f.id)continue;tiles.push({id:k.id,name:k.name,desc:'',tag:'saved',sub:'kept on the bar · switches in without downloading',saved:true,kept:true});}
+  for(const k of (s.library||[])){if(k.active||k.id===f.id)continue;tiles.push({url:k.url,id:k.id,name:k.name,desc:'',tag:'saved',sub:'kept on the bar · switches in without downloading',saved:true,kept:true});}
   for(const a of s.addons){if(f.from&&a.id===f.id)continue;if((s.library||[]).some(k=>k.id===a.id&&!k.active))continue;tiles.push({id:a.id,name:a.name,tag:'program',sub:a.kind+' · '+(a.fresh?'posted '+a.age+' s ago':'stopped posting'),live:a.fresh});}
   /* Picked but nothing is running it: replaced by another add-on file, or a program that stopped. Said plainly, with a way out. */
   if(want&&!tiles.some(t=>t.id===want))tiles.push({id:want,name:want,desc:'Picked, but nothing is running it now: it was replaced, or the program that posted it has stopped. Use it again from the store, or clear it.',tag:'not running',bad:true,missing:true});
-  const html=tiles.length?tiles.map(t=>'<div class="tile'+(tiles.length===1?' wide':'')+'"'+(t.id&&t.id===want?' data-on':'')+'><div class="body"><div class="t"><i class="dot"'+(t.live?' data-live':'')+(t.bad?' data-bad':'')+'></i><span>'+esc(t.name)+'</span>'+(t.tag?'<em class="tag">'+t.tag+'</em>':'')+'</div>'
+  const html=tiles.length?tiles.map(t=>'<div class="tile'+(tiles.length===1?' wide':'')+'"'+(t.id&&t.id===want?' data-on':'')+'><div class="body"><div class="t"><i class="dot"'+(t.live?' data-live':'')+(t.bad?' data-bad':'')+'></i><span>'+esc(t.name)+'</span>'+(t.tag?'<em class="tag">'+t.tag+'</em>':'')+'</div>'+adStrip(t.url)
     +(t.desc?'<div class="d">'+esc(t.desc)+'</div>':'')+'<div class="sub">'+esc(t.sub||'')+(s.addonShowing&&s.addonShowing===t.id?' · on the bar now':'')+'</div></div>'
     +'<div class="acts">'+(t.kept?'<label class="tog turn" title="Take turns on the bar with the other ticked add-ons"><input type="checkbox" data-turn="'+esc(t.id)+'"'+(turns.includes(t.id)?' checked':'')+'> Take turns</label>':'')+(t.saved?'<button data-use="'+esc(t.id)+'">Show this</button><button data-forget="'+esc(t.id)+'">Remove</button>':t.missing?'<button data-pick="">Clear</button>':t.id?(t.id===want?'<button class="go" disabled>Picked</button>':'<button data-pick="'+esc(t.id)+'">Show this</button>'):'')+(t.maint?'<button data-maint="1" title="Start counting the print hours again">Done</button>':'')+(t.file?'<button data-remove="'+esc(t.id||'')+'">Remove</button>':'')+'</div></div>').join('')
-    :'<div class="empty">Nothing yet. Pick one from the store below, or upload a file of your own.</div>';
+    :'<div class="empty"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span><b>Nothing on the bar yet</b>Pick one from the store below, or upload a file of your own.</span></div>';
   if(html!==window.adHtml){window.adHtml=html;$('adtiles').innerHTML=html;}
   $('adnone').hidden=!want;
   /* Taking turns: shown once two or more are ticked. */
@@ -809,10 +849,10 @@ function drawStore(){
     +Array.from({length:pages},(_,i)=>'<button data-page="'+(i+1)+'"'+(i+1===window.storePage?' aria-current="page"':'')+'>'+(i+1)+'</button>').join('')
     +'<button data-page="'+(window.storePage+1)+'"'+(window.storePage===pages?' disabled':'')+' aria-label="Next page">›</button>';
   $('storelist').innerHTML=!page.length?'<div class="none">Nothing in the store matches'+(q?' "'+esc(q)+'"':'')+(cat!=='All'?' in '+esc(cat):'')+'.</div>':page.map(a=>{const url=STORE+a.file,saved=kept.find(k=>k.url===url),using=last&&(saved?saved.active:last.addonFile.url===url),cols=(a.preview||'').match(/[0-9a-fA-F]{6}/g)||[];
-    return '<div class="tile"'+(using?' data-on':'')+'><div class="t"><span>'+esc(a.name)+'</span><em class="tag">'+esc(a.kind)+'</em></div>'
+    return '<div class="tile"'+(using?' data-on':'')+'><div class="t"><span>'+esc(a.name)+'</span><em class="tag">'+esc(storeCat(a))+'</em></div>'
       +(cols.length===25?'<div class="sw" data-f="'+esc(a.file)+'">'+cols.map(c=>'<i style="background:#'+c+'"></i>').join('')+'</div>':'')
-      +'<div class="d">'+esc(a.description)+'</div><div class="sub">'+(a.author?'by '+esc(a.author):'')+'</div>'
-      +'<div class="acts">'+(using?'<button class="go" disabled>In use</button>':saved?'<button data-use="'+esc(saved.id)+'" title="Already on the bar: nothing to download">Show this</button>':'<button data-url="'+esc(url)+'"'+(a.needs?' data-needs="'+esc(a.needs)+'"':'')+'>'+({place:'Use for my town',symbol:'Choose a stock',countdown:'Set the time'}[a.needs]||'Use this')+'</button>')+'</div></div>';}).join('');
+      +'<div class="d">'+esc(a.description)+'</div><div class="foot"><span class="sub">'+(a.author?'by '+esc(a.author):'')+'</span>'
+      +'<span class="acts">'+(using?'<button class="go" disabled>In use</button>':saved?'<button data-use="'+esc(saved.id)+'" title="Already on the bar: nothing to download">Show this</button>':'<button data-url="'+esc(url)+'"'+(a.needs?' data-needs="'+esc(a.needs)+'"':'')+'>'+({place:'Use for my town',symbol:'Choose a stock',countdown:'Set the time'}[a.needs]||'Use this')+'</button>')+'</span></div></div>';}).join('');
 }
 /* Store cards that move the way the bar would. Looks run through a copy of the bar's own effects (the same sums as render() and paintEffect() in the firmware), animations play their frames at their own speed, and live meters fill up to the level in their picture. */
 const SIMS={};
@@ -905,7 +945,7 @@ function simTick(now){
   if($('fold-looks').open)document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(!sw.sim)return;const px=sw.sim(now/1000,dt);
     [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background=c[0]+c[1]+c[2]<15?'':'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
   if(!$('fold-addons').open)return;
-  document.querySelectorAll('#storelist .sw[data-f]').forEach(sw=>{const sim=SIMS[sw.dataset.f];if(!sim)return;const px=sim(now/1000,dt);if(!px)return;
+  document.querySelectorAll('#storelist .sw[data-f],#adtiles .sw[data-f]').forEach(sw=>{const sim=SIMS[sw.dataset.f];if(!sim)return;const px=sim(now/1000,dt);if(!px)return;
     [...sw.children].forEach((el,i)=>{const c=px[i];el.style.background=c[0]+c[1]+c[2]<15?'':'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';});});
 }
 requestAnimationFrame(simTick);
