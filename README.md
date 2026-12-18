@@ -28,7 +28,7 @@ API. One file runs on all four boards.
 - 🔎 **It finds Bambu Lab printers by itself**, so only the access code is left to type.
 - 🚨 **Kinds of error**: a problem on the build plate, with the filament or AMS, or in the printer itself can each have its own look.
 - 🔗 **Linked bars**: bars on several printers share one set of looks, and one can mirror another LED for LED.
-- ⬆️ **Updates that can install themselves**, at night and never mid-print, if you turn that on.
+- ⬆️ **Updates that can install themselves**, at a time you choose and never mid-print, if you turn that on.
 - 🌐 **`pandastate.local`** on every board.
 
 ## Highlights
@@ -173,7 +173,7 @@ looks; one can mirror another's lights instead of its own.
 **Firmware.** Updates from GitHub, which bar is which, and what to do if
 something is wrong.
 
-<p align="center"><img src="docs/firmware.png" alt="The Firmware section: up to date, both firmware slots, the daily look for a release and installing it by itself, the board, installing a file, and the recovery tools" width="100%"></p>
+<p align="center"><img src="docs/firmware.png" alt="The Firmware section: up to date, both firmware slots, the daily look for a release, installing it by itself and when, the board, installing a file, and the recovery tools" width="100%"></p>
 
 <sub>Pictures from the virtual bar in `tools/virtual-bar`, with example names and addresses.</sub>
 
@@ -233,8 +233,9 @@ something is wrong.
 - **Updates from GitHub.** The bar finds the newest release here, checks it
   against the release's SHA256 checksums, and installs it on trial, filling in
   blue as it goes. It looks once a day and says so on the page. Turn on
-  **Install it by itself** and it installs the release too, between 2 and 5 at
-  night and only when nothing is printing. It never does that over the stock
+  **Install it by itself** and it installs the release too, between the times
+  you set (2 to 5 at night unless you change them) and only when nothing is
+  printing. It never does that over the stock
   firmware: the first update is always yours, after the page has offered to
   save a copy.
 - **Its own hotspot.** After a minute without Wi-Fi the bar starts its own
@@ -418,7 +419,7 @@ use it). `GET /api` returns the full list.
 | `POST /api/group`, `GET /api/group` | `{"add":"<address>"}`, `{"remove":"<id>"}`, `{"leave":true}` | Linked bars |
 | `POST /api/mirror` | `{"id":"<linked bar's id>"}` or `{"id":""}` | Show a linked bar's lights instead of this one's |
 | `GET /api/bars` | | Other Panda State bars on the network |
-| `POST /api/update` | `{"check":true}`, `{"install":true}`, `{"auto":true}`, `{"self":true}` | Updates from GitHub: look, install, look once a day, install by itself |
+| `POST /api/update` | `{"check":true}`, `{"install":true}`, `{"auto":true}`, `{"self":true}`, `{"from":"02:00","to":"05:00"}` | Updates from GitHub: look, install, look once a day, install by itself and when |
 | `POST /api/wifi` | `{"ssid":"…","password":"…"}` | Save Wi-Fi and restart to join it (no restart while a new version is on trial) |
 | `GET /api/wifi/scan` | | Networks in range |
 | `POST /api/ap` | `{"always":false,"ssid":"…","password":"…"}` | The hotspot |

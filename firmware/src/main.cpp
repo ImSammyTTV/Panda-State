@@ -3775,7 +3775,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}. ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
-{"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between 2 and 5 at night, when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
+{"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
 {"call":"POST /api/board","body":{"board":"p2|status|lux|rgb"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all four"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
@@ -4288,6 +4288,7 @@ static String updAssetName, updAssetUrl, updSumsUrl, updPageUrl, updMessage;
 static uint32_t updCheckedAt = 0;                // millis() of the last answer from GitHub; 0 never
 static bool updAuto = true;                      // look once a day and say so on the page
 static bool updSelf = false;                     // and install it too, if the owner turned that on: see updMayInstallNow
+static uint16_t updFrom = 2 * 60, updTo = 5 * 60; // when it may install by itself: minutes after midnight, the bar's clock
 
 static bool updCheck() {
   updPhase = UPD_CHECKING;
@@ -5217,7 +5218,8 @@ static void faTick() {
   }
 }
 
-/* Installing a new release by itself, for an owner who turned that on: only between 2 and 5 at night by the bar's
+/* Installing a new release by itself, for an owner who turned that on: only between the times the owner set (2 to 5
+   at night unless changed; the window may run past midnight, and the same time twice means any time) by the bar's
    clock, only while nothing is printing (an install restarts the bar), never while a new version is still on trial,
    and never while the stock firmware is in the other slot: an update writes over it, so the first one is always the
    owner's own, after the page has offered to save a copy. A release that will not start is undone by the trial. */
@@ -5231,7 +5233,7 @@ static bool updOtherIsStock() {
 static bool updMayInstallNow() {
   if (!updSelf || updPhase != UPD_AVAILABLE || onTrial || !timeKnown()) return false;
   const int m = minutesNow();
-  if (m < 2 * 60 || m >= 5 * 60) return false;
+  if (updFrom != updTo && !(updFrom < updTo ? (m >= updFrom && m < updTo) : (m >= updFrom || m < updTo))) return false;
   const uint8_t st = stateNow;
   if (!(st == ST_IDLE || st == ST_READY || st == ST_FINISHED || st == ST_OFFLINE || st == ST_OFF)) return false;
   return !updOtherIsStock();
@@ -5343,6 +5345,8 @@ static void onlineToJson(JsonDocument &doc) {
   upd["page"] = updPageUrl;
   upd["auto"] = updAuto;
   upd["self"] = updSelf;
+  upd["from"] = clockText(updFrom);
+  upd["to"] = clockText(updTo);
   upd["repo"] = UPDATE_REPO;
   if (updCheckedAt) upd["checkedAgo"] = (millis() - updCheckedAt) / 1000;
   else upd["checkedAgo"] = nullptr;
@@ -5353,6 +5357,13 @@ static void handleUpdateApi() {
   if (!readBody(doc)) return;
   if (!doc["auto"].isNull()) { updAuto = doc["auto"].as<bool>(); prefs.putBool("updauto", updAuto); }
   if (!doc["self"].isNull()) { updSelf = doc["self"].as<bool>(); prefs.putBool("updself", updSelf); }
+  if (!doc["from"].isNull() || !doc["to"].isNull()) {
+    uint16_t f = updFrom, t = updTo;
+    if ((!doc["from"].isNull() && !parseClock(doc["from"].as<const char *>(), f)) || (!doc["to"].isNull() && !parseClock(doc["to"].as<const char *>(), t)))
+      return sendResult(false, "Times are HH:MM, 24-hour");
+    updFrom = f; updTo = t;
+    prefs.putUShort("updfrom", updFrom); prefs.putUShort("updto", updTo);
+  }
   if (doc["check"].as<bool>()) updWant = 1;
   if (doc["install"].as<bool>()) {
     if (updPhase == UPD_DOWNLOADING) return sendResult(false, "Already installing");
@@ -5925,6 +5936,8 @@ void setup() {
   cfgLock = xSemaphoreCreateMutex();
   updAuto = prefs.getBool("updauto", true);
   updSelf = prefs.getBool("updself", false);
+  updFrom = prefs.getUShort("updfrom", 2 * 60) % 1440;
+  updTo = prefs.getUShort("updto", 5 * 60) % 1440;
   if (prefs.isKey("filcol")) { filLast.tray = -2; filLast.colour = prefs.getUInt("filcol", 0); strlcpy(filLast.type, prefs.getString("filtype", "").c_str(), sizeof filLast.type); }
   if (prefs.getBool("pset", false)) {
     prIp = prefs.getString("pip", "");
