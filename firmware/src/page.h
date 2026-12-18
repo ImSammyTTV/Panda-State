@@ -438,7 +438,7 @@ body.insu{overflow:hidden}
 .suic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}.suic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .suwarn .suic{background:rgba(255,200,61,.16);color:#FFC83D}
 .suwt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:3px}.suwt em{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:#FFC83D}.suwt b{font-size:16px;font-weight:650}.suwt>span{font-size:13px;line-height:1.4;color:var(--t2)}
-.suwarn button{flex:1 1 130px;height:46px;border-radius:14px;border:0;background:#FFC83D;color:#08090C;font-size:15px;font-weight:650}
+.suwarn .suwt{flex:1 1 0;min-width:0}.suwarn button{flex:1 1 100%;height:46px;border-radius:14px;border:0;background:#FFC83D;color:#08090C;font-size:15px;font-weight:650}
 .sulist{border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column}.sulist>*+*{border-top:1px solid var(--line)}
 .suok{padding:16px;display:flex;align-items:center;gap:14px}.suok .suic,.sugood .suic{background:rgba(53,208,127,.14);color:#35D07F}
 .suok .sn b{font-size:17px;font-weight:650}.sn .okt{color:#35D07F;font-weight:600}
