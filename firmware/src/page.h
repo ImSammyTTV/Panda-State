@@ -263,14 +263,15 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .sfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}.sfoot .stnote{flex:1;min-width:200px;font-size:13px;color:var(--t2)}
 .sfoot button{height:40px;padding:0 18px;border-radius:12px;font-weight:600}
 .sfoot select.copy{width:auto;height:40px;border-radius:12px;border:1px solid var(--line);background-color:transparent;font-weight:600}
-/* The live strip, pinned to the top of a computer's window once the page has scrolled past it. */
+/* The live strip, pinned to the top of the window once the page has scrolled past it. On a phone it is always there on the tabs that do not have the strip itself. */
 .pin{position:fixed;top:0;left:0;right:0;z-index:45;display:flex;align-items:center;gap:14px;padding:10px max(20px,calc(50% - 410px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .pin b{font-size:15px;font-weight:650;text-transform:capitalize}.pin #pinpct{font-size:15px;font-weight:600;color:var(--c)}
 .pbar{flex:1;display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;padding:6px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .pbar i{height:12px;border-radius:3px;background:var(--off);color:transparent;box-shadow:0 0 8px -2px currentColor}
 .pin button{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
 @media(max-width:560px){
-.pin{display:none}
+.pin{gap:10px;padding:8px 16px;padding-top:calc(8px + env(safe-area-inset-top))}.pin b,.pin #pinpct{font-size:14px}.pin .pbar{gap:2px;padding:5px;border-radius:10px}.pin .pbar i{height:10px;border-radius:2px}
+body.pinned main{padding-top:68px}body.pinned .pin button{display:none}
 #presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pre{padding:10px 10px 10px 12px;gap:8px}.pd{gap:3px}.pd i{width:10px}.pre button{height:30px;padding:0 10px;font-size:12px}
 #rows{display:flex;flex-direction:column;gap:8px;background:none;border:0;border-radius:0;overflow:visible}
 .str,.str:first-child{border:1px solid var(--line);border-radius:18px;background:var(--card)}
@@ -569,7 +570,10 @@ const NOTE={preparing:'heating, levelling and calibrating before the first layer
 let built=false, busy=0;
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
 const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
-new IntersectionObserver(e=>{$('pin').hidden=e[0].isIntersecting||e[0].boundingClientRect.top>0;}).observe(bar);
+let pinPast=false;
+/* On a phone the other tabs have no strip of their own, so the pinned one stays up there (without Top: the tab bar goes back). */
+function pinShow(){const other=phone.matches&&document.body.dataset.tab!=='bar';document.body.classList.toggle('pinned',other);$('pin').hidden=!(other||pinPast);}
+new IntersectionObserver(e=>{pinPast=!e[0].isIntersecting&&e[0].boundingClientRect.top<=0&&getComputedStyle($('now')).display!=='none';pinShow();}).observe(bar);
 $('pintop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 
 /* What each state is for, said where it is set. */
@@ -1248,7 +1252,7 @@ paintTheme();
 tick(); setInterval(tick,1000);
 /* The live picture: its own small request five times a second, each LED fading to the next reading (CSS transition) so effects move smoothly instead of jumping once a second. One request at a time, so a slow bar is never queued up. */
 /* On a computer the tiles open the section they name and bring it into view. On a phone each tab is a screen of its own: Looks and Add-ons are their sections, and Settings is a list that opens one section at a time, with a way back. */
-const phone=matchMedia('(max-width:560px)');
+const phone=matchMedia('(max-width:560px)');phone.addEventListener('change',()=>pinShow());
 const TABS={looks:['Looks','One row per state. Tap one for its colours, effect and timing.','fold-looks'],addons:['Add-ons','Something else on the bar when the printer has nothing to say.','fold-addons'],settings:['Settings','']};
 function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle('insub',!!sub);b.classList.remove('instate');for(const n in ROWS)ROWS[n].shut();$('back').textContent='Settings';
   document.querySelectorAll('.tabbar button').forEach(x=>{if(x.dataset.tab===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
@@ -1256,7 +1260,7 @@ function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle
   const f=sub||(TABS[t]&&TABS[t][2]);if(f){$(f).classList.add('shown');$(f).open=true;}
   const T=TABS[t];$('pt').textContent=sub?$(sub).querySelector('h2').textContent:T?T[0]:'';$('pts').textContent=sub||!T?'':T[1];$('back').hidden=!sub;
   if(t==='settings'&&!sub&&last)$('pts').textContent=(last.boardName?last.boardName+' \u00b7 ':'')+'version '+last.version;
-  window.scrollTo(0,0);}
+  window.scrollTo(0,0);pinShow();}
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settings',b.dataset.sub));
 $('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks':'settings');
