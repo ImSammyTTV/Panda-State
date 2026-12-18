@@ -54,7 +54,7 @@ network** in the Wi-Fi section; the names above keep working.
 <summary><b>🔌 Which boards</b></summary>
 <br>
 
-All four are ESP32-C3 boards from BIQU, and from 0.8.0 one file,
+All four are ESP32-C3 boards from BIQU, and from 1.0 one file,
 `panda-state-<version>.bin`, runs on all of them. The pins differ, and the wrong
 pins on the wrong board is not something to guess at, so the bar goes by what
 is already on it: the stock firmware it is installed over names its board, and
@@ -68,7 +68,7 @@ remembers it.
 | **Panda Lux RGB** (PX and PX2) | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.30), on an X2D |
 | **Panda RGB Controller** | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
 
-**If the lights stay off.** *Firmware → This board is a* shows which board the bar took itself for, and sets it. A bar with nothing on it that says (or one that had another board's file put on it by mistake, before 0.8.0) leaves its lights off or gets them wrong until it is set there; nothing needs installing again. A bar that does not know its board keeps its settings and still answers at the `.local` name it had. If the page says the firmware it replaced is for a board that is not in the table above, do not pick one: use *Switch to the stock firmware* instead.
+**If the lights stay off.** *Firmware → This board is a* shows which board the bar took itself for, and sets it. A bar with nothing on it that says (or one that had another board's file put on it by mistake, before 1.0) leaves its lights off or gets them wrong until it is set there; nothing needs installing again. A bar that does not know its board keeps its settings and still answers at the `.local` name it had. If the page says the firmware it replaced is for a board that is not in the table above, do not pick one: use *Switch to the stock firmware* instead.
 
 **The four other files in a release** (`panda-p2-custom-<v>.bin` and so on) are copies of the same one, under the names bars on 0.7.32 and earlier look for when they update themselves. There is no need to download them.
 

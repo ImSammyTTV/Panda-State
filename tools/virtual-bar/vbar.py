@@ -27,7 +27,7 @@ ap.add_argument('--state-file', default=None, help='where its settings and group
 ap.add_argument('--no-announce', action='store_true')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
-VERSION = '0.7.32-virtual'
+VERSION = '1.0.0-virtual'
 STATE_FILE = args.state_file or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vbar-%s.json' % args.id)
 SHARED_KEYS = ['brightness', 'glow', 'mode', 'music', 'states', 'errorKinds', 'schedule', 'time', 'addon', 'cool']
 STATES = ['idle', 'printing', 'paused', 'finished', 'cooling', 'ready', 'error', 'offline', 'preparing', 'off']
@@ -651,7 +651,7 @@ def status():
         'addons': [], 'addonShowing': None,
         'addonFile': {'from': '', 'url': '', 'id': '', 'name': '', 'author': '', 'description': '', 'kind': 'none', 'loading': False, 'error': ''},
         'library': [], 'librarySlots': 6,
-        'update': {'phase': 'current', 'latest': 'v0.7.32', 'percent': 0, 'message': '', 'page': '', 'auto': False,
+        'update': {'phase': 'current', 'latest': 'v1.0.0', 'percent': 0, 'message': '', 'page': '', 'auto': False,
                    'repo': 'ImSammyTTV/Panda-State', 'checkedAgo': 60},
         'homeAssistant': {'on': False, 'host': '', 'port': 1883, 'user': '', 'hasPassword': False, 'prefix': 'homeassistant',
                           'connected': False, 'error': '', 'topic': 'panda/' + args.id, 'manual': False},
