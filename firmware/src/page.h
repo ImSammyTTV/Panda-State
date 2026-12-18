@@ -1113,7 +1113,10 @@ $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').
 $('wifi').onclick=async()=>{const r=await post('/api/wifi',{ssid:$('ssid').value,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
 $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
-  ask({title:'Set this bar as a '+name+'?',sub:'It restarts and drives the pins a '+name+' has its lights on. If that is not what this is, the lights stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
+  const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.'};
+  const cur=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'';
+  if(last&&v===last.board){$('fwmsg').textContent='This bar is already set as a '+name+'.';return;}
+  ask({title:'Restart as a '+name+'?',sub:(cur?'This bar is set as a '+cur+'. ':'')+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
     act:async()=>{const r=await post('/api/board',{board:v});if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});};
 $('reboot').onclick=async()=>{const r=await post('/api/reboot');$('fwmsg').textContent=r.message||'';};
 $('other').onclick=()=>{const stock=last&&!last.otherSlot.ours;

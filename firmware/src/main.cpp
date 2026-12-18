@@ -3771,6 +3771,19 @@ static void handleBoard() {
   const int to = boardFind(doc["board"] | "");
   if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux or rgb");
   if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
+  /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
+  if (to == BD_RGB) {
+    bool codec = codecFound;
+    if (!codec) {
+      Wire.begin(PIN_SDA, PIN_SCL, 100000);
+      Wire.beginTransmission(0x18);
+      codec = Wire.endTransmission() == 0;
+    }
+    if (codec) {
+      logLine("Board change to Panda RGB Controller refused: the microphone chip answers");
+      return sendResult(false, "This bar has a microphone chip, which a Panda RGB Controller does not have, so it is not one. Its pins would drive that chip's lines.");
+    }
+  }
   if (!boardSave(to, HOW_OWNER)) return sendResult(false, "That could not be saved: the settings store is full");
   logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, boardName());
   memset(frame, 0, sizeof frame);
