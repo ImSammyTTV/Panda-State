@@ -462,8 +462,8 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
 .setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows input[type=time]{flex:none;width:132px}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
-/* The version and the signal each have a tile (Firmware, Wi-Fi), so the header leaves them out rather than say them twice. */
-#fw,#sigbox,#sigbox+.sep{display:none}
+/* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
+#fw{display:none}
 #schrows.off .dep{opacity:.45}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
