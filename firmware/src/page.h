@@ -422,7 +422,8 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .adopts .line{margin:0;min-height:56px;padding:8px 10px 8px 16px;gap:8px 12px}.adopts .line+.line{border-top:1px solid var(--line)}
 .adopts .line>.sub{flex-basis:100%;margin:-4px 0 4px}.adopts .line>.sub:empty{display:none}
 .adopts .line label{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text)}.adopts .line select.pill{flex:none;height:36px}
-#storepanel{margin-top:24px;padding:22px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+/* No divider above the Store: a heading with the same gap as the other headings in Settings. */
+#storepanel{margin-top:22px;padding:0;border:0;border-radius:0;background:none}
 #storepanel .head2{flex-wrap:wrap;margin:0}#storepanel .head2 h2{font-size:20px;font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--text)}
 #fold-addons .tag{font-style:normal}#admsg:empty{display:none}
 #storepanel .head2 .sp{align-items:center}
