@@ -137,9 +137,9 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 @media(max-width:560px){.row{grid-template-columns:76px 40px 40px 1fr auto}.row .spd{display:none}}
 /* 1.0: the page of the drawings. Flat panels on a near-black page, a glow behind the live bar in the colour of what it is showing, the state in large type, and each section a panel with an icon and one line of how it is. */
 body{position:relative;min-height:100vh}
-/* The bar's own picture, blurred behind the top of the page: the LEDs light the page as they would a wall. */
-.glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);display:flex;padding:0 40px;opacity:.42;pointer-events:none;filter:blur(60px);-webkit-mask:radial-gradient(closest-side,#000 40%,transparent);mask:radial-gradient(closest-side,#000 40%,transparent)}
-.glow i{flex:1;transition:background-color .22s linear}@media(max-width:560px){.glow{padding:0 10px;filter:blur(36px)}}
+/* The bar's own picture behind the top of the page, as LEDs light a wall: its 25 colours drawn as a 25-pixel picture and stretched, which blends them as smoothly as a blur and costs next to nothing (a blur this size, redrawn as the colours fade, made the page lag). */
+.glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);padding:0 40px;opacity:.42;pointer-events:none;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)}
+.glow canvas{display:block;width:100%;height:100%}@media(max-width:560px){.glow{padding:0 10px}}
 /* On a light page the colours are multiplied into it, so they tint it as they light the dark page, rather than whiten it. */
 :root[data-theme=light] .glow{opacity:.5;mix-blend-mode:multiply}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.5;mix-blend-mode:multiply}}
@@ -650,7 +650,12 @@ const NOTE={preparing:'heating, levelling and calibrating before the first layer
 let built=false, busy=0;
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
 const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
-const GLOW_LEDS=[];for(let i=0;i<25;i++)GLOW_LEDS.push(document.querySelector('.glow').appendChild(document.createElement('i')));
+/* The glow's colours glide to each new reading over the time until the next, drawn only while they are moving. */
+const WALL=(()=>{const cv=document.querySelector('.glow').appendChild(document.createElement('canvas'));cv.width=25;cv.height=1;
+  const cx=cv.getContext('2d'),img=cx.createImageData(25,1),now=new Float32Array(100),want=new Float32Array(100);let from=null,at=0,run=false;
+  function step(t){const k=Math.min(1,(t-at)/220);for(let j=0;j<100;j++)img.data[j]=from[j]+(want[j]-from[j])*k;cx.putImageData(img,0,0);if(k<1)requestAnimationFrame(step);else{now.set(want);run=false;}}
+  return hex=>{for(let i=0;i<25;i++){const v=parseInt(hex.substr(i*6,6),16);want.set(v?[v>>16,v>>8&255,v&255,255]:[0,0,0,0],i*4);}
+    for(let j=0;j<100;j++)now[j]=img.data[j];from=Float32Array.from(now);at=performance.now();if(!run){run=true;requestAnimationFrame(step);}};})();
 let pinPast=false;
 /* On a phone the other tabs have no strip of their own, so the pinned one stays up there (without Top: the tab bar goes back). */
 function pinShow(){const other=phone.matches&&document.body.dataset.tab!=='bar';document.body.classList.toggle('pinned',other);$('pin').hidden=!(other||pinPast);}
@@ -1362,7 +1367,7 @@ async function frameTick(){
   if(framing||document.hidden)return; framing=true;
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;GLOW_LEDS[i].style.backgroundColor=off?'':c;});}catch(e){}
+  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150){WALL(hex);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
   clearTimeout(giveUp);
   framing=false;
 }
