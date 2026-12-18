@@ -137,10 +137,12 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 @media(max-width:560px){.row{grid-template-columns:76px 40px 40px 1fr auto}.row .spd{display:none}}
 /* 1.0: the page of the drawings. Flat panels on a near-black page, a glow behind the live bar in the colour of what it is showing, the state in large type, and each section a panel with an icon and one line of how it is. */
 body{position:relative;min-height:100vh}
-.glow{position:absolute;left:0;right:0;top:40px;height:560px;background:radial-gradient(closest-side,var(--c),transparent);opacity:.3;pointer-events:none;transition:background .6s}
-/* On a light page a faint colour only whitens: stronger, held fuller further out, and multiplied into the page so it tints it as the dark page's glow does. */
-:root[data-theme=light] .glow{opacity:.42;mix-blend-mode:multiply;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 35%,transparent) 55%,transparent)}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.42;mix-blend-mode:multiply;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 35%,transparent) 55%,transparent)}}
+/* The bar's own picture, blurred behind the top of the page: the LEDs light the page as they would a wall. */
+.glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);display:flex;padding:0 40px;opacity:.42;pointer-events:none;filter:blur(60px);-webkit-mask:radial-gradient(closest-side,#000 40%,transparent);mask:radial-gradient(closest-side,#000 40%,transparent)}
+.glow i{flex:1;transition:background-color .22s linear}@media(max-width:560px){.glow{padding:0 10px;filter:blur(36px)}}
+/* On a light page the colours are multiplied into it, so they tint it as they light the dark page, rather than whiten it. */
+:root[data-theme=light] .glow{opacity:.5;mix-blend-mode:multiply}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.5;mix-blend-mode:multiply}}
 main{position:relative;padding:30px 20px 60px}
 .card#now{background:none;border:0;border-radius:0;padding:0;overflow:visible}
 .head{gap:10px}.head b{font-size:16px;font-weight:650}
@@ -648,6 +650,7 @@ const NOTE={preparing:'heating, levelling and calibrating before the first layer
 let built=false, busy=0;
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
 const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
+const GLOW_LEDS=[];for(let i=0;i<25;i++)GLOW_LEDS.push(document.querySelector('.glow').appendChild(document.createElement('i')));
 let pinPast=false;
 /* On a phone the other tabs have no strip of their own, so the pinned one stays up there (without Top: the tab bar goes back). */
 function pinShow(){const other=phone.matches&&document.body.dataset.tab!=='bar';document.body.classList.toggle('pinned',other);$('pin').hidden=!(other||pinPast);}
@@ -1359,7 +1362,7 @@ async function frameTick(){
   if(framing||document.hidden)return; framing=true;
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}catch(e){}
+  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;GLOW_LEDS[i].style.backgroundColor=off?'':c;});}catch(e){}
   clearTimeout(giveUp);
   framing=false;
 }
