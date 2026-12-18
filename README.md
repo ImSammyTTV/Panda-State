@@ -33,7 +33,7 @@ Klipper, updates from GitHub and an open API.
 ## Quick start
 
 1. Find the bar's address (the stock app or your router shows it).
-2. Download the file for your board from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest): `panda-p2-custom-<version>.bin` for the Panda Status P2 (the others are in [Which boards](#which-boards)).
+2. Download `panda-state-<version>.bin` from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board in [Which boards](#which-boards): the bar works out which it is.
 3. Open `http://<bar address>/`, find the firmware update section, and upload the file.
 
 The bar restarts into it in a few seconds, on the same Wi-Fi and still paired.
@@ -54,18 +54,23 @@ network** in the Wi-Fi section (0.7.7 and later); the names above keep working.
 <summary><b>🔌 Which boards</b></summary>
 <br>
 
-All four are ESP32-C3 boards from BIQU. Each has its own image, because the
-pins differ and the wrong pins on the wrong board is not something to guess at
-start-up. The updater on the bar fetches the right one for itself.
+All four are ESP32-C3 boards from BIQU, and from 0.8.0 one file,
+`panda-state-<version>.bin`, runs on all of them. The pins differ, and the wrong
+pins on the wrong board is not something to guess at, so the bar goes by what
+is already on it: the stock firmware it is installed over names its board, and
+so does an earlier Panda State. It settles this once, on its first start, and
+remembers it.
 
-| Board | File | LEDs | Status |
-|---|---|---|---|
-| **Panda Status P2** | `panda-p2-custom-<v>.bin` | 25 on GPIO 5, microphone, button | ✅ Made and tested on it |
-| **Panda Status** (original) | `panda-status-custom-<v>.bin` | WS2812 strip on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.28), on A1 Mini, P1S, P2S and P3C |
-| **Panda Lux RGB** (PX and PX2) | `panda-lux-custom-<v>.bin` | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.30), on an X2D |
-| **Panda RGB Controller** | `panda-rgb-custom-<v>.bin` | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
+| Board | LEDs | Status |
+|---|---|---|
+| **Panda Status P2** | 25 on GPIO 5, microphone, button | ✅ Made and tested on it |
+| **Panda Status** (original) | WS2812 strip on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.28), on A1 Mini, P1S, P2S and P3C |
+| **Panda Lux RGB** (PX and PX2) | 16 RGBW (WS2814) LEDs on GPIO 5, length set on the page | ✅ Reported working by an owner (0.7.30), on an X2D |
+| **Panda RGB Controller** | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5), colour order RGB | 🧪 Not yet run on one |
 
-**Pick the file by board name.** The **Panda Lux RGB** uses `panda-lux-custom-<v>.bin`; `panda-rgb-custom-<v>.bin` is for the different **Panda RGB Controller**. The bar refuses a file made for another board. If one was flashed by mistake, choose the right file under *Firmware → Install file* and confirm *Install anyway* (0.7.30 and later).
+**If the lights stay off.** *Firmware → This board is a* shows which board the bar took itself for, and sets it. A bar with nothing on it that says (or one that had another board's file put on it by mistake, before 0.8.0) leaves its lights off or gets them wrong until it is set there; nothing needs installing again.
+
+**The four other files in a release** (`panda-p2-custom-<v>.bin` and so on) are copies of the same one, under the names bars on 0.7.32 and earlier look for when they update themselves. There is no need to download them.
 
 **Mounting on a Bambu Lab P3C:** [P3C Panda Status P2 bracket](https://makerworld.com/en/models/3805311-p3c-panda-status-p2-bracket) on MakerWorld, by andk1987, who reports the firmware works on a P3C.
 
@@ -247,14 +252,14 @@ It works because:
 <br>
 
 **First install, from the stock firmware.** Open `http://<bar address>/`, find
-the firmware update section, and upload `panda-p2-custom-<version>.bin`. Or
+the firmware update section, and upload `panda-state-<version>.bin`. Or
 from a terminal:
 
 ```sh
 curl -X POST http://<bar address>/ota \
      -H "OTA-Type: ota_fw" \
      -H "Content-Type: application/octet-stream" \
-     --data-binary @panda-p2-custom-<version>.bin
+     --data-binary @panda-state-<version>.bin
 ```
 
 Check the file against the release's `SHA256SUMS.txt` first. The bar restarts
@@ -263,8 +268,8 @@ into it within a few seconds, joins the same Wi-Fi and keeps its pairing.
 **Updating.** From 0.6.2 the bar updates itself: **Firmware → Check for
 updates → Install**. It refuses anything that does not match the release's
 checksums, and restarts into it on trial. *Install file* still takes a `.bin`
-you downloaded yourself; from 0.7.14 it turns away a Panda State file made for
-another board before writing anything. (0.6.0 and 0.6.1 could not download: install 0.6.2 or
+you downloaded yourself; it turns away one of the per-board files of 0.7.32
+and earlier where that was made for another board, before writing anything. (0.6.0 and 0.6.1 could not download: install 0.6.2 or
 later by hand once.)
 
 **Keeping stock.** Any update goes into the *other* slot, which replaces what is
@@ -364,6 +369,7 @@ use it). `GET /api` returns this list.
 | `GET /api/wifi/scan` | | Networks in range |
 | `POST /api/ap` | `{"always":false,"ssid":"…","password":"…"}` | The hotspot |
 | `POST /api/slot`, `/api/reboot`, `/api/factory` | | Other slot; restart; clear settings |
+| `POST /api/board` | `{"board":"p2\|status\|lux\|rgb"}` | Say which board this is, where the bar could not tell or has it wrong; it restarts |
 | `POST /update` | multipart file | Install a `.bin` into the other slot |
 
 States: `idle`, `preparing`, `printing`, `paused`, `finished`, `cooling`, `ready`, `error`, `off`.
@@ -414,10 +420,7 @@ PlatformIO, Arduino framework for ESP32-C3 (`espressif32@6.9.0`):
 
 ```sh
 cd firmware
-pio run              # Panda Status P2: .pio/build/panda/firmware.bin
-pio run -e status    # original Panda Status
-pio run -e lux       # Panda Lux RGB (PX, PX2)
-pio run -e rgb       # Panda RGB Controller
+pio run              # one image for every board: .pio/build/panda/firmware.bin
 ```
 
 `firmware/partitions.csv` is the stock table, unchanged, so stock and custom can
