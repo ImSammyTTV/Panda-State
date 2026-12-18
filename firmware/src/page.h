@@ -13,7 +13,7 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0e14'/%3E%3Crect x='6' y='23' width='52' height='18' rx='9' fill='%23171c26' stroke='%23ffffff' stroke-opacity='.14' stroke-width='1.5'/%3E%3Crect x='9' y='28' width='7.6' height='8' rx='2.5' fill='%23ff6a00'/%3E%3Crect x='18.6' y='28' width='7.6' height='8' rx='2.5' fill='%23ffd60a'/%3E%3Crect x='28.2' y='28' width='7.6' height='8' rx='2.5' fill='%2334c759'/%3E%3Crect x='37.8' y='28' width='7.6' height='8' rx='2.5' fill='%2300a8ff'/%3E%3Crect x='47.4' y='28' width='7.6' height='8' rx='2.5' fill='%23bf5af2'/%3E%3C/svg%3E">
 <style>
 /* Two themes from one set of tokens. --ink is the colour every translucent fill is made from (white on dark, black on light), so a fill keeps its weight in both. Auto follows the device; the switch in the header pins one, per browser. */
-:root{--bg:#07090e;--card:#0f131b;--line:rgba(var(--ink),.08);--text:#eef1f6;--t2:#aab2c0;--t3:#6f7888;--c:#009dff;--ink:255,255,255;--cardA:#0c1018;--cardB:#0a0d14;--tint:18%;--off:#111;--panel:rgba(0,0,0,.18);--scheme:dark}
+:root{--bg:#08090C;--card:#0E1015;--line:#1E222B;--text:#F2F4F8;--t2:#A9B2C1;--t3:#7D8696;--c:#009dff;--ink:255,255,255;--cardA:#0E1015;--cardB:#0E1015;--tint:0%;--off:#1A1D25;--panel:rgba(0,0,0,.18);--scheme:dark}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}}
 :root[data-theme=light]{--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -135,47 +135,131 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 /* On a phone the board name, address and signal no longer fit beside the title and the theme switch: they take their own line underneath. */
 @media(max-width:560px){.tiles .tile.wide{flex-direction:column;align-items:stretch;gap:8px}}
 @media(max-width:560px){.head{flex-wrap:wrap;row-gap:6px}.head b{white-space:nowrap}.thm{margin-left:auto}.head .more{order:3;flex-basis:100%;margin-left:0}}
-@media(max-width:560px){.row{grid-template-columns:76px 40px 40px 1fr auto}.row .spd{display:none}.big{font-size:40px}}
+@media(max-width:560px){.row{grid-template-columns:76px 40px 40px 1fr auto}.row .spd{display:none}}
+/* 1.0: the page of the drawings. Flat panels on a near-black page, a glow behind the live bar in the colour of what it is showing, the state in large type, and each section a panel with an icon and one line of how it is. */
+body{position:relative;min-height:100vh}
+.glow{position:absolute;left:0;right:0;top:40px;height:560px;background:radial-gradient(closest-side,var(--c),transparent);opacity:.3;pointer-events:none;transition:background .6s}
+:root[data-theme=light] .glow{opacity:.16}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.16}}
+main{position:relative;padding:30px 20px 60px}
+.card#now{background:none;border:0;border-radius:0;padding:0;overflow:visible}
+.head{gap:10px}.head b{font-size:16px;font-weight:650}
+.chip{background:none;border:1px solid var(--line);color:var(--t2);padding:3px 9px}
+.cap{margin-left:auto;display:flex;align-items:center;height:30px;padding:0 2px;border-radius:999px;background:rgba(var(--ink),.03);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--t2);min-width:0}
+.cap>span{display:flex;align-items:center;gap:7px;padding:0 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cap .cb{color:var(--text)}
+.cap .sep{width:1px;height:14px;background:var(--line)}
+.capdot{width:7px;height:7px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}
+.capdot[data-s=warn]{background:#FFC83D;box-shadow:0 0 8px rgba(255,200,61,.6)}.capdot[data-s=bad]{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}
+.sig{height:11px;margin:0}.sig i{width:3px}.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:11px}
+.cap .thm{width:34px;height:26px;margin:0 2px 0 3px;background:none;color:var(--text)}.cap .thm svg{width:15px;height:15px}
+.kick{font-size:12px;letter-spacing:.14em;font-weight:600;color:var(--t2);text-transform:uppercase;margin-top:44px}
+.hero{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:8px}
+.hero .big,.kick+.hero .big{margin:0;font-size:84px;line-height:1;font-weight:650;letter-spacing:-.03em}
+#pct{font-size:34px;font-weight:600;color:var(--c)}
+.said{font-size:15px;color:var(--t2);margin-top:8px}
+#now .bar{margin-top:28px;padding:18px;gap:6px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
+#now .bar i{height:40px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor}
+#brirow{margin-top:20px;gap:14px;padding:0 4px}#brirow label,.ml{width:84px;flex:none;font-size:14px;color:var(--t2)}
+#brirow input{height:44px}#briv{width:38px;text-align:right;font-size:14px;font-weight:600;color:var(--text)}
+#moderow{gap:12px 16px;padding:0 4px;margin-top:4px}.ml2{font-size:14px;color:var(--t2)}
+.seg{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.seg button{height:40px;padding:0 18px;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}
+.seg button:hover{background:rgba(var(--ink),.06)}
+.seg button.go,.seg button[aria-checked=true]{background:var(--text);color:var(--bg)}
+#mic{padding:0 4px;margin-top:10px}body:not(.music) #mic{display:none}
+#btnhelp{padding:0 4px 14px;font-size:13px;color:var(--t2)}
+.stat{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.st{min-height:86px;gap:5px;padding:16px 18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.st:hover{background:rgba(var(--ink),.04)}
+.st .l{font-size:11px;letter-spacing:.14em;color:var(--t2)}.st .v{font-size:16px}.st .s{font-size:13px;color:var(--t2)}.st .s:empty{display:none}
+details.card{padding:0;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+details.card[open]{padding-bottom:22px}
+details.card>:not(summary){margin-left:22px;margin-right:22px}
+details.card>summary{min-height:72px;margin:0;padding:0 18px;gap:14px}
+details.card[open]>summary{margin-bottom:4px}
+details.card>summary .ic{flex:none;width:38px;height:38px;border-radius:12px;background:rgba(var(--ink),.04);border:1px solid var(--line);display:grid;place-items:center;color:var(--text)}
+details.card[open]>summary .ic{color:var(--c)}
+.ic svg,.tabbar svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+details.card>summary .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+details.card>summary h2{font-size:15px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--text)}
+details.card>summary .sum{font-size:13px;color:var(--t2)}
+details.card>summary .chev{width:34px;height:34px;background:none;border:1px solid var(--line)}
+details.card>summary .chev::before{border-color:var(--t2)}
+details.card>summary:hover .chev{background:rgba(var(--ink),.06)}
+.ptitle,.setlist{display:none}
+.tabbar svg{width:56px;height:30px;padding:5px 0;border-radius:999px}
+/* A phone: four tabs, each its own screen. Bar is the live bar and the tiles; Looks and Add-ons are their sections; Settings is a list that opens the rest one at a time. */
+@media(max-width:560px){
+main{padding:22px 16px 110px}
+.cap .ipsep,.cap .ip,.cap .sigw{display:none}
+.head{flex-wrap:nowrap}#fw{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cap>span{padding:0 9px}
+.kick{margin-top:34px}
+.hero .big,.kick+.hero .big{font-size:56px}#pct{font-size:26px}
+#now .bar{margin-top:22px;padding:14px;gap:4px;border-radius:22px}#now .bar i{height:36px;border-radius:4px}
+#brirow{margin-top:16px}#brirow label{width:auto}
+.ml,#btnhelp{display:none}
+#modeseg{flex:1}#modeseg button{flex:1;height:48px;font-size:15px}
+#moderow .ml2,#sensseg{display:none}body.music #moderow .ml2,body.music #sensseg{display:flex}body.music #sensseg{flex:1}body.music #sensseg button{flex:1;padding:0 8px}
+.stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st{min-height:78px}.st .l{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}.st .v{font-size:17px}.st .s{display:none}
+body:not([data-tab=bar]) #now,body:not([data-tab=bar]) .stat{display:none}
+main>details.card:not(.shown){display:none}
+details.card.shown{background:none;border:0;border-radius:0;padding:0}
+details.card.shown>summary{display:none}
+details.card.shown>:not(summary){margin-left:0;margin-right:0}
+body:not([data-tab=bar]) .ptitle{display:block;padding:12px 4px 4px}
+.ptitle h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.02em}.ptitle .sub{font-size:15px;color:var(--t2);margin-top:4px}
+.back{height:32px;padding:0;background:none;color:var(--c);font-size:15px;font-weight:600}.back::before{content:'\2039  '}.back:hover{background:none}
+body[data-tab=settings]:not(.insub) .setlist{display:block}
+.setlist h2{margin:22px 4px 10px;color:var(--t2);letter-spacing:.14em}
+.setlist .grp{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.setlist button{width:100%;height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:0;background:none;border-top:1px solid var(--line);font-size:16px;text-align:left}
+.setlist button:first-child{border-top:0}.setlist button:hover{background:rgba(var(--ink),.04)}
+.setlist .v{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--t2);font-size:15px}
+.setlist button::after{content:'';flex:none;width:7px;height:7px;margin:0 2px 0 4px;border-right:2px solid var(--t2);border-top:2px solid var(--t2);transform:rotate(45deg)}
+.tabbar{height:auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent)}
+.tabbar button{gap:4px;font-weight:600}.tabbar button::before{display:none}
+.tabbar button[aria-current]{color:var(--text)}.tabbar button[aria-current] svg{color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent)}
+}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-</head><body><main>
+</head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><main>
+<div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
-  <div class="head"><b>Panda State</b><span class="chip" id="fw">…</span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="more"><span id="net"></span><span class="sig" id="sig" title="Wi-Fi signal"><i></i><i></i><i></i><i></i></span></span><button class="thm" id="thm"></button></div>
+  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
   <div class="kick">On the bar now</div>
-  <div class="big" id="state">…</div>
-  <div class="sub" id="said"></div>
+  <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
+  <div class="said" id="said"></div>
   <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" data-go="fold-fw">Choose the board</button></div>
   <div class="bar" id="bar"></div>
-  <div class="line"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
-  <div class="line" id="moderow"><label>Mode</label><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button>
-    <label for="sens">Music sensitivity</label><select id="sens" style="width:110px"><option>low</option><option>medium</option><option>high</option><option>auto</option></select>
-    <span class="sub" id="mic"></span></div>
+  <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
+  <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
+  <div class="sub" id="mic"></div>
   <div class="sub" id="btnhelp" style="margin-top:10px">Button on the bar: press once for the next Music sensitivity, twice to switch mode, hold five seconds for the setup Wi-Fi network.</div>
 </section>
 
 <nav class="stat" aria-label="How things are">
-  <button class="st" data-go="fold-printer"><span class="l">Printer</span><span class="v" id="st-pr">…</span><span class="s" id="st-prs"></span></button>
-  <button class="st" data-go="fold-wifi"><span class="l">Wi-Fi</span><span class="v" id="st-wifi">…</span></button>
-  <button class="st" data-go="fold-fw"><span class="l">Firmware</span><span class="v" id="st-fw">…</span></button>
-  <button class="st" data-go="fold-ha"><span class="l">Home Assistant</span><span class="v" id="st-ha">…</span></button>
+  <button class="st" data-go="fold-printer"><span class="l">Printer</span><span class="v" id="st-pr"></span><span class="s" id="st-prs"></span></button>
+  <button class="st" data-go="fold-wifi"><span class="l">Wi-Fi</span><span class="v" id="st-wifi"></span><span class="s" id="st-wifis"></span></button>
+  <button class="st" data-go="fold-fw"><span class="l">Firmware</span><span class="v" id="st-fw"></span><span class="s" id="st-fws"></span></button>
+  <button class="st" data-go="fold-ha"><span class="l">Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
+</nav>
+<nav class="setlist" aria-label="Settings">
+  <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button></div>
+  <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
+  <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
 
 <details class="card" id="fold-looks">
-  <summary><h2>What each state looks like</h2><span class="sum" id="lookssum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="5.4"/><circle cx="8.4" cy="14.8" r="5.4"/><circle cx="15.6" cy="14.8" r="5.4"/></svg></span><span class="tt"><h2>What each state looks like</h2><span class="sum" id="lookssum"></span></span><i class="chev"></i></summary>
   <div id="rows"></div>
-  <div class="line">
-    <label for="order">Colour order</label><select id="order" style="width:90px"></select>
-    <label><input type="checkbox" id="rev"> Run the other way along the bar</label>
-    <label><input type="checkbox" id="glow"> Keep a faint glow on unlit LEDs</label>
-  </div>
-  <div class="line" id="striprow" hidden><label for="striplen">LEDs on the strip</label><input id="striplen" type="text" inputmode="numeric" style="width:70px"><button id="stripsave">Save</button><span class="sub">The 25-LED picture is stretched over however many there are.</span></div>
-  <div class="line" id="splitrow" hidden><label class="tog"><input type="checkbox" id="split"> Split the bar: channel 1 shows its first half, channel 2 its second (otherwise both show all of it)</label></div>
   <div class="msg" id="cfgmsg"></div>
 </details>
 
 <details class="card" id="fold-addons" open>
-  <summary><h2>Add-ons</h2><span class="sum" id="adsum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span class="tt"><h2>Add-ons</h2><span class="sum" id="adsum"></span></span><i class="chev"></i></summary>
   <div class="sub">Show something else on the bar when the printer has nothing to say.</div>
   <div class="tiles" id="adtiles"></div>
   <div class="line"><label for="adwhen">Show it</label><select class="pill" id="adwhen"><option value="idle">while the printer is not busy with a print</option><option value="always">always, even while printing</option></select><button id="adnone" hidden>Show nothing</button></div>
@@ -190,14 +274,27 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 </details>
 
 <details class="card" id="fold-sched">
-  <summary><h2>Schedule</h2><span class="sum" id="schedsum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="tt"><h2>Schedule</h2><span class="sum" id="schedsum"></span></span><i class="chev"></i></summary>
   <div class="line"><button id="schon"></button><label for="schfrom">Dark from</label><input id="schfrom" type="time" style="width:120px"><label for="schto">back on at</label><input id="schto" type="time" style="width:120px"><label for="schlvl">at brightness</label><input id="schlvl" type="text" inputmode="numeric" style="width:56px"><label>%</label><button id="schsave">Save</button></div>
   <div class="line"><label for="zone">Time zone</label><select id="zone" style="width:230px"></select><span class="sub" id="clock"></span></div>
   <div class="msg" id="schmsg"></div>
 </details>
 
+<details class="card" id="fold-led">
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
+  <div class="sub">How the LEDs are wired. Change these only if the colours or the direction look wrong.</div>
+  <div class="line">
+    <label for="order">Colour order</label><select id="order" style="width:90px"></select>
+    <label><input type="checkbox" id="rev"> Run the other way along the bar</label>
+    <label><input type="checkbox" id="glow"> Keep a faint glow on unlit LEDs</label>
+  </div>
+  <div class="line" id="striprow" hidden><label for="striplen">LEDs on the strip</label><input id="striplen" type="text" inputmode="numeric" style="width:70px"><button id="stripsave">Save</button><span class="sub">The 25-LED picture is stretched over however many there are.</span></div>
+  <div class="line" id="splitrow" hidden><label class="tog"><input type="checkbox" id="split"> Split the bar: channel 1 shows its first half, channel 2 its second (otherwise both show all of it)</label></div>
+  <div class="msg" id="ledmsg"></div>
+</details>
+
 <details class="card" id="fold-printer">
-  <summary><h2>Printer</h2><span class="sum" id="prsum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="tt"><h2>Printer</h2><span class="sum" id="prsum"></span></span><i class="chev"></i></summary>
   <div class="sub" id="prstate"></div>
   <div class="line"><label for="prtype">Printer</label><select id="prtype" style="width:220px"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></div>
   <div class="line" id="klrow" hidden><input class="grow" id="klhost" type="text" placeholder="Klipper address, e.g. 192.168.1.60 or mainsail.local" autocomplete="off"><input id="klport" type="text" inputmode="numeric" placeholder="7125" style="width:80px"><input class="grow" id="klkey" type="password" placeholder="Moonraker API key, if it asks for one" autocomplete="off"></div>
@@ -210,7 +307,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 </details>
 
 <details class="card" id="fold-ha">
-  <summary><h2>Home Assistant</h2><span class="sum" id="hasum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
   <div class="upd"><div class="grow"><b id="hatitle">…</b><div class="sub" id="hasub"></div></div><button id="haon"></button></div>
   <div class="line"><input class="grow" id="hahost" type="text" placeholder="MQTT broker address, e.g. 192.168.1.10" autocomplete="off"><input id="haport" type="text" inputmode="numeric" placeholder="1883" style="width:80px"></div>
   <div class="line"><input class="grow" id="hauser" type="text" placeholder="User name (if the broker has one)" autocomplete="off"><input class="grow" id="hapass" type="password" placeholder="Password (leave empty to keep)" autocomplete="new-password"><input id="haprefix" type="text" placeholder="homeassistant" style="width:150px" title="Discovery prefix"><button class="go" id="hasave">Save</button></div>
@@ -219,7 +316,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 </details>
 
 <details class="card" id="fold-wifi">
-  <summary><h2>Wi-Fi</h2><span class="sum" id="wifisum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>Wi-Fi</h2><span class="sum" id="wifisum"></span></span><i class="chev"></i></summary>
   <div class="upd"><div class="grow"><b id="wifititle">…</b><div class="sub" id="wifisub"></div></div><button id="scan">Scan</button></div>
   <div class="line"><input class="grow" id="ssid" type="text" list="nets" placeholder="Network name" autocomplete="off"><datalist id="nets"></datalist><input class="grow" id="pass" type="password" placeholder="Password" autocomplete="off"><button class="go" id="wifi">Save and join</button></div>
   <div class="line"><label for="hostname">Name on the network</label><input id="hostname" type="text" style="width:190px" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="sub">.local</span><button id="hostsave">Save</button><span class="sub" id="hosthint"></span></div>
@@ -232,7 +329,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 </details>
 
 <details class="card" id="fold-fw">
-  <summary><h2>Firmware</h2><span class="sum" id="fwsum"></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span class="tt"><h2>Firmware</h2><span class="sum" id="fwsum"></span></span><i class="chev"></i></summary>
   <div class="upd">
     <div class="grow"><b id="updtitle">…</b><div class="sub" id="updsub"></div></div>
     <button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button>
@@ -249,7 +346,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 
 </main>
 <nav class="tabbar" aria-label="Parts of the page">
-  <button data-go="now" aria-current="page">Bar</button><button data-go="fold-looks">Looks</button><button data-go="fold-addons">Add-ons</button><button data-go="fold-printer">Printer</button>
+  <button data-tab="bar" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg>Bar</button><button data-tab="looks"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="5.4"/><circle cx="8.4" cy="14.8" r="5.4"/><circle cx="15.6" cy="14.8" r="5.4"/></svg>Looks</button><button data-tab="addons"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg>Add-ons</button><button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg>Settings</button>
 </nav>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
   <h3 id="mtitle"></h3><div class="sub" id="msub"></div><div id="mbody"></div>
@@ -635,7 +732,7 @@ $('apsave').onclick=async()=>{busy=Date.now();const body={always:$('apmode').val
 $('apmode').onchange=$('apsave').onclick;
 $('updcheck').onclick=()=>post('/api/update',{check:true});
 /* Firmware questions are asked in the page's own pop-up, in plain words: what happens, and how to undo it. */
-$('newv').onclick=()=>{const f=$('fold-fw');f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'});};
+$('newv').onclick=()=>{if(phone.matches){showTab('settings','fold-fw');return;}const f=$('fold-fw');f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'});};
 $('updinstall').onclick=()=>{const ver=$('updinstall').textContent.replace('Install ',''),stock=last&&last.otherSlot.project&&!last.otherSlot.ours;
   ask({title:'Install '+ver+'?',sub:'The bar downloads it from GitHub, checks it, and restarts into it. This takes about a minute.'
     +(stock?' It goes where the stock firmware is kept, so the stock firmware will no longer be on the bar. To keep a copy, press Cancel and use Dump stock firmware first.':' The version running now stays on the bar, to go back to if needed.'),
@@ -645,6 +742,9 @@ $('adwhen').onchange=()=>{busy=Date.now();post('/api/config',{addon:{when:$('adw
 $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
+/* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
+function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===$('sens').value?'true':'false'));}
+document.querySelectorAll('#sensseg button').forEach(b=>b.onclick=()=>{$('sens').value=b.dataset.v;$('sens').onchange();paintSens();});
 $('factory').onclick=()=>ask({title:'Reset all settings?',sub:'Clears everything Panda State has saved: looks, mode, schedule, add-ons, printer pairing and Wi-Fi. The bar restarts and comes back on the Wi-Fi and printer the stock firmware had saved, if any.',
   ok:'Reset',warn:true,act:async()=>{const r=await post('/api/factory');if(!r.ok)throw new Error(r.message||'The bar did not reset');$('fwmsg').textContent=r.message||'';}});
 function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
@@ -655,7 +755,7 @@ async function saveHa(){busy=Date.now();const body={on:haOn,host:$('hahost').val
   const r=await post('/api/ha',body);$('hamsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('hapass').value='';else{haOn=last&&last.homeAssistant?last.homeAssistant.on:false;paintHa();}}
 $('haon').onclick=()=>{haOn=!haOn;paintHa();saveHa();};
 $('hasave').onclick=saveHa;
-$('stripsave').onclick=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+$('stripsave').onclick=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('split').onchange=()=>{busy=Date.now();post('/api/config',{split:$('split').checked});};
 $('pair').onclick=async()=>{const k=$('prtype').value==='klipper';const r=await post('/api/printer',k?{type:'klipper',host:$('klhost').value,port:+($('klport').value||7125),key:$('klkey').value}:{ip:$('prip').value,serial:$('prsn').value,code:$('prcode').value});if(r.ok)$('klkey').value='';$('prmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('prcode').value='';};
 $('unpair').onclick=()=>ask({title:'Unpair from the printer?',sub:'The bar stops following the printer until you pair it again here.',ok:'Unpair',warn:true,
@@ -695,38 +795,39 @@ $('up').onclick=()=>{
 
 let loadedVersion='';
 async function tick(){
-  let s; try{s=await fetch('/api/status').then(r=>r.json());}catch(e){$('net').textContent='not answering';return;}
+  let s; try{s=await fetch('/api/status').then(r=>r.json());}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
   /* A page left open across an update would go on running the old script against the new firmware: reload when the version changes. */
   if(loadedVersion&&s.version!==loadedVersion){location.reload();return;}
   loadedVersion=s.version;
   if(!built) build(s);
   /* Capitalised for show only: other programs recognise the firmware by its lower-case name in /api/status. */
-  $('fw').textContent='v'+s.version;
+  $('fw').textContent=s.version;
   /* The board's own name sits with the address: the heading is the firmware's name, the same on every board. */
-  $('net').textContent=(s.boardName?s.boardName+' · ':'')+(s.setupNetwork?'setup network up · ':'')+s.ip+(s.rssi?' · '+s.rssi+' dBm':'');
+  $('capboard').textContent=s.boardName||'Panda board'; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
-  [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi;
+  [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
   $('state').textContent=s.state;
   const look=s.config.states[s.state]; document.documentElement.style.setProperty('--c',look?look.colour:'#64748b');
   const pct=(s.state==='printing'||s.state==='cooling'||s.state==='paused'||s.state==='preparing')?' · '+Math.round(s.progress)+'%':'';
-  const music=s.mode==='music';
+  $('pct').textContent=pct?Math.round(s.progress)+'%':'';
+  const music=s.mode==='music'; document.body.classList.toggle('music',music);
   $('mstatus').className=music?'':'go'; $('mmusic').className=music?'go':'';
-  if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity;
+  if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
-  if(music&&s.source!=='preview') $('state').textContent='music';
+  if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
   $('said').textContent=music&&s.source!=='preview'?'Music mode: the bar follows the sound in the room'
     :s.lightOff?'Switched off from Home Assistant'
     :s.source==='homeassistant'?'Set from Home Assistant; pick &ldquo;Follow the printer&rdquo; there to hand it back'.replace(/&ldquo;|&rdquo;/g,'"')
     :s.source==='preview'?'Trying a look for a few seconds'
-    :s.source==='controller'?'Told by a controller '+s.linkAge+' s ago'+pct
-    :s.source==='printer'?'From the printer itself'+pct
+    :s.source==='controller'?'Told by a controller '+s.linkAge+' s ago'
+    :s.source==='printer'?(s.printer.model||'The printer')+', paired and talking'
     :s.printer.paired?'Not hearing from the printer'+(s.printer.error?': '+s.printer.error:'')
     :'Not paired with a printer, and no controller is speaking';
   $('clock').textContent=s.clock.known?'The bar makes it '+s.clock.now+(s.clock.dark?' · dark spell on now':''):'The bar has not got the time from the internet yet, so the schedule is waiting';
   last=s; renderAddons(s); renderUpdate(s); renderWifi(s);
   if(Date.now()-busy>3000) $('adwhen').value=s.config.addon.when;
-  if(s.addonShowing){const a=s.addons.find(x=>x.id===s.addonShowing);$('state').textContent=a?a.name:s.addonShowing;$('said').textContent='An add-on has the bar';}
+  if(s.addonShowing){const a=s.addons.find(x=>x.id===s.addonShowing);$('state').textContent=a?a.name:s.addonShowing;$('said').textContent='An add-on has the bar';$('pct').textContent='';}
   const p=s.printer;
   const pk=p.type==='klipper'?'Klipper at ':'';
   $('prstate').textContent=!p.paired?'Not paired.'
@@ -758,8 +859,17 @@ async function tick(){
   $('hasub').textContent=h.on?(h.connected?'Discovery prefix '+h.prefix+' · device topics under '+h.topic+(h.manual?' · Home Assistant has the light':''):'Broker '+h.host+':'+h.port):'Turn on, give the broker address (and user and password if it has them), and the bar appears under MQTT devices.';
   $('hasum').textContent=$('hatitle').textContent;
   /* Which printer, not what it is saying: its state and any error are in the Printer section. */
-  {const p=s.printer||{},on=p.paired&&p.ip;$('st-pr').textContent=on?(p.type==='klipper'?'Klipper':'Bambu Lab'):'Not paired';
-   $('st-prs').textContent=on?p.ip+' · '+(p.connected?'linked':'not linked'):'';} $('st-wifi').textContent=$('wifisum').textContent; $('st-fw').textContent=$('fwsum').textContent; $('st-ha').textContent=$('hasum').textContent;
+  /* The tiles and the phone's Settings list say how each thing is in a word or two; the sections hold the detail. */
+  {const p=s.printer||{},on=p.paired&&p.ip;$('st-pr').textContent=on?(p.model||(p.type==='klipper'?'Klipper':'Bambu Lab')):'Not paired';
+   $('st-prs').textContent=!on?'Pair it to follow its prints':p.connected?'Paired and talking':'Paired, not linked';$('sl-pr').textContent=!on?'Not paired':p.connected?'Paired':'Not linked';}
+  {const r=s.rssi||-200,w=!s.wifiConnected?'Not connected':r>=-60?'Strong signal':r>=-70?'Good signal':r>=-80?'Weak signal':'Poor signal';
+   $('st-wifi').textContent=w;$('st-wifis').textContent=s.wifiConnected?'On your home network':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
+  {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
+   $('st-fw').textContent=nv?'Update ready':u.phase==='current'?'Up to date':'Version '+s.version;$('st-fws').textContent=nv?'Version '+v+' is out':'Version '+s.version;$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
+  {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
+  $('sl-sched').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to:'Off';
+  $('ledsum').textContent=$('sl-led').textContent=(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
+  if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
 }
 /* Which sections are open, remembered by this browser. */
@@ -779,15 +889,28 @@ $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',n
 paintTheme();
 tick(); setInterval(tick,1000);
 /* The live picture: its own small request five times a second, each LED fading to the next reading (CSS transition) so effects move smoothly instead of jumping once a second. One request at a time, so a slow bar is never queued up. */
-/* The tiles and the phone's tab bar open the part they name and bring it into view. */
-document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const t=$(b.dataset.go);if(!t)return;if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});
-  if(b.closest('.tabbar'))document.querySelectorAll('.tabbar button').forEach(x=>{if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});}));
+/* On a computer the tiles open the section they name and bring it into view. On a phone each tab is a screen of its own: Looks and Add-ons are their sections, and Settings is a list that opens one section at a time, with a way back. */
+const phone=matchMedia('(max-width:560px)');
+const TABS={looks:['Looks','One card per state: its colour, effect and speed.','fold-looks'],addons:['Add-ons','Something else on the bar when the printer has nothing to say.','fold-addons'],settings:['Settings','']};
+function showTab(t,sub){const b=document.body;b.dataset.tab=t;b.classList.toggle('insub',!!sub);
+  document.querySelectorAll('.tabbar button').forEach(x=>{if(x.dataset.tab===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});
+  document.querySelectorAll('main>details.card').forEach(d=>d.classList.remove('shown'));
+  const f=sub||(TABS[t]&&TABS[t][2]);if(f){$(f).classList.add('shown');$(f).open=true;}
+  const T=TABS[t];$('pt').textContent=sub?$(sub).querySelector('h2').textContent:T?T[0]:'';$('pts').textContent=sub||!T?'':T[1];$('back').hidden=!sub;
+  if(t==='settings'&&!sub&&last)$('pts').textContent=(last.boardName?last.boardName+' \u00b7 ':'')+'version '+last.version;
+  window.scrollTo(0,0);}
+document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settings',b.dataset.sub));
+$('back').onclick=()=>showTab('settings');
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go,t=$(g);if(!t)return;
+  if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}
+  if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}));
 let framing=false;
 async function frameTick(){
   if(framing||document.hidden)return; framing=true;
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6);el.style.backgroundColor=c;el.style.color=c;});}catch(e){}
+  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150)[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;});}catch(e){}
   clearTimeout(giveUp);
   framing=false;
 }
