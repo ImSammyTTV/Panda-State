@@ -1,0 +1,46 @@
+name: Something is not working
+description: Report a problem with Panda State on your bar
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps that make it happen
+      description: If you know them.
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version
+      description: At the top of the bar's page.
+      placeholder: "0.7.32"
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      placeholder: Panda Status P2, Panda Status, Panda Lux RGB or Panda RGB Controller
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer
+      placeholder: For example Bambu Lab P1S, or Klipper
+  - type: textarea
+    id: report
+    attributes:
+      label: Your bar's report
+      description: |
+        On the bar's page, open **Firmware** and press **Save a report**, then drag the `panda-state-report.txt` it saves into this box.
+
+        It holds the firmware version, the board, what the bar is doing, its settings and a log of recent events. It does not hold your Wi-Fi name or password, your printer's access code or serial number, or a Home Assistant login. It does hold the bar's address on your home network and its time zone: open it first if you want to check.
+
+        If the bar crashed, save the report before unplugging it: the log survives a restart but not a power cut.
+      placeholder: Drag panda-state-report.txt here.
