@@ -401,7 +401,13 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 /* What linking shares, as rows like the rest of Settings, with Unlink as the last row. */
 .grshare .srow2>button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}#grmsg:empty{display:none}
 /* On a phone a box beside its button takes what room is left, so the button stays inside the card. */
-@media(max-width:560px){.setrows .inb>input[type=text]{width:auto;min-width:0;max-width:none;flex:1}}
+/* A password box shares its row with the button that saves the form (Save and join, the hotspot's Save), so no row is left holding only a button. */
+.setrows .inb>input[type=password],.setrows .inb>input[type=text]{width:220px;max-width:none}
+/* Unpair belongs to the printer, so it sits on the printer's own card. */
+.prcard>button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}
+/* A heading that follows a list keeps clear of it. */
+.klist+.lkhead,.klist+.msg+.lkhead,#fold-printer .klist+.lkhead{margin-top:22px}
+@media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
 .barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
 @media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
 /* Add-ons 1.0: what is on the bar first, then the store straight in the section (not a box in a box), its cards led by the strip. */
@@ -563,7 +569,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 
 <details class="card" id="fold-printer">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="tt"><h2>Printer</h2><span class="sum" id="prsum"></span></span><i class="chev"></i></summary>
-  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="nm"><b id="prname"></b><span class="ds" id="prline"></span></span><i class="capdot" id="prdot"></i></div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="nm"><b id="prname"></b><span class="ds" id="prline"></span></span><i class="capdot" id="prdot"></i><button id="unpair">Unpair</button></div>
   <div class="prstats" id="prstats"></div>
   <div class="sub" id="prstate" hidden></div>
   <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
@@ -572,15 +578,14 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="grp" id="bbrow">
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
     <div class="srow2 stack"><span class="nm"><b>Serial number</b></span><input aria-label="Serial number" id="prsn" type="text" autocomplete="off" spellcheck="false"></div>
-    <div class="srow2 stack"><span class="nm"><b>Access code</b><span class="ds">Needed only to pair; the bar keeps it.</span></span><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Access code</b><span class="ds">Needed only to pair; the bar keeps it.</span></span><span class="inb"><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"><button class="go" id="pair">Pair</button></span></div>
     </div>
     <div class="grp" id="klrow" hidden>
     <div class="srow2 stack"><span class="nm"><b>Moonraker address</b></span><input aria-label="Moonraker address" id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></div>
     <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Port" id="klport" type="text" inputmode="numeric" placeholder="7125"></div>
-    <div class="srow2 stack"><span class="nm"><b>API key</b><span class="ds">Only if Moonraker asks for one.</span></span><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>API key</b><span class="ds">Only if Moonraker asks for one.</span></span><span class="inb"><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></span></div>
     </div>
   </div>
-  <div class="sfoot"><span class="stnote"></span><button id="unpair">Unpair</button><button class="go" id="pair">Pair</button></div>
   <div class="lkhead"><b>After a print</b><span>How long Cooling lasts before the bar shows Ready.</span></div>
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
@@ -616,9 +621,8 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Broker port" id="haport" type="text" inputmode="numeric" placeholder="1883"></div>
     <div class="srow2 stack"><span class="nm"><b>User name</b></span><input aria-label="Broker user name" id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></div>
     <div class="srow2 stack"><span class="nm"><b>Password</b></span><input aria-label="Broker password" id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"></div>
-    <div class="srow2 stack"><span class="nm"><b>Discovery prefix</b><span class="ds">Change it only if Home Assistant uses another.</span></span><input aria-label="Discovery prefix" id="haprefix" type="text" placeholder="homeassistant"></div>
+    <div class="srow2 stack"><span class="nm"><b>Discovery prefix</b><span class="ds">Change it only if Home Assistant uses another.</span></span><span class="inb"><input aria-label="Discovery prefix" id="haprefix" type="text" placeholder="homeassistant"><button class="go" id="hasave">Save</button></span></div>
   </div>
-  <div class="sfoot"><span class="stnote"></span><button class="go" id="hasave">Save</button></div>
   <div class="lkhead"><b>In Home Assistant</b><span>The bar appears by itself, under MQTT devices.</span></div>
   <div class="klist prsw" style="margin-top:12px">
     <div class="srow2"><span class="nm"><b>A light</b><span class="ds">On, off, brightness, colour and effect. Pick &ldquo;Follow the printer&rdquo; to hand it back.</span></span></div>
@@ -635,11 +639,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="netlist" id="netlist"><div class="netempty"><span class="nm"><b>Networks around the bar</b><span class="ds">The bar looks for them when you ask. Its page may pause for a few seconds while it does.</span></span><button class="go" id="netscan">Scan</button></div></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Network name</b></span><input aria-label="Network name" id="ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>Password</b></span><input aria-label="Wi-Fi password" id="pass" type="password" autocomplete="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Password</b></span><span class="inb"><input aria-label="Wi-Fi password" id="pass" type="password" autocomplete="off"><button class="go" id="wifi">Save and join</button></span></div>
   </div>
-  <div class="sfoot"><span class="stnote"></span><button class="go" id="wifi">Save and join</button></div>
   <div class="msg" id="wifimsg"></div>
-  <div class="lkhead"><b>Name on the network</b><span id="hosthint"></span></div>
+  <div class="lkhead" style="margin-top:22px"><b>Name on the network</b><span id="hosthint"></span></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Open the page at</b></span><span class="inb"><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Name on the network"><em>.local</em></span><button id="hostsave">Save</button></span></div>
   </div>
@@ -648,9 +651,8 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Turn it on</b></span><select aria-label="Hotspot" id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></div>
     <div class="srow2 stack"><span class="nm"><b>Name</b></span><input aria-label="Hotspot name" id="apssid" type="text" autocomplete="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>New password</b><span class="ds">Leave it empty to keep the one it has.</span></span><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"></div>
+    <div class="srow2 stack"><span class="nm"><b>New password</b><span class="ds">Leave it empty to keep the one it has.</span></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"><button id="apsave">Save</button></span></div>
   </div>
-  <div class="sfoot"><span class="stnote"></span><button id="apsave">Save</button></div>
   <div class="msg" id="apmsg"></div>
 </details>
 
@@ -1189,7 +1191,7 @@ function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.s
 document.querySelectorAll('#sensseg button').forEach(b=>b.onclick=()=>{$('sens').value=b.dataset.v;$('sens').onchange();paintSens();});
 $('factory').onclick=()=>ask({title:'Reset all settings?',sub:'Clears everything Panda State has saved: looks, mode, schedule, add-ons, printer pairing and Wi-Fi. The bar restarts and comes back on the Wi-Fi and printer the stock firmware had saved, if any.',
   ok:'Reset',warn:true,act:async()=>{const r=await post('/api/factory');if(!r.ok)throw new Error(r.message||'The bar did not reset');$('fwmsg').textContent=r.message||'';}});
-function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
+function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;/* Pair sits beside the last box of the kind of printer shown. */(k?$('klkey'):$('prcode')).after($('pair'));$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
 $('prtype').onchange=showPrType;
 let haOn=false;
 function paintCtrl(s){if(Date.now()-busy>3000)$('ctrlon').checked=s.config.controllers!==false;$('ctrlsub').textContent='A dashboard or an automation sending the bar what to show'+(s.config.controllers!==false&&s.source==='controller'?' (one is, right now)':'')+'. Off, the bar turns them away and follows the printer itself.';}
