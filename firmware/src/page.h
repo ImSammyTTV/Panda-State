@@ -141,6 +141,8 @@ body{position:relative;min-height:100vh}
 .glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);opacity:.42;pointer-events:none;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)}
 /* The picture fills the whole area the fade covers: with a margin round it, its ends showed as straight edges where the fade had not yet reached nothing. */
 .glow canvas{display:block;width:100%;height:100%}
+/* On a phone the glow belongs to the Bar tab: the other tabs start with their own heading, and the pinned strip already shows the bar. */
+@media(max-width:560px){body:not([data-tab=bar]) .glow{display:none}}
 /* On a light page the colours are multiplied into it, so they tint it as they light the dark page, rather than whiten it. */
 :root[data-theme=light] .glow{opacity:.5;mix-blend-mode:multiply}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.5;mix-blend-mode:multiply}}
