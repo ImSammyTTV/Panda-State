@@ -402,8 +402,10 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 #adtiles .empty .kic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #adtiles .tile .sw{height:12px;gap:3px;margin:4px 0 2px}#adtiles .tile .sw i{border-radius:3px}
 .adopts{margin-top:12px;border-radius:18px;border:1px solid var(--line);background:rgba(var(--ink),.025)}
-.adopts .line{margin:0;padding:10px 14px;flex-wrap:wrap}.adopts .line+.line{border-top:1px solid var(--line)}
-.adopts .line label{min-width:150px;font-weight:600}
+/* Laid out as the other settings rows: the name on the left in the text colour, the choice at the right. */
+.adopts .line{margin:0;min-height:56px;padding:8px 10px 8px 16px;gap:8px 12px}.adopts .line+.line{border-top:1px solid var(--line)}
+.adopts .line>.sub{flex-basis:100%;margin:-4px 0 4px}.adopts .line>.sub:empty{display:none}
+.adopts .line label{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text)}.adopts .line select.pill{flex:none;height:36px}
 #storepanel{margin-top:24px;padding:22px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
 #storepanel .head2{flex-wrap:wrap;margin:0}#storepanel .head2 h2{font-size:20px;font-weight:650;letter-spacing:-.01em;text-transform:none;color:var(--text)}
 #fold-addons .tag{font-style:normal}#admsg:empty{display:none}
@@ -453,6 +455,13 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .stat{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:820px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.sensgrp{flex:1 1 100%}body:not(.music) #moderow .sensgrp{display:none}}
+/* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
+.setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows input[type=time]{flex:none;width:132px}
+.setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
+#schrows.off .dep{opacity:.45}#schmsg:empty,#ledmsg:empty{display:none}
+@media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}}
+/* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
+.bar i,.pbar i{transition:background-color .22s linear,color .22s linear}
 /* Until the bar has answered once, nothing is shown: the empty tiles and strip of the first second read as a broken page. The page then fades in, already filled. */
 main{transition:opacity .25s}body.wait main{opacity:0}
 </style>
@@ -514,21 +523,26 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 
 <details class="card" id="fold-sched">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="tt"><h2>Schedule</h2><span class="sum" id="schedsum"></span></span><i class="chev"></i></summary>
-  <div class="line"><button id="schon"></button><label for="schfrom">Dark from</label><input id="schfrom" type="time" style="width:120px"><label for="schto">back on at</label><input id="schto" type="time" style="width:120px"><label for="schlvl">at brightness</label><input id="schlvl" type="text" inputmode="numeric" style="width:56px"><label>%</label><button id="schsave">Save</button></div>
-  <div class="line"><label for="zone">Time zone</label><select id="zone" style="width:230px"></select><span class="sub" id="clock"></span></div>
+  <div class="klist prsw setrows" id="schrows">
+    <label class="srow2"><span class="nm"><b>Go dark at night</b><span class="ds">The bar goes dark, or dims, between two times every day. An update's progress always shows.</span></span><span class="swt"><input type="checkbox" id="schon" role="switch"><i></i></span></label>
+    <div class="srow2 dep"><span class="nm"><b>Dark from</b></span><input id="schfrom" type="time" aria-label="Dark from"></div>
+    <div class="srow2 dep"><span class="nm"><b>Back on at</b></span><input id="schto" type="time" aria-label="Back on at"></div>
+    <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b><span class="ds">0 is fully dark.</span></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
+  </div>
   <div class="msg" id="schmsg"></div>
 </details>
 
 <details class="card" id="fold-led">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
   <div class="sub">How the LEDs are wired. Change these only if the colours or the direction look wrong.</div>
-  <div class="line">
-    <label for="order">Colour order</label><select id="order" style="width:90px"></select>
-    <label><input type="checkbox" id="rev"> Run the other way along the bar</label>
-    <label><input type="checkbox" id="glow"> Keep a faint glow on unlit LEDs</label>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Colour order</b><span class="ds">Which of red, green and blue the LEDs take first. Wrong, and every colour comes out as another.</span></span><select id="order" aria-label="Colour order"></select></div>
+    <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
+    <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
+    <div class="srow2" id="striprow" hidden><span class="nm"><b>LEDs on the strip</b><span class="ds">The 25-LED picture is stretched over however many there are.</span></span><input id="striplen" type="text" inputmode="numeric" aria-label="LEDs on the strip"></div>
+    <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
-  <div class="line" id="striprow" hidden><label for="striplen">LEDs on the strip</label><input id="striplen" type="text" inputmode="numeric" style="width:70px"><button id="stripsave">Save</button><span class="sub">The 25-LED picture is stretched over however many there are.</span></div>
-  <div class="line" id="splitrow" hidden><label class="tog"><input type="checkbox" id="split"> Split the bar: channel 1 shows its first half, channel 2 its second (otherwise both show all of it)</label></div>
   <div class="msg" id="ledmsg"></div>
 </details>
 
@@ -788,10 +802,11 @@ function lookStrip(sw,fx,a,b){const dim='#1a2029',hue=i=>'hsl('+Math.round(i*14.
 const myZone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(e){return '';}})();
 function fixedZone(){const m=-new Date().getTimezoneOffset(),h=Math.trunc(Math.abs(m)/60),mm=Math.abs(m)%60;const label='UTC'+(m<0?'-':'+')+h+(mm?':'+String(mm).padStart(2,'0'):'');return [label+' (no daylight saving)','<'+(m<0?'-':'+')+String(h).padStart(2,'0')+(mm?String(mm).padStart(2,'0'):'')+'>'+(m<0?'':'-')+h+(mm?':'+String(mm).padStart(2,'0'):'')];}
 let schedOn=false;
-function paintSched(){ $('schon').textContent=schedOn?'On':'Off'; $('schon').className=schedOn?'go':''; }
-$('schon').onclick=()=>{schedOn=!schedOn;paintSched();saveSched();};
+function paintSched(){ $('schon').checked=schedOn; $('schrows').classList.toggle('off',!schedOn); }
+$('schon').onchange=()=>{schedOn=$('schon').checked;paintSched();saveSched();};
 async function saveSched(){busy=Date.now();const o=$('zone').selectedOptions[0];const r=await post('/api/config',{schedule:{enabled:schedOn,from:$('schfrom').value,to:$('schto').value,level:+$('schlvl').value},time:{tz:o.value,zone:o.dataset.zone}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');}
-$('schsave').onclick=saveSched; $('zone').onchange=saveSched;
+/* Each change is kept as it is made, as in the other settings rows. */
+for(const id of ['schfrom','schto','schlvl','zone'])$(id).onchange=saveSched;
 /* The store is a folder on GitHub, read by this page (so it needs internet on the device showing the page, not on the bar). Using an add-on hands the bar its address; the bar fetches it from there each time it starts and keeps nothing else. */
 const STORE='https://raw.githubusercontent.com/ImSammyTTV/Panda-State/main/addons/store/';
 const esc=(t)=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -818,6 +833,8 @@ function renderAddons(s){
     +'<div class="acts">'+(t.kept?'<label class="tog turn" title="Take turns on the bar with the other ticked add-ons"><input type="checkbox" data-turn="'+esc(t.id)+'"'+(turns.includes(t.id)?' checked':'')+'> Take turns</label>':'')+(t.saved?'<button data-use="'+esc(t.id)+'">Show this</button><button data-forget="'+esc(t.id)+'">Remove</button>':t.missing?'<button data-pick="">Clear</button>':t.id?(t.id===want?'<button class="go" disabled>Picked</button>':'<button data-pick="'+esc(t.id)+'">Show this</button>'):'')+(t.maint?'<button data-maint="1" title="Start counting the print hours again">Done</button>':'')+(t.file?'<button data-remove="'+esc(t.id||'')+'">Remove</button>':'')+'</div></div>').join('')
     :'<div class="empty"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span><b>Nothing on the bar yet</b>Pick one from the store below, or upload a file of your own.</span></div>';
   if(html!==window.adHtml){window.adHtml=html;$('adtiles').innerHTML=html;}
+  /* Nothing on the bar: there is nothing to show or take turns with, so the choices wait until there is. */
+  document.querySelector('.adopts').hidden=!tiles.length;
   $('adnone').hidden=!want;
   /* Taking turns: shown once two or more are ticked. */
   const going=turns.filter(id=>keptIds.includes(id));$('turnrow').hidden=keptIds.length<2;
@@ -1167,7 +1184,7 @@ $('grleave').onclick=()=>ask({title:'Unlink this bar?',sub:'It keeps the looks i
 $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onclick=()=>{haOn=!haOn;paintHa();saveHa();};
 $('hasave').onclick=saveHa;
-$('stripsave').onclick=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+$('striplen').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('split').onchange=()=>{busy=Date.now();post('/api/config',{split:$('split').checked});};
 $('pair').onclick=async()=>{const k=$('prtype').value==='klipper';const r=await post('/api/printer',k?{type:'klipper',host:$('klhost').value,port:+($('klport').value||7125),key:$('klkey').value}:{ip:$('prip').value,serial:$('prsn').value,code:$('prcode').value});if(r.ok)$('klkey').value='';$('prmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('prcode').value='';};
 $('unpair').onclick=()=>ask({title:'Unpair from the printer?',sub:'The bar stops following the printer until you pair it again here.',ok:'Unpair',warn:true,
