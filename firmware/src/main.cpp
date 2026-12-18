@@ -114,7 +114,9 @@ extern "C" const char PANDA_BOARD_TAG[] __attribute__((section(".rodata_custom_d
 /* The largest firmware image the bar takes: the last 64 KB block of each app slot holds the add-on library (0.7.23), and an update erases whole 64 KB blocks as it goes. */
 static const uint32_t LIB_IMAGE_LIMIT = 0x1F0000 - 0x10000;
 
-static char hostName[33] = "PandaState";  // what the bar answers to on the network, without ".local": the board's stock name once boardBegin knows the board, or the owner's own
+/* The name every bar answers to on the network unless its owner gives it another: pandastate.local, on every board. The board's stock name (PandaStatusP2 and the rest) and "pandastatus" keep answering beside it (keepOtherNames), so a bookmark from stock or from an earlier version still lands on the bar. */
+static const char *const DEFAULT_HOST = "pandastate";
+static char hostName[33] = "pandastate";  // what the bar answers to on the network, without ".local": DEFAULT_HOST, or the owner's own
 /* Whether a name ends in ".local", in any case: mDNS names are not case-sensitive, and "printer.LOCAL" was sent to ordinary DNS, which cannot answer it. */
 static bool endsWithLocal(const String &name) {
   return name.length() > 6 && name.substring(name.length() - 6).equalsIgnoreCase(".local");
@@ -2582,7 +2584,7 @@ static void boardBegin() {
   boardHow = HOW_NAMES[how];
   if (isRgb()) strcpy(order, "RGB");
   if (isLux()) stripLength = 16;
-  strlcpy(hostName, boardHost(), sizeof hostName);
+  strlcpy(hostName, DEFAULT_HOST, sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
   /* Worked out again from the other slot at every start until it can be kept, and that slot is written over by the next update. */
   if (found != BD_NONE && !boardSaved) logLine("Board: could not be kept, the settings store is full");
@@ -2783,7 +2785,7 @@ static void handleStatus() {
   doc["heapBlock"] = ESP.getMaxAllocHeap();
   doc["ip"] = WiFi.localIP().toString();
   doc["hostname"] = hostName;
-  doc["hostnameDefault"] = boardHost();
+  doc["hostnameDefault"] = DEFAULT_HOST;
   doc["rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
   doc["setupNetwork"] = apUp;
   doc["wifiName"] = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : wifiSsid;
@@ -5787,7 +5789,7 @@ static void keepOtherNames(bool force = false) {
   }
 }
 
-/* The owner's own .local name. Empty puts back the stock name. Applied at
+/* The owner's own .local name. Empty puts back pandastate. Applied at
    once: mDNS takes a new host name while running, and the old names keep
    answering, so a page open on any of them is not stranded. */
 static void handleHostName() {
@@ -5801,7 +5803,7 @@ static void handleHostName() {
   bool saved;
   if (name.length()) saved = prefs.putString("host", name) == name.length();
   else { prefs.remove("host"); saved = !prefs.isKey("host"); }
-  strlcpy(hostName, name.length() ? name.c_str() : boardHost(), sizeof hostName);
+  strlcpy(hostName, name.length() ? name.c_str() : DEFAULT_HOST, sizeof hostName);
   mdns_hostname_set(hostName);
   mdns_instance_name_set(hostName);
   keepOtherNames(true);

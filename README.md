@@ -39,12 +39,12 @@ Klipper, updates from GitHub and an open API.
 The bar restarts into it in a few seconds, on the same Wi-Fi and still paired.
 From then on it updates itself: **Firmware → Check for updates → Install**.
 
-It keeps the name its stock firmware had on your network (0.7.6 and later), so
-the page is also at `http://PandaStatusP2.local` (P2), `http://PandaStatusV1.local`
-(original Status), `http://PandaLuxRGB.local` (Lux RGB) or
-`http://PandaRGBController.local` (RGB Controller). `http://pandastatus.local`
-works on every board. To give it a name of your own, set **Name on the
-network** in the Wi-Fi section (0.7.7 and later); the names above keep working.
+The page is at `http://pandastate.local` on every board (1.0 and later). The
+name its stock firmware had keeps working too: `http://PandaStatusP2.local`
+(P2), `http://PandaStatusV1.local` (original Status), `http://PandaLuxRGB.local`
+(Lux RGB) or `http://PandaRGBController.local` (RGB Controller), and
+`http://pandastatus.local`. To give it a name of your own, set **Name on the
+network** in the Wi-Fi section; the names above keep working.
 
 ---
 
