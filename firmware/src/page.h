@@ -409,7 +409,8 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .klist+.lkhead,.klist+.msg+.lkhead,#fold-printer .klist+.lkhead{margin-top:22px}
 /* First set-up guide: a screen of its own over the page; a card on a computer, the whole width on a phone. */
 .su{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg);padding:28px 16px 48px}
-.su::before{content:"";position:fixed;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--c),transparent);opacity:.2;pointer-events:none}
+/* The page's own glow, moved in here while the guide is open, so it follows the bar as it does on the Bar tab. */
+body .su .glow{display:block;position:fixed}
 body.insu{overflow:hidden}
 .sutop{position:relative;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}.sutop>b{font-size:16px;font-weight:650}.sutop .sufirst{margin-left:auto;font-size:13px;color:var(--t2)}
 .sucard{position:relative;max-width:560px;margin:30px auto 0;padding:30px;border-radius:28px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}
@@ -451,7 +452,8 @@ body.insu{overflow:hidden}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
 .sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
 .su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--c)}
-.suchips{display:flex;flex-wrap:wrap;gap:6px}.su .suchips button{height:34px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes input{height:32px;width:auto;padding:0 8px;border-radius:10px;font-size:13px}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
 @media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
@@ -1296,8 +1298,8 @@ const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'
 const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels']};
 const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
 function suCheck(s){if(!s.setup||SU.closed)return;if(!s.setup.done&&!SU.open)suOpen(s.setup.step||1);if(SU.open)suLive(s);}
-function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(4,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').hidden=false;document.body.classList.add('insu');suDraw();}
-function suClose(){SU.open=false;SU.closed=true;$('su').hidden=true;document.body.classList.remove('insu');}
+function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(4,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').prepend(document.querySelector('.glow'));$('su').hidden=false;document.body.classList.add('insu');suDraw();}
+function suClose(){SU.open=false;SU.closed=true;$('pin').before(document.querySelector('.glow'));$('su').hidden=true;document.body.classList.remove('insu');}
 function suGo(n){SU.step=n;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post('/api/setup',{step:n});suDraw();$('su').scrollTop=0;}
 $('suskip').onclick=async()=>{await post('/api/setup',{done:true});suClose();};
 function suSet(title,sub,body,note,back,next){
@@ -1435,7 +1437,7 @@ function suLights(s){
     +'<div class="sulooks">'+Object.entries(LOOKS).map(([nm,L])=>'<div class="sulook'+(nm===SU.look?' sel':'')+'"><span><b>'+nm+'</b><span class="sud" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(x=>'<i style="background:'+L[x]+'"></i>').join('')+'</span></span><button data-look="'+nm+'">'+(nm===SU.look?'Applied':'Apply')+'</button></div>').join('')+'</div>'
     +'<div class="suchips" role="group" aria-label="Try a state">'+STATES.map(x=>'<button data-s="'+x+'"><i style="background:'+ROWS[x].colour.value+'"></i>'+cap(x)+'</button>').join('')+'</div>'
     +'<label class="subri"><span>Brightness</span><input id="subri" type="range" min="0" max="100" value="'+(c.brightness||0)+'"><b id="subriv">'+(c.brightness||0)+'%</b></label>'
-    +'<div class="suopts"><label class="suopt"><span class="sn"><b>Dark at night</b><span>'+esc(sc.from||'22:00')+' to '+esc(sc.to||'07:00')+'</span></span><span class="swt"><input type="checkbox" id="sudark" role="switch"'+(sc.enabled?' checked':'')+'><i></i></span></label>'
+    +'<div class="suopts one"><div class="suopt"><span class="sn"><b>Dark at night</b><span class="sutimes"><input type="time" id="sufrom" aria-label="Dark from" value="'+esc(sc.from||'22:00')+'"> to <input type="time" id="suto" aria-label="Dark until" value="'+esc(sc.to||'07:00')+'"></span></span><label class="swt"><input type="checkbox" id="sudark" role="switch" aria-label="Dark at night"'+(sc.enabled?' checked':'')+'><i></i></label></div>'
     +(mic?'<label class="suopt"><span class="sn"><b>Dance to music</b><span>Uses the microphone on the bar</span></span><span class="swt"><input type="checkbox" id="sumusic" role="switch"'+(c.mode==='music'?' checked':'')+'><i></i></span></label>':'')+'</div>',
     '','Skip for now','Looks good');
   for(const b of document.querySelectorAll('.sulook button'))b.onclick=async()=>{await applyLook(b.dataset.look);SU.look=b.dataset.look;suLights(last||s);};
@@ -1444,7 +1446,8 @@ function suLights(s){
     for(const o of document.querySelectorAll('.suchips button'))o.classList.toggle('on',o===b);clearTimeout(SU.chipT);SU.chipT=setTimeout(()=>b.classList.remove('on'),8000);};
   $('subri').oninput=()=>{$('subriv').textContent=$('subri').value+'%';};
   $('subri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('subri').value});};
-  $('sudark').onchange=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:sc.from||'22:00',to:sc.to||'07:00',level:0}});};
+  const dark=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:$('sufrom').value||'22:00',to:$('suto').value||'07:00',level:sc.level||0}});};
+  $('sudark').onchange=dark;$('sufrom').onchange=dark;$('suto').onchange=dark;
   if($('sumusic'))$('sumusic').onchange=()=>{busy=Date.now();post('/api/config',{mode:$('sumusic').checked?'music':'status'});};
   const done=async()=>{await post('/api/setup',{done:true});suClose();showTab('bar');};
   $('suback').onclick=done;$('sunext').onclick=done;
