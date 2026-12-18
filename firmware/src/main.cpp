@@ -5328,10 +5328,11 @@ static void logWatch() {
 
 /* The printer's model, from the first three characters of a Bambu serial: those name the model and nothing else,
    so the report can say which printer it is without holding the serial. A code not in the list is given as it is,
-   to be added here. Codes from Bambu's own wiki, and for the P1S, P1P and P2S from owners' lists. */
+   to be added here. Codes from Bambu's own wiki, for the P1S, P1P and P2S from owners' lists, and for the X2D from
+   one read off an X2D's own serial. */
 static const struct { const char *code, *model; } BAMBU_MODELS[] = {
   {"00M", "X1 Carbon"}, {"03W", "X1E"}, {"01P", "P1S"}, {"01S", "P1P"}, {"22E", "P2S"},
-  {"030", "A1 mini"}, {"039", "A1"}, {"094", "H2D"}, {"239", "H2D Pro"},
+  {"030", "A1 mini"}, {"039", "A1"}, {"094", "H2D"}, {"239", "H2D Pro"}, {"20P", "X2D"},
 };
 static String bambuModel() {
   char code[4] = "";
