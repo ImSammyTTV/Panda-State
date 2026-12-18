@@ -750,6 +750,7 @@ static void loadConfig() {
  * arrangement the stock firmware and every LAN client has.
  */
 static String prIp, prSerial, prCode;
+static char prProduct[32];   // what the printer calls itself ("Bambu Lab X2D"), "" until it has said; under prLock
 static SemaphoreHandle_t prLock;              // the strings above and the two below are read by the link's task and written by the web handler
 /* Which kind of printer: Bambu (MQTT, above) or Klipper (Moonraker's HTTP API). For Klipper, prIp is the host, prCode an optional Moonraker API key, prSerial unused. */
 enum PrinterKind : uint8_t { PR_BAMBU, PR_KLIPPER };
@@ -794,7 +795,7 @@ static struct {
   bool inString, escaped, tooLong, hadString, awaiting, capturing, valueIsString;
   char text[24]; uint8_t length;           // the string just read; a key if a colon follows (room for "nozzle_target_temper", 20)
   char key[24];                            // the key whose value comes next
-  char value[16]; uint8_t valueLength;
+  char value[32]; uint8_t valueLength;   // room for a printer's own name, "Bambu Lab H2D Pro"
   char path[8][14]; uint8_t depth;         // the key of each open container, "" for an array element
   uint16_t overflow;                       // containers open below the eighth level: counted only, so their closes do not unwind the levels above
   char gcode[12]; int percent; float bed; bool gotGcode, gotPercent, gotBed;
@@ -812,6 +813,8 @@ static struct {
   int layer; bool gotLayer;   // 0.7.25: print.layer_num, 0 until the first layer starts
   uint32_t printError; bool gotPrintError;
   uint32_t stat; bool gotStat; long long homeFlag; bool gotHomeFlag;   // 0.7.25: where printers with a door sensor say whether the door is open
+  /* The answer to "get_version": one entry per part of the printer (the printer itself is "ota", then each AMS and add-on), with its own name. */
+  bool modIsOta; char modName[32]; char product[32]; bool gotProduct;
 } scan;
 
 /* What the printer has said about its filament, kept between messages: printers send only what changed. */
@@ -880,6 +883,13 @@ static void scanFinish() {
   if (scan.overflow) { scan.key[0] = 0; return; }   // nothing the bar reads is that deep, and the path no longer says where it is
   const char *k = scan.key, *v = scan.value;
   const char *p1 = scanUp(1), *p2 = scanUp(2), *p3 = scanUp(3);
+  /* The printer's own name, from the part of the version answer that is the printer itself. Parts can list "name" before or after "product_name". */
+  if (!strcmp(p2, "module") && !strcmp(p3, "info")) {
+    if (!strcmp(k, "name")) scan.modIsOta = !strcmp(v, "ota");
+    else if (!strcmp(k, "product_name")) strlcpy(scan.modName, v, sizeof scan.modName);
+    if (scan.modIsOta && scan.modName[0]) { strlcpy(scan.product, scan.modName, sizeof scan.product); scan.gotProduct = true; }
+    return;
+  }
   if (!strcmp(k, "gcode_state")) { strlcpy(scan.gcode, v, sizeof scan.gcode); scan.gotGcode = true; }
   else if (!strcmp(k, "mc_percent")) { scan.percent = atoi(v); scan.gotPercent = true; }
   else if (!strcmp(k, "bed_temper")) { scan.bed = atof(v); scan.gotBed = true; }
@@ -952,6 +962,7 @@ static void scanClose() {
 }
 
 static void scanOpen(const char *key) {
+  if (!key[0] && scan.depth && !strcmp(scan.path[scan.depth - 1], "module")) { scan.modIsOta = false; scan.modName[0] = 0; }   // the next part of the version answer
   /* Too deep to matter: nothing the bar reads lives there. It used to overwrite the eighth level's key and not count the level, so its close then unwound one that was still open, and the trays after it were read in the wrong place. */
   if (scan.depth < 8) { strlcpy(scan.path[scan.depth], key, sizeof scan.path[0]); scan.depth++; }
   else if (scan.overflow < 0xFFFF) scan.overflow++;
@@ -1009,6 +1020,7 @@ static bool gcodeIsRunning() { return !strcmp(prGcode, "RUNNING") || !strcmp(prG
 
 /* Printers that send only what changed leave fields out, so each value is kept until a newer one arrives. */
 static void scanCommit() {
+  if (scan.gotProduct) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, scan.product, sizeof prProduct); xSemaphoreGive(prLock); }
   if (scan.gotGcode) strlcpy(prGcode, scan.gcode, sizeof prGcode);
   if (scan.gotPercent) prPercent = scan.percent;
   if (scan.gotBed) prBed = scan.bed;
@@ -1234,6 +1246,12 @@ static void printerTask(void *) {
     const char *pushall = "{\"pushing\":{\"sequence_id\":\"0\",\"command\":\"pushall\"}}";
     n = putString(body, request);
     memcpy(body + n, pushall, strlen(pushall)); n += strlen(pushall);
+    packet[0] = 0x30; packet[1] = n; memcpy(packet + 2, body, n);
+    net.write(packet, n + 2);
+    /* And what it is: the answer names the printer itself, so the bar need not know every model's serial prefix. */
+    const char *getVersion = "{\"info\":{\"sequence_id\":\"1\",\"command\":\"get_version\"}}";
+    n = putString(body, request);
+    memcpy(body + n, getVersion, strlen(getVersion)); n += strlen(getVersion);
     packet[0] = 0x30; packet[1] = n; memcpy(packet + 2, body, n);
     net.write(packet, n + 2);
 
@@ -2763,6 +2781,7 @@ static void handleStatus() {
   printer["type"] = prKind == PR_KLIPPER ? "klipper" : "bambu";
   printer["ip"] = prIp;
   printer["serial"] = prSerial;
+  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu only)
   printer["port"] = prPort;
   /* Whether a Moonraker key is set, never the key. */
   printer["hasKey"] = prKind == PR_KLIPPER && prCode.length() > 0;
@@ -3143,7 +3162,7 @@ static void handlePrinter() {
   /* Remembered, so an unpaired bar does not quietly pair itself again from the stock firmware's old record. */
   prefs.putBool("pset", true);
   xSemaphoreTake(prLock, portMAX_DELAY);
-  prIp = ip; prSerial = serial; prCode = code;
+  prIp = ip; prSerial = serial; prCode = code; prProduct[0] = 0;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
   prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0;
@@ -5326,9 +5345,9 @@ static void logWatch() {
   if (lowest + 4096 < lowestLogged) { logLine("Memory: lowest free so far %u bytes", (unsigned)lowest); lowestLogged = lowest; }
 }
 
-/* The printer's model, from the first three characters of a Bambu serial: those name the model and nothing else,
-   so the report can say which printer it is without holding the serial. A code not in the list is given as it is,
-   to be added here. Codes from Bambu's own wiki, for the P1S, P1P and P2S from owners' lists, and for the X2D from
+/* The printer's model: what the printer calls itself when asked (get_version), and until it has said, or if it
+   never does, from the first three characters of its serial: those name the model and nothing else, so the report
+   can say which printer it is without holding the serial. A code not in the list is given as it is, to be added here. Codes from Bambu's own wiki, for the P1S, P1P and P2S from owners' lists, and for the X2D from
    one read off an X2D's own serial. */
 static const struct { const char *code, *model; } BAMBU_MODELS[] = {
   {"00M", "X1 Carbon"}, {"03W", "X1E"}, {"01P", "P1S"}, {"01S", "P1P"}, {"22E", "P2S"},
@@ -5341,7 +5360,13 @@ static String bambuModel() {
     for (int i = 0; i < 3; i++) { const char c = prSerial[i]; code[i] = isalnum((unsigned char)c) ? toupper((unsigned char)c) : '?'; }
     code[3] = 0;
   }
+  char own[32];
+  strlcpy(own, prProduct, sizeof own);
   xSemaphoreGive(prLock);
+  if (own[0]) {
+    const char *name = strncmp(own, "Bambu Lab ", 10) ? own : own + 10;
+    return code[0] ? String(name) + " (" + code + ")" : String(name);
+  }
   if (!code[0]) return "no serial given";
   for (const auto &m : BAMBU_MODELS) if (!strcmp(code, m.code)) return String(m.model) + " (" + code + ")";
   return String("model code ") + code + ", not in the list";
