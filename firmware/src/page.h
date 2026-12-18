@@ -162,7 +162,7 @@ main{position:relative;padding:30px 20px 60px}
 .hero{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:8px}
 .hero .big,.kick+.hero .big{margin:0;font-size:84px;line-height:1;font-weight:650;letter-spacing:-.03em}
 #pct{font-size:34px;font-weight:600;color:var(--c)}
-.said{font-size:15px;color:var(--t2);margin-top:8px}
+.said{font-size:15px;color:var(--t2);margin-top:16px}
 #now .bar{margin-top:28px;padding:18px;gap:6px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
 #now .bar i{height:40px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor}
 #brirow{margin-top:20px;gap:14px;padding:0 4px}#brirow label,.ml{width:84px;flex:none;font-size:14px;color:var(--t2)}
