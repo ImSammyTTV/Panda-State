@@ -1,6 +1,6 @@
 **Panda State** 1.0.0
 
-Download `panda-state-1.0.0.bin` below and install it from the bar's own page with *Firmware → Install file*. Your looks, Wi-Fi, printer pairing and add-ons are kept. *Check for updates* on 0.7.32 and earlier says this release has no firmware file: it looks for a file named for its board, and 1.0 is one file for every board. From 1.0 on, *Check for updates* works again.
+On 0.6.2 or later, install it from the bar's own page: *Firmware → Check for updates → Install*. Your looks, Wi-Fi, printer pairing and add-ons are kept.
 
 ## A note from me
 
@@ -37,6 +37,7 @@ If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/
 - Finding printers and mirroring use your local network: a printer's announcements on UDP port 2021, and bar-to-bar frames on UDP port 21330. A network that keeps devices apart (a guest network, some mesh or VLAN set-ups) stops them, and the bar falls back to typing the printer's details or to its own lights.
 - Two bars on one network that both keep the default name both want `pandastate.local`. Give each its own name under *Wi-Fi → Name on the network*.
 - Linking and mirroring work between bars on 1.0 or later.
+- **The last release with a file for each board.** From the next release on there is only `panda-state-<version>.bin`, which 1.0 looks for. A bar on 0.7.32 or earlier then finds nothing to install under *Check for updates*: install 1.0 first, or download the newest `panda-state-<version>.bin` and use *Firmware → Install file*.
 - *Install it by itself* goes by the bar's clock, which it sets from the internet. While stock is in the other slot it only says a release is there, and leaves installing to you.
 
 ## Files
@@ -44,6 +45,7 @@ If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/
 | File | |
 |---|---|
 | `panda-state-1.0.0.bin` | The firmware, for every board |
+| `panda-p2-custom-1.0.0.bin`, `panda-status-custom-1.0.0.bin`, `panda-lux-custom-1.0.0.bin`, `panda-rgb-custom-1.0.0.bin` | Copies of the same file, under the names bars on 0.7.32 and earlier look for when they update themselves. No need to download them. This is the last release with them. |
 | `SHA256SUMS.txt` | Checksums; the bar's own updater reads this file |
 
 ---
