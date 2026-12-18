@@ -398,6 +398,10 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .grtag.wait{background:rgba(255,200,61,.14);color:#FFC83D}
 #grmembers:empty{display:none}#grmembers{margin-top:12px}
 #fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
+/* What linking shares, as rows like the rest of Settings, with Unlink as the last row. */
+.grshare .srow2>button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}#grmsg:empty{display:none}
+/* On a phone a box beside its button takes what room is left, so the button stays inside the card. */
+@media(max-width:560px){.setrows .inb>input[type=text]{width:auto;min-width:0;max-width:none;flex:1}}
 .barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
 @media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
 /* Add-ons 1.0: what is on the bar first, then the store straight in the section (not a box in a box), its cards led by the strip. */
@@ -594,8 +598,12 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Or add it by its address</b><span class="ds">For a bar the search does not find.</span></span><span class="inb"><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="The other bar’s address"><button id="graddbtn">Add</button></span></div>
   </div>
-  <div class="knote">Shared: the looks and kinds of error, brightness, mode, the schedule and time zone, add-on choices and the cool-down. Each bar keeps its own Wi-Fi, printer, board and LED strip, hotspot, Home Assistant and name. An add-on a bar does not have yet shows there once it does.</div>
-  <div class="sfoot" id="grleavebox" hidden><span class="stnote"></span><button class="warnb" id="grleave">Unlink this bar</button></div>
+  <div class="lkhead" style="margin-top:22px"><b>What linked bars share</b><span>An add-on a bar does not have yet shows there once it does.</span></div>
+  <div class="klist prsw setrows grshare">
+    <div class="srow2"><span class="nm"><b>Shared</b><span class="ds">The looks and kinds of error, brightness, mode, the schedule and time zone, add-on choices and the cool-down</span></span></div>
+    <div class="srow2"><span class="nm"><b>Each bar's own</b><span class="ds">Wi-Fi, printer, board and LED strip, hotspot, Home Assistant and name</span></span></div>
+    <div class="srow2" id="grleavebox" hidden><span class="nm"><b>Unlink this bar</b><span class="ds">It keeps the looks it has now. The others stay linked.</span></span><button class="warnb" id="grleave">Unlink</button></div>
+  </div>
   <div class="msg" id="grmsg"></div>
 </details>
 <details class="card" id="fold-ha">
