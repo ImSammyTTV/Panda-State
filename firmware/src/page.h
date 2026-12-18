@@ -344,6 +344,23 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 @media(max-width:560px){.hab{grid-template-columns:minmax(0,1fr)}.hab .f:nth-child(n){grid-column:auto}#fold-ha .sfoot{flex-direction:row}#fold-ha .sfoot button{flex:1}}
 /* Every dropdown has the same arrow, drawn here rather than left to the browser, with the same gap from the edge. */
 select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A9B2C1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:16px 16px}
+/* The Firmware section. */
+#fold-fw .prcard button{flex:none;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
+.fwst{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}.fwst .pst b{white-space:normal;font-size:14px;line-height:1.35}.fwst .pst em{font-style:normal;font-weight:500;color:var(--t2);font-size:12.5px}
+.fwb{grid-template-columns:minmax(0,320px) auto;justify-content:start}
+.fzrow{display:flex;gap:10px;margin-top:12px;align-items:stretch}.fzrow>button{flex:none;height:auto;padding:0 20px;border-radius:14px;font-weight:600}
+.fzone{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--bg);cursor:pointer}
+.fzone:hover,.fzone.over{border-color:var(--t2)}.fzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.fzic{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--t2)}.fzic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fwact .srow2{cursor:default}.btns{flex:none;display:flex;gap:8px;margin-left:auto}.btns button{height:38px;padding:0 16px;border-radius:12px;font-weight:600;white-space:nowrap}
+.warnb{color:#FF6B6B}
+@media(max-width:560px){.fwst{grid-template-columns:minmax(0,1fr)}.fwb{grid-template-columns:minmax(0,1fr) auto}#fold-fw .prcard{flex-wrap:wrap}#fold-fw .prcard .nm{flex-basis:calc(100% - 60px)}#fold-fw .prcard button{flex:1}
+.fzrow{flex-direction:column}.fzrow>button{height:44px}.fwact .srow2{flex-wrap:wrap;gap:10px}.btns{width:100%;flex-wrap:wrap}.btns button{flex:1 1 140px}}
+/* The Wi-Fi section. */
+#fold-wifi .prcard{margin-top:12px}#fold-wifi .prcard:first-child{margin-top:0}#fold-wifi .prcard button{flex:none;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
+.wfj{grid-template-columns:repeat(2,minmax(0,1fr))}#fold-wifi .sfoot{margin-top:14px;margin-bottom:22px}#fold-wifi .msg:empty{display:none}
+.unit.wide{max-width:none}#hosthint a{color:var(--text)}
+@media(max-width:560px){.wfj{grid-template-columns:minmax(0,1fr)}#fold-wifi .sfoot{flex-direction:row}#fold-wifi .sfoot button{flex:1}}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -452,30 +469,37 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 
 <details class="card" id="fold-wifi">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>Wi-Fi</h2><span class="sum" id="wifisum"></span></span><i class="chev"></i></summary>
-  <div class="upd"><div class="grow"><b id="wifititle">…</b><div class="sub" id="wifisub"></div></div><button id="scan">Scan</button></div>
-  <div class="line"><input class="grow" id="ssid" type="text" list="nets" placeholder="Network name" autocomplete="off"><datalist id="nets"></datalist><input class="grow" id="pass" type="password" placeholder="Password" autocomplete="off"><button class="go" id="wifi">Save and join</button></div>
-  <div class="line"><label for="hostname">Name on the network</label><input id="hostname" type="text" style="width:190px" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="sub">.local</span><button id="hostsave">Save</button><span class="sub" id="hosthint"></span></div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.1"/></svg></span><span class="nm"><b id="wifititle"></b><span class="ds" id="wifisub"></span></span><button id="scan">Scan</button></div>
+  <div class="lkhead" style="margin-top:22px"><b>Join a network</b><span>Scan, then pick its name, or type it.</span></div>
+  <div class="fields prf wfj"><label class="f"><span class="fl">Network name</span><input id="ssid" type="text" list="nets" autocomplete="off"><datalist id="nets"></datalist></label><label class="f"><span class="fl">Password</span><input id="pass" type="password" autocomplete="off"></label></div>
+  <div class="sfoot"><span class="stnote"></span><button class="go" id="wifi">Save and join</button></div>
   <div class="msg" id="wifimsg"></div>
-  <h2 style="margin-top:18px">The bar's own hotspot</h2>
-  <div class="upd"><div class="grow"><b id="aptitle">…</b><div class="sub" id="apsub"></div></div></div>
-  <div class="line"><label for="apmode">Hotspot</label><select id="apmode" style="width:300px"><option value="fallback">On only when Wi-Fi does not connect</option><option value="always">Always on</option></select></div>
-  <div class="line"><input class="grow" id="apssid" type="text" placeholder="Hotspot name" autocomplete="off"><input class="grow" id="appass" type="password" placeholder="New password (8+ characters), or leave empty" autocomplete="new-password"><button id="apsave">Save</button></div>
+  <div class="lkhead"><b>Name on the network</b><span id="hosthint"></span></div>
+  <div class="fields prf fwb"><label class="f"><span class="fl">Open the page at</span><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"><em>.local</em></span></label><div class="f"><span class="fl">&nbsp;</span><button id="hostsave">Save</button></div></div>
+  <div class="lkhead" style="margin-top:26px"><b>The bar's own hotspot</b><span>For setting it up, or when Wi-Fi is down.</span></div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><span class="nm"><b id="aptitle"></b><span class="ds" id="apsub"></span></span></div>
+  <div class="fields prf"><label class="f"><span class="fl">Hotspot</span><select id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></label><label class="f"><span class="fl">Name</span><input id="apssid" type="text" autocomplete="off"></label><label class="f"><span class="fl">New password</span><input id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"></label></div>
+  <div class="sfoot"><span class="stnote"></span><button id="apsave">Save</button></div>
   <div class="msg" id="apmsg"></div>
 </details>
 
 <details class="card" id="fold-fw">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span class="tt"><h2>Firmware</h2><span class="sum" id="fwsum"></span></span><i class="chev"></i></summary>
-  <div class="upd">
-    <div class="grow"><b id="updtitle">…</b><div class="sub" id="updsub"></div></div>
-    <button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button>
-  </div>
+  <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></svg></span><span class="nm"><b id="updtitle"></b><span class="ds" id="updsub"></span></span><button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button></div>
   <div class="prog" id="updprog" hidden><i></i></div>
-  <div class="line"><label class="tog"><input type="checkbox" id="updauto"> Look for a new release once a day (it is never installed without you)</label></div>
-  <div class="sub" id="slots" style="margin-top:12px"></div>
-  <div class="line"><label for="boardsel">This board is a</label><select id="boardsel" style="width:210px"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></div>
-  <div class="sub" id="boardhint"></div>
-  <div class="line"><input class="grow" id="bin" type="file" accept=".bin"><button id="up">Install file</button></div>
-  <div class="line"><button id="other">Switch to the stock firmware</button><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button><button id="reboot">Restart</button><button id="factory">Reset settings</button></div>
+  <div class="prstats fwst" id="slots"></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">It is never installed without you.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label></div>
+  <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
+  <div class="fields prf fwb"><label class="f"><span class="fl">This board is a</span><select id="boardsel"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select></label><div class="f"><span class="fl">&nbsp;</span><button id="boardsave">Set</button></div></div>
+  <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
+  <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button class="go" id="up">Install file</button></div>
+  <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b><span>None of these are needed day to day.</span></div>
+  <div class="klist prsw fwact">
+    <div class="srow2"><span class="nm"><b>The firmware in the other slot</b><span class="ds">Restart into it, or save a copy of it to this device.</span></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
+    <div class="srow2"><span class="nm"><b>Report</b><span class="ds">What the bar is doing and what went wrong lately. No passwords, codes or serial numbers.</span></span><span class="btns"><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button></span></div>
+    <div class="srow2"><span class="nm"><b>Restart</b><span class="ds">Turns the bar off and on again. Nothing is lost.</span></span><span class="btns"><button id="reboot">Restart</button></span></div>
+    <div class="srow2"><span class="nm"><b>Reset settings</b><span class="ds">Clears looks, add-ons, pairing and Wi-Fi, then starts again.</span></span><span class="btns"><button class="warnb" id="factory">Reset settings</button></span></div>
+  </div>
   <div class="msg" id="fwmsg"></div>
 </details>
 
@@ -610,7 +634,7 @@ function build(s){
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
   $('boardasktext').textContent=alien?'The firmware this was installed over calls itself "'+alien+'", which is not a board Panda State is made for. Its lights are left alone.':'This bar could not tell which Panda board it is, so its lights are off until you say.';
-  $('boardhint').textContent=s.board?({stock:'The stock firmware in the other slot named it.',panda:'Carried over from the Panda State this was installed over.',owner:'Set here.'}[s.boardHow]||'')+' The same firmware file runs on every board, so this is what decides which pins are the lights. Change it only if the lights do not work.':alien?'Panda State is made for the four boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
+  $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the four boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
@@ -986,6 +1010,9 @@ function sendFirmware(file,anyBoard){
   xhr.onerror=()=>{$('fwmsg').textContent='The upload did not finish';};
   xhr.send(form);
 }
+function showBin(){const f=$('bin').files[0];$('binname').textContent=f?f.name:'Choose a .bin file';$('binsize').textContent=f?Math.round(f.size/1024)+' KB':'or drop it here';}
+$('bin').onchange=showBin;
+{const z=$('bin').parentNode;['dragenter','dragover'].forEach(e=>z.addEventListener(e,()=>z.classList.add('over')));['dragleave','drop'].forEach(e=>z.addEventListener(e,()=>z.classList.remove('over')));z.addEventListener('drop',()=>setTimeout(showBin,0));}
 $('up').onclick=()=>{
   const file=$('bin').files[0]; if(!file){$('fwmsg').textContent='Choose a .bin file first';return;}
   sendFirmware(file,false);
@@ -1035,7 +1062,7 @@ async function tick(){
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
   if(Date.now()-busy>3000){$('bri').value=s.config.brightness;} $('briv').textContent=$('bri').value+'%';
   const o=s.otherSlot;
-  $('slots').textContent='Running from '+s.slot+' ('+s.build+')'+(s.onTrial?' · on trial until it has been on Wi-Fi for 20 s':'')+'. Other slot ('+o.label+'): '+(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):o.project?o.project+' '+o.version+', built '+o.built:'empty')+'.';
+  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
   // A build on trial takes no new firmware: the other slot is its way back. Said on the buttons, rather than after a whole file has been sent.
   const waitTrial=s.onTrial?'This version is still on trial. It takes new firmware once it has been on Wi-Fi for 20 seconds.':'';
