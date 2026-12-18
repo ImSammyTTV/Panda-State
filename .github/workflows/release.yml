@@ -41,14 +41,22 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $VERSION"; exit 1; }
           grep -q "^#define FW_VERSION \"$VERSION\"" firmware/src/main.cpp || { echo "The source is not version $VERSION"; exit 1; }
           cd releases
-          # One image for every board. Bars on 0.7.32 and earlier look for a file named for
-          # their board and do not find one: their owners install this one with Install file.
+          # One image for every board. 1.0.0 also goes out under the four names bars on
+          # 0.7.32 and earlier look for when they update themselves: copies, checked to be.
+          # Later releases carry the one image only (the 1.0.0 notes say so).
           test -f "panda-state-$VERSION.bin" || { echo "Missing panda-state-$VERSION.bin"; exit 1; }
           grep -q "  panda-state-$VERSION.bin\$" SHA256SUMS.txt || { echo "No checksum listed for the image"; exit 1; }
           # It says what it is near its start: the image for every board, at this version. A per-board build or a
           # stale file does not; nor may it be one of the test builds, which carry calls no bar should have.
           grep -aq "PANDA-STATE-IMAGE:all;$VERSION " "panda-state-$VERSION.bin" || { echo "panda-state-$VERSION.bin is not the image for every board at $VERSION"; exit 1; }
           if grep -aqE "SIM case|/api/boardtest|/api/crashtest" "panda-state-$VERSION.bin"; then echo "panda-state-$VERSION.bin is a test build"; exit 1; fi
+          COPIES=""
+          [ "$VERSION" = "1.0.0" ] && COPIES="p2 status lux rgb"
+          for board in $COPIES; do
+            test -f "panda-$board-custom-$VERSION.bin" || { echo "Missing panda-$board-custom-$VERSION.bin"; exit 1; }
+            cmp -s "panda-state-$VERSION.bin" "panda-$board-custom-$VERSION.bin" || { echo "panda-$board-custom-$VERSION.bin is not a copy of the image"; exit 1; }
+            grep -q "  panda-$board-custom-$VERSION.bin\$" SHA256SUMS.txt || { echo "No checksum listed for the $board copy"; exit 1; }
+          done
           sha256sum -c SHA256SUMS.txt
 
       - name: Publish
@@ -65,4 +73,5 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest \
             "releases/panda-state-$VERSION.bin" \
+            $(if [ "$VERSION" = "1.0.0" ]; then for b in p2 status lux rgb; do printf 'releases/panda-%s-custom-%s.bin ' "$b" "$VERSION"; done; fi) \
             releases/SHA256SUMS.txt
