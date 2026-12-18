@@ -34,7 +34,7 @@ API. One file runs on all four boards.
 ## Highlights
 
 - 🔗 **Keeps stock's Wi-Fi and pairing**: nothing to retype after installing.
-- 🖨️ **Bambu Lab or Klipper**: follows a Bambu printer over your network (made on an X2D; owners run it on the A1 Mini, P1S, P2S and P3C), or any Klipper printer through Moonraker.
+- 🖨️ **Bambu Lab or Klipper**: follows a Bambu printer over its LAN link (tested on an X2D; a P3C owner reports it works, with its 16-character serial), or any Klipper printer through Moonraker.
 - 🌡️ **A real cool-down**: after a print the bar drains as the bed cools, and only then says *Ready*.
 - 🎨 **Nine states, 32 effects**, each state with its own colours, speed, brightness and time limit.
 - 🧩 **Add-ons**: the loaded filament's colour, how much is left on the spool, AMS dryness, a cleaning reminder, weather and more, from a [store](addons/store) in this repository.
@@ -50,9 +50,8 @@ API. One file runs on all four boards.
 
 From then on it updates itself: **Firmware → Check for updates → Install**.
 
-<p align="center"><img src="docs/setup-desk.webp" alt="The first set-up on a computer: the board, saving the stock firmware, Wi-Fi, a printer found on the network, then trying the states on the bar" width="640"></p>
-<p align="center"><img src="docs/setup-phone.png" alt="The four set-up steps on a phone: board, Wi-Fi, printer, lights" width="100%"></p>
-<p align="center"><sub>The first set-up, on a computer and on a phone. Step 1 offers to save the stock firmware before anything writes over it.</sub></p>
+<p align="center"><img src="docs/setup.webp" alt="The four set-up steps on a phone: the board, with saving the stock firmware; Wi-Fi; a printer found on the network; and the lights, trying each state on the bar" width="100%"></p>
+<p align="center"><sub>The first set-up. Step 1 offers to save the stock firmware before anything writes over it; step 4 tries each state on the bar.</sub></p>
 
 **Finding the page.** Besides its address, the bar answers to
 `http://pandastate.local` on every board. The name its stock firmware had keeps
@@ -93,7 +92,8 @@ check it.
 | **Panda RGB Controller** | Two 12 V RGB channels on PWM (GPIO 10/1/4 and 6/0/5) | 🧪 Not run on one yet |
 
 **If the lights stay off,** set the board under **Firmware → Board model**.
-Nothing needs installing again. If the page says the firmware it replaced is
+Nothing needs installing again. A bar that does not know its board keeps its
+settings and still answers at the `.local` name it had. If the page says the firmware it replaced is
 for a board not in the table, don't pick one: use **Switch to the stock
 firmware** instead. The bar will not let itself be set as an RGB Controller
 when it has the P2's microphone chip, as that board's light outputs are the
@@ -107,8 +107,12 @@ P2's microphone pins.
   over however many LEDs the strip has (**LED options → LEDs on the strip**).
 - **The RGB Controller** shows the bar's average colour on both channels, or
   with **Split the bar** the first half on channel 1 and the second on channel 2.
-- **The Lux's white LEDs** are not used yet: colours come from red, green and
-  blue only.
+- **The Lux's white channel** is not used yet: its LEDs are RGBW and get four
+  bytes each, but the white one is left off, so colours come from red, green
+  and blue only.
+- They install the same way, through stock's updater. Stock stays in the
+  other slot only if those boards use the same two-slot layout as the P2, which
+  is likely (same BIQU firmware family) but not checked.
 
 The pins for those three were read out of BIQU's own firmware for each board
 (the original Panda Status V1.0.3, the Lux RGB V1.0.0 and the RGB Controller
@@ -184,7 +188,8 @@ something is wrong.
   on your network is offered with **Use**, which fills in its address and serial
   number, so only the access code is left to type. The boxes are still there for
   a printer it cannot hear.
-- **A real cool-down after a print.** The bar drains as the bed cools and only
+- **A real cool-down after a print.** Stock shows a finished print in its own
+  green whatever you choose. Here the bar drains as the bed cools and only
   then says *Ready*, with the time and bed temperature you set. Or have it go
   back to idle as soon as the printer's door is opened after a print, on
   printers with a door sensor.
@@ -194,7 +199,8 @@ something is wrong.
   second colour is the background of the unfilled part. *Preparing* covers what
   a print does before its first layer: on Bambu printers heating, levelling,
   vibration compensation and nozzle cleaning; on Klipper everything before the
-  first extrusion. Switch a state off and the bar skips it.
+  first extrusion. Switch a state off and the bar skips it: cooling off goes
+  straight to green when a print ends, preparing off shows the printing look.
 - **Ready-made looks.** Classic, Warm, Neon and Quiet set every state's colours
   in one go, with Undo. Anything you change after is yours.
 - **Kinds of error.** Build plate, filament or AMS, and printer faults can each
@@ -215,8 +221,9 @@ something is wrong.
   a maintenance reminder after 200 print hours, a countdown, weather, storm
   risk, air quality and prices. Pick from the [store](addons/store), upload a
   file of your own, or have any program on your network post to the bar. The
-  bar keeps up to six, so switching is instant, and **Take turns** moves
-  between them.
+  bar keeps up to six, so switching is instant, with nothing to download. Tick
+  **Take turns** on two or more and the bar moves between them, each for as
+  long as you choose (10 seconds to 15 minutes).
 - **Linked bars.** Under **Other bars**, link the bars on several printers and
   they share one set of looks, brightness, mode, schedule, add-on choices and
   cool-down. A change on any of them reaches the others. Each keeps its own
@@ -244,8 +251,11 @@ something is wrong.
   Mode select. Automations can publish `{"state":"printing","progress":42}` to
   `panda/<id>/state/set`. Switch off **Let other apps set the state** and the
   bar follows only the printer.
+- **Other apps can drive it.** A home-automation system or script can post
+  the printer's state; the bar follows it while it keeps posting.
 - **Its own page**, for computers and phones, with a light and dark theme and
-  its own colour and time pickers. It needs no internet, apart from the store.
+  its own colour and time pickers. It needs no internet itself; the store and
+  updates come from GitHub.
 
 **The button on the bar:** press once for the next Music sensitivity, twice to
 switch between Music and following the printer, hold five seconds to start the
@@ -312,13 +322,17 @@ page opens the first set-up.
 **Updating.** **Firmware → Check for updates → Install**, or let it install
 by itself (see *Everything it does*). It refuses anything that does not match
 the release's checksums, and restarts into it on trial. **Install file** still
-takes a `.bin` you downloaded yourself. Bars on 0.6.0 and 0.6.1 could not
-download: install 0.6.2 or later by hand once.
+takes a `.bin` you downloaded yourself; it turns away one of the per-board
+files of 0.7.32 and earlier where that was made for another board, before
+writing anything. Bars on 0.6.0 and 0.6.1 could not download: install 0.6.2
+or later by hand once.
 
 **Keeping stock.** Any update goes into the *other* slot, which replaces what is
-there, stock included. Save a copy of stock first (step 1 of the set-up offers
-it, and **Dump stock firmware** under **Firmware** does the same), and you can
-put it back any time with **Install file**.
+there, stock included. To keep stock in it, update through stock instead:
+press **Switch to the stock firmware**, then upload the new image through stock
+as above. Or save a copy of stock first (step 1 of the set-up offers it, and
+**Dump stock firmware** under **Firmware** does the same) and update the easy
+way: the copy can be put back any time with **Install file**.
 
 </details>
 
@@ -347,7 +361,7 @@ put it back any time with **Install file**.
 - **A report for bug reports.** **Save a report** under **Firmware** downloads
   what the bar is doing and why, its settings, both firmware slots, why Wi-Fi
   last dropped, how much memory each part has had to spare, and a log of recent
-  events that survives a restart or a crash. After a crash it also says where in
+  events that survives a restart or a crash, not a power cut. After a crash it also says where in
   the firmware the bar fell over. It holds no Wi-Fi name or password, access
   code, serial number or Home Assistant login. Attach it to a
   [new issue](https://github.com/ImSammyTTV/Panda-State/issues/new/choose).
@@ -363,11 +377,14 @@ put it back any time with **Install file**.
 This project does not share BIQU's firmware. The way back is the copy of stock
 your own bar already has:
 
-- **Stock is in the other slot** after the first install, until an update
-  writes over it. Press **Switch to the stock firmware** under **Firmware**.
-- **A saved copy** (from step 1 of the set-up, or **Dump stock firmware**) goes
-  back with **Install file**, which writes it into the other slot. It is the
-  stock firmware only, with no Wi-Fi password or printer code in it.
+- **Stock is in the other slot** after the first install, and stays there as
+  long as you update through stock (see *Keeping stock* above). Press **Switch
+  to the stock firmware** under **Firmware**.
+- **A saved copy** (from step 1 of the set-up, or **Dump stock firmware**,
+  ideally right after the first install) goes back with **Install file**, which
+  writes it into the other slot. It is the stock firmware only, with no Wi-Fi
+  password or printer code in it. The button is named for what it would save:
+  once an update has written over stock it reads **Dump previous version**.
 - **A full backup before the first install** is the surest way back of all,
   over USB-C with Espressif's `esptool` (115200 baud):
   `esptool.py --baud 115200 read_flash 0 0x400000 backup.bin`. Keep it to
@@ -392,22 +409,22 @@ use it). `GET /api` returns the full list.
 | `GET /api/frame` | | Just the 25 LED colours, as 150 hex digits |
 | `POST /api/state` | `{"state":"printing","progress":42}` | Another app saying what the printer is doing; repeat at least every 45 s |
 | `POST /api/addon` | see below | A program saying what it wants shown |
-| `POST /api/addonfile` | `{"url":"https://…"}`, `{"file":{…}}`, `{"use":"<id>"}`, `{"remove":true,"id":"<id>"}` | An add-on the bar runs itself ([format](addons/store/README.md)); up to six are kept |
-| `POST /api/config` | any subset of the settings | `brightness`, `mode`, `music.sensitivity`, `states.<state>.{colour,colour2,effect,speed,level,limit,on}`, `cool.{minutes,target}`, `schedule.{…}`, `time.{tz,zone}`, `addon.{show,when,rotate,every}`, `pauseError`, `doorEndsFinish`, `glow`, `order`, `reversed`, `stripLength`, `split` |
+| `POST /api/addonfile` | `{"url":"https://…"}`, `{"file":{…}}`, `{"use":"<id>"}`, `{"remove":true,"id":"<id>"}`, `{"maintenanceDone":true}` | An add-on the bar runs itself ([format](addons/store/README.md)). Each one added is kept (up to six; `library` in the status lists them) and `use` switches to a kept one without downloading; `remove` without an id removes the one running; the last starts a maintenance reminder's count again |
+| `POST /api/config` | any subset of the settings | `brightness`, `mode`, `music.sensitivity`, `states.<state>.{colour,colour2,effect,speed,level,limit,on}`, `cool.{minutes,target}`, `schedule.{…}`, `time.{tz,zone}`, `addon.{show,when,rotate,every}`, `pauseError`, `order`, `reversed`, `glow` (false: unlit LEDs fully off), `doorEndsFinish` (back to idle when the door is opened after a print); `stripLength` (original Panda Status and Lux), `split` (RGB Controller) |
 | `POST /api/preview` | `{"state":"cooling","progress":60,"seconds":8}` | Show a look for a few seconds |
 | `POST /api/printer` | `{"ip":"…","serial":"…","code":"…"}` | Pair with a Bambu printer; `{"forget":true}` unpairs. The code is never sent back out |
 | `POST /api/printer` | `{"type":"klipper","host":"…","port":7125,"key":"…"}` | Follow a Klipper printer through Moonraker; the key is optional and never sent back |
-| `POST /api/ha` | `{"on":true,"host":"…","port":1883,"user":"…","password":"…"}` | Home Assistant over MQTT; the password is never sent back |
+| `POST /api/ha` | `{"on":true,"host":"…","port":1883,"user":"…","password":"…","prefix":"homeassistant"}` | Home Assistant over MQTT; anything left out is kept, the password is never sent back |
 | `POST /api/group`, `GET /api/group` | `{"add":"<address>"}`, `{"remove":"<id>"}`, `{"leave":true}` | Linked bars |
 | `POST /api/mirror` | `{"id":"<linked bar's id>"}` or `{"id":""}` | Show a linked bar's lights instead of this one's |
 | `GET /api/bars` | | Other Panda State bars on the network |
 | `POST /api/update` | `{"check":true}`, `{"install":true}`, `{"auto":true}`, `{"self":true}` | Updates from GitHub: look, install, look once a day, install by itself |
-| `POST /api/wifi` | `{"ssid":"…","password":"…"}` | Save Wi-Fi and restart to join it |
+| `POST /api/wifi` | `{"ssid":"…","password":"…"}` | Save Wi-Fi and restart to join it (no restart while a new version is on trial) |
 | `GET /api/wifi/scan` | | Networks in range |
 | `POST /api/ap` | `{"always":false,"ssid":"…","password":"…"}` | The hotspot |
-| `POST /api/board` | `{"board":"p2\|status\|lux\|rgb"}` | Say which board this is; it restarts |
+| `POST /api/board` | `{"board":"p2\|status\|lux\|rgb"}` | Say which board this is, where the bar could not tell or has it wrong; it restarts |
 | `POST /api/setup` | `{"step":2}`, `{"done":true}`, `{"again":true}` | The first set-up |
-| `GET /api/log` | | A report for a bug report, with nothing secret |
+| `GET /api/log` | | A report for a bug report: version, state, settings and recent events, with nothing secret |
 | `POST /api/slot`, `/api/reboot`, `/api/factory` | | Other slot; restart; clear settings |
 | `POST /update` | multipart file | Install a `.bin` into the other slot |
 
@@ -481,19 +498,20 @@ python3 tools/virtual-bar/vbar.py --page firmware/src/page.h --port 8080 --no-an
 
 **Unofficial**, and not made or supported by BIQU, BigTreeTech or Bambu Lab.
 Made and tested on the **Panda Status P2**. Owners report the original Panda
-Status and Panda Lux RGB work. The Panda RGB Controller uses pins read out of
-BIQU's own firmware for that board, but **has not been run on that hardware
-yet** (see [Which boards](#which-boards)).
+Status and Panda Lux RGB builds work. The Panda RGB Controller build uses pins
+read out of BIQU's own firmware for that board, but **has not been run on that
+hardware yet** (see [Which boards](#which-boards)).
 
 Provided **as is**, without warranty of any kind. Installing third-party
 firmware may void your warranty and can leave a device unusable. **The authors
 accept no responsibility or liability** for any damage, loss, injury, failed
 prints or other consequence of using, installing or being unable to use this
-firmware. You alone decide whether to use it.
+firmware. You alone decide whether to use
+it.
 
-BIQU, BigTreeTech, Panda Status, Panda Lux, Panda Vent, Bambu Lab, A1 Mini,
-P1S, P2S, P3C, X2D, H2D, Klipper and Home Assistant are trademarks of their
-owners, used here only to say which hardware and software this works with.
+BIQU, BigTreeTech, Panda Status, Panda Lux, Panda Vent, Bambu Lab, P2S, X2D,
+Klipper and Home Assistant are trademarks of their owners, used here only to
+say which hardware and software this works with.
 
 ## Licence
 
