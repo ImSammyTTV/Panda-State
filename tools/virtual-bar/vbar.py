@@ -25,6 +25,7 @@ ap.add_argument('--id', default='panda_v1rt01', help='up to 13 characters')
 ap.add_argument('--port', type=int, default=80)
 ap.add_argument('--state-file', default=None, help='where its settings and group are kept between runs')
 ap.add_argument('--no-announce', action='store_true')
+ap.add_argument('--pretend-sound', action='store_true', help='in music mode, move the meter to a made-up sound level (for pictures)')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
 VERSION = '1.0.0-virtual'
@@ -474,12 +475,23 @@ class Painter:
         lamp = not dark and EFFECTS.index(eff) >= LAMP
         if lamp:
             self.paint_effect(eff, colour, partner_of(colour) if colour2 is AUTO else colour2, lk['speed'], now - started_mono, dt)
+        if music and args.pretend_sound:
+            # a made-up beat: up at once, down slowly, as the bar's meter moves
+            lv = 0.55 + 0.25 * math.sin(now * 2.1) * math.sin(now * 0.7) + 0.2 * max(0, math.sin(now * 7.9)) ** 3 - 0.08 * math.sin(now * 13.3)
+            lv = clamp(lv, 0, 1)
+            self.music_level = lv if lv > getattr(self, 'music_level', 0) else self.music_level * 0.88 + lv * 0.12
+        elif not hasattr(self, 'music_level') or not music:
+            self.music_level = 0
+        heard[0] = self.music_level
         out = []
         for i in range(LEDS):
             r, g, b = base
             v = 1
             if music:
-                v = 0   # no microphone here: the meter stays at the bottom, as a bar's does in a silent room
+                # no microphone here: the meter stays at the bottom, as a bar's does in a silent room, unless --pretend-sound
+                r, g, b = meter_colour(i / (LEDS - 1))
+                lit = self.music_level * LEDS - i
+                v = 1 if lit >= 1 else max(lit, 0)
             elif (eff if not dark else 'solid') == 'breathe':
                 v = (0.10 if unlit else 0) + (0.90 if unlit else 1) * (0.5 - 0.5 * math.cos(2 * math.pi * t * rate * 0.5))
             elif not dark and eff == 'fill':
@@ -508,6 +520,18 @@ class Painter:
             scale = v * v * level
             out.append('%02x%02x%02x' % tuple(int(int(x) * scale) for x in (r, g, b)))
         self.frame = ''.join(out)
+
+
+heard = [0.0]   # the made-up sound level (--pretend-sound), 0 to 1, for the status's microphone line
+
+
+def meter_colour(at):
+    """The music meter's colour along the bar, as the bar's meterColour(): blue, green, yellow, orange, red."""
+    stops = ((0, 0, 255), (0, 255, 0), (255, 255, 0), (255, 128, 0), (255, 0, 0))
+    x = clamp(at, 0, 1) * 4
+    i = 3 if x >= 4 else int(x)
+    f = x - i
+    return tuple(stops[i][k] + (stops[i + 1][k] - stops[i][k]) * f for k in range(3))
 
 
 def sched_active(sched):
@@ -657,7 +681,7 @@ def status():
                    'repo': 'ImSammyTTV/Panda-State', 'checkedAgo': 60},
         'homeAssistant': {'on': False, 'host': '', 'port': 1883, 'user': '', 'hasPassword': False, 'prefix': 'homeassistant',
                           'connected': False, 'error': '', 'topic': 'panda/' + args.id, 'manual': False},
-        'mic': {'found': True, 'running': True, 'blocked': False, 'db': -50.0, 'level': 0.0}, 'buttonDown': False,
+        'mic': {'found': True, 'running': True, 'blocked': False, 'db': round(-50.0 + 30 * heard[0], 1), 'level': round(heard[0], 2)}, 'buttonDown': False,
         'printer': {'paired': True, 'type': 'bambu', 'ip': '192.0.2.10', 'serial': 'VIRTUAL0000000', 'model': 'Virtual printer',
                     'port': 8883, 'hasKey': False, 'connected': True, 'error': '', 'errorKind': kind or '', 'gcode': '',
                     'percent': pct, 'bed': bed, 'state': pstate,

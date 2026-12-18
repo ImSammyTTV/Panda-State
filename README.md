@@ -29,6 +29,8 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 - 🔗 **Linked bars**: several printers, one set of looks.
 - ⬆️ **Updates that install themselves**, at a time you choose, if you turn that on.
 
+A lot of work went into this release. If you find any bugs, please [share them with me](https://github.com/ImSammyTTV/Panda-State/issues/new).
+
 ## Highlights
 
 - 🔗 **Pairs by itself**, keeping stock's Wi-Fi and printer.
