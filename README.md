@@ -88,9 +88,6 @@ installing again.
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
 
-**The other files in a release** are copies for bars on 0.7.32 and earlier to
-update from. You don't need them.
-
 **Mounting on a P3C:** [bracket on MakerWorld](https://makerworld.com/en/models/3805311-p3c-panda-status-p2-bracket), by andk1987.
 
 </details>
@@ -180,6 +177,10 @@ section and upload `panda-state-<version>.bin`. Or from a terminal:
 curl -X POST http://<bar address>/ota -H "OTA-Type: ota_fw" \
      -H "Content-Type: application/octet-stream" --data-binary @panda-state-<version>.bin
 ```
+
+**Updating from 0.7.32 or earlier.** Download `panda-state-<version>.bin` and
+install it with *Firmware → Install file*. Those versions look for a file named
+for their board, so *Check for updates* finds nothing to install.
 
 **Updating.** *Firmware → Check for updates → Install*. Every download is
 checked against the release's checksums, and the bar goes back to the old
