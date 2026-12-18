@@ -8,7 +8,7 @@ On 0.6.2 or later, install it from the bar's own page: *Firmware → Check for u
 
 Thank you to everyone who opened an issue, and to the owners who tried it on the original Panda Status and the Panda Lux RGB and told me how it went. That's how those boards made it in.
 
-If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/Panda-State/issues/new) and attach the file from *Save a report* under *Firmware*. It shows me what the bar was doing, with no passwords, codes or serial numbers in it.
+If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/Panda-State/issues/new) and attach the file from *Save a report* under *Firmware*. It shows me what the bar was doing.
 
 ## New
 
