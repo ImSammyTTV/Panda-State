@@ -330,7 +330,7 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 .krow.off .sw,.krow.off .kc,.krow.off .kfx{display:none}.krow.off .kuse{display:block}.krow.off .nm b{color:var(--t2)}
 .knote{margin-top:10px;font-size:12.5px;color:var(--t2)}
 .sfoot select.trykind{width:auto;height:40px;border-radius:12px;border:1px solid var(--line);background-color:transparent;font-weight:600}
-@media(max-width:560px){.krow{flex-wrap:wrap;gap:10px 12px;padding:10px 12px}.krow .sw{display:none}.krow .nm{flex-basis:calc(100% - 110px)}.krow .kc{margin-left:52px}.krow .kfx{flex:1;width:auto}
+@media(max-width:560px){.krow{flex-wrap:wrap;gap:10px 12px;padding:10px 12px}.krow .sw{flex:1 1 calc(100% - 52px);margin-left:52px;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;height:8px}.krow .nm{flex-basis:calc(100% - 110px)}.krow .kc{margin-left:52px}.krow .kfx{flex:1;width:auto}
 .krow.off .kuse{margin-left:52px}.sfoot select.trykind{width:100%;height:44px}}
 /* The Printer section: the paired printer first, then the connection, then what happens after a print. */
 .prcard{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
