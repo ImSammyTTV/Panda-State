@@ -6,6 +6,7 @@ body:
     id: what
     attributes:
       label: What happened, and what did you expect?
+      placeholder: For example, the bar stayed on Preparing after the first layer started. I expected it to show Printing.
     validations:
       required: true
   - type: textarea
@@ -13,6 +14,10 @@ body:
     attributes:
       label: Steps that make it happen
       description: If you know them.
+      placeholder: |
+        1. Start any print
+        2. Wait for the first layer
+        3. The bar still shows Preparing
   - type: input
     id: version
     attributes:
