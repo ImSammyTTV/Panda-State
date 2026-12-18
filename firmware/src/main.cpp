@@ -48,6 +48,7 @@
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 #include <PubSubClient.h>
+#include <lwip/sockets.h>
 #include <esp_private/panic_internal.h>
 #include <riscv/rvruntime-frames.h>
 #include "page.h"
@@ -447,6 +448,35 @@ static ErrKind previewKind = EK_NONE;   // a kind of error being tried, with the
 
 static uint8_t frame[LED_COUNT][3];  // what is on the LEDs now, as R,G,B, for the page's preview
 
+/* ---------------------------------------------------------- Mirror -- */
+/* A bar can show another linked bar's lights, LED for LED, in place of its own. It asks that bar by UDP every two
+   seconds to send it what it draws, and that bar sends each frame it draws (40 a second) to every linked bar that
+   asked in the last five. Both ends use port 21330. When frames stop coming for a second and a half (the other bar
+   off, out of reach, or on a version without this) the bar draws its own lights again until they come back. Each
+   bar chooses for itself: it is not one of the settings a group shares. */
+static const uint16_t MIRROR_PORT = 21330;
+static const char *barId();
+static char mirrorId[14] = "";            // the linked bar this one shows, "" for its own lights
+static uint8_t mirrorFrame[LED_COUNT][3];
+static uint32_t mirrorAt = 0;             // when the last frame came, 0 for none yet
+struct MirrorWant { uint32_t ip; uint16_t port; uint32_t until; };
+static MirrorWant mirrorWants[4];         // the bars showing this one's lights, and until when
+static int mirrorSock = -1;
+static bool mirrorLive() { return mirrorId[0] && mirrorAt && millis() - mirrorAt < 1500; }
+/* Frames are a fixed 94 bytes: "PSM1F", the sender's id in 14, then R,G,B for each of the 25 LEDs. */
+static void mirrorSend() {
+  if (mirrorSock < 0) return;
+  uint8_t pkt[5 + 14 + sizeof frame] = {};
+  bool any = false;
+  for (auto &w : mirrorWants) {
+    if (!w.until || (int32_t)(w.until - millis()) <= 0) { w.until = 0; continue; }
+    if (!any) { memcpy(pkt, "PSM1F", 5); strncpy((char *)pkt + 5, barId(), 13); memcpy(pkt + 19, frame, sizeof frame); any = true; }
+    sockaddr_in to = {};
+    to.sin_family = AF_INET; to.sin_port = htons(w.port); to.sin_addr.s_addr = w.ip;
+    sendto(mirrorSock, pkt, sizeof pkt, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
+  }
+}
+
 static int findName(const char *const *names, int count, const char *name) {
   if (!name) return -1;
   for (int i = 0; i < count; i++) if (strcasecmp(names[i], name) == 0) return i;
@@ -802,6 +832,65 @@ static void loadConfig() {
  */
 static String prIp, prSerial, prCode;
 static char prProduct[32];   // what the printer calls itself ("Bambu Lab X2D"), "" until it has said; under prLock
+/* Bambu Lab printers on this network, as they announce themselves: every few seconds each broadcasts to UDP port 2021
+   its address, serial, model code and the name its owner gave it. Heard here, so pairing needs only the access code.
+   Read and written in loop() only (the web handlers run there too). */
+struct FoundPrinter { uint32_t ip; char serial[21]; char name[33]; char model[9]; uint32_t seenAt; };
+static FoundPrinter foundPr[4];
+static int findSock = -1;
+static bool foundFresh(const FoundPrinter &f) { return f.seenAt && millis() - f.seenAt < 30000; }
+static void listenForPrinters() {
+  if (findSock < 0) {
+    if (WiFi.status() != WL_CONNECTED) return;
+    const int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd < 0) return;
+    sockaddr_in at = {};
+    at.sin_family = AF_INET; at.sin_port = htons(2021); at.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, (sockaddr *)&at, sizeof at) < 0) { close(fd); return; }
+    findSock = fd;
+  }
+  static char buf[640];
+  for (int n = 0; n < 4; n++) {   // a few at most each pass; the rest wait for the next
+    sockaddr_in from = {};
+    socklen_t fromLen = sizeof from;
+    const int got = recvfrom(findSock, buf, sizeof buf - 1, MSG_DONTWAIT, (sockaddr *)&from, &fromLen);
+    if (got <= 0) return;
+    buf[got] = 0;
+    if (!strstr(buf, "urn:bambulab-com:device:3dprinter")) continue;
+    FoundPrinter f = {};
+    f.ip = from.sin_addr.s_addr;
+    char *keep = nullptr;
+    for (char *line = strtok_r(buf, "\r\n", &keep); line; line = strtok_r(nullptr, "\r\n", &keep)) {
+      char *colon = strchr(line, ':');
+      if (!colon) continue;
+      *colon = 0;
+      const char *v = colon + 1;
+      while (*v == ' ') v++;
+      if (!strcasecmp(line, "USN")) strlcpy(f.serial, v, sizeof f.serial);
+      else if (!strcasecmp(line, "DevName.bambu.com")) strlcpy(f.name, v, sizeof f.name);
+      else if (!strcasecmp(line, "DevModel.bambu.com")) strlcpy(f.model, v, sizeof f.model);
+      else if (!strcasecmp(line, "Location")) { IPAddress a; if (a.fromString(v)) f.ip = (uint32_t)a; }
+    }
+    const size_t len = strlen(f.serial);
+    if (len < 8 || len > 20) continue;
+    f.seenAt = millis() | 1;
+    int slot = 0;
+    for (int i = 0; i < 4; i++) {
+      if (!strcmp(foundPr[i].serial, f.serial)) { slot = i; break; }
+      // otherwise the slot that has gone quiet longest
+      if (!foundFresh(foundPr[i]) || millis() - foundPr[i].seenAt > millis() - foundPr[slot].seenAt) slot = i;
+    }
+    foundPr[slot] = f;
+  }
+}
+static const FoundPrinter *foundAt(uint32_t ip) {
+  for (const auto &f : foundPr) if (foundFresh(f) && f.ip == ip) return &f;
+  return nullptr;
+}
+static const FoundPrinter *foundSerial(const String &serial) {
+  for (const auto &f : foundPr) if (foundFresh(f) && serial.equalsIgnoreCase(f.serial)) return &f;
+  return nullptr;
+}
 static SemaphoreHandle_t prLock;              // the strings above and the two below are read by the link's task and written by the web handler
 /* Which kind of printer: Bambu (MQTT, above) or Klipper (Moonraker's HTTP API). For Klipper, prIp is the host, prCode an optional Moonraker API key, prSerial unused. */
 enum PrinterKind : uint8_t { PR_BAMBU, PR_KLIPPER };
@@ -2262,6 +2351,13 @@ static void renderProgress() {
 
 static void render() {
   if (barProgress >= 0) return renderProgress();
+  /* Another bar's lights, when this one mirrors it; the button's own notice still shows over them. */
+  if (mirrorLive() && !(noticeUntil && millis() < noticeUntil)) {
+    memcpy(frame, mirrorFrame, sizeof frame);
+    outShow();
+    mirrorSend();
+    return;
+  }
   float fill;
   Source source;
   const State state = shown(fill, source);
@@ -2359,6 +2455,7 @@ static void render() {
     frame[i][0] = r; frame[i][1] = g; frame[i][2] = b;
   }
   outShow();
+  mirrorSend();
 }
 
 /* ----------------------------------------------------------- Wi-Fi -- */
@@ -2867,6 +2964,15 @@ static void handleStatus() {
   printer["hasKey"] = prKind == PR_KLIPPER && prCode.length() > 0;
   xSemaphoreGive(prLock);
   printer["connected"] = (bool)prConnected;
+  /* The Bambu Lab printers this bar has heard on the network in the last half minute, so the page can offer them. */
+  {
+    JsonArray heard = doc["printersFound"].to<JsonArray>();
+    for (const auto &f : foundPr) {
+      if (!foundFresh(f)) continue;
+      JsonObject o = heard.add<JsonObject>();
+      o["ip"] = IPAddress(f.ip).toString(); o["serial"] = f.serial; o["name"] = f.name; o["model"] = f.model;
+    }
+  }
   printer["error"] = prError;
   { const ErrKind k = errKindNow(); printer["errorKind"] = k == EK_NONE ? "" : EK_NAMES[k]; }   // the kind of the error the printer reports, "" for none or one of no kind
   if (printerFresh()) {
@@ -3231,6 +3337,86 @@ static void groupStatusJson(JsonDocument &doc) {
     if (p.fails) m["why"] = p.why;
   }
   groupLockGive();
+  g["mirror"] = mirrorId;            // the bar whose lights this one shows, "" for its own
+  g["mirrorLive"] = mirrorLive();    // whether its frames are arriving
+}
+
+/* The mirror's listening and asking, from the main loop. Asks are "PSM1S", the asker's id in 14, then the id of the
+   bar it wants in 14; only a bar in this one's group is answered. */
+static void mirrorLoop() {
+  static bool loaded = false;
+  if (!loaded) { loaded = true; strlcpy(mirrorId, prefs.getString("mirror", "").c_str(), sizeof mirrorId); }
+  if (mirrorSock < 0) {
+    if (WiFi.status() != WL_CONNECTED) return;
+    const int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (fd < 0) return;
+    sockaddr_in at = {};
+    at.sin_family = AF_INET; at.sin_port = htons(MIRROR_PORT); at.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, (sockaddr *)&at, sizeof at) < 0) { close(fd); return; }
+    mirrorSock = fd;
+  }
+  static uint8_t buf[5 + 14 + sizeof frame + 8];
+  for (int n = 0; n < 8; n++) {
+    sockaddr_in from = {};
+    socklen_t fromLen = sizeof from;
+    const int got = recvfrom(mirrorSock, buf, sizeof buf, MSG_DONTWAIT, (sockaddr *)&from, &fromLen);
+    if (got <= 0) break;
+    char who[14] = "";
+    if (got >= 19) memcpy(who, buf + 5, 13);
+    if (got == 5 + 14 + 14 && !memcmp(buf, "PSM1S", 5)) {
+      char want[14] = "";
+      memcpy(want, buf + 19, 13);
+      if (strcmp(want, barId())) continue;
+      groupLockTake();
+      const bool linked = peerAt(who) >= 0;
+      groupLockGive();
+      if (!linked) continue;
+      MirrorWant *slot = &mirrorWants[0];
+      for (auto &w : mirrorWants) {
+        if (w.ip == from.sin_addr.s_addr && w.port == ntohs(from.sin_port)) { slot = &w; break; }
+        if (!w.until || (int32_t)(w.until - millis()) <= 0) slot = &w;
+      }
+      slot->ip = from.sin_addr.s_addr; slot->port = ntohs(from.sin_port); slot->until = (millis() + 5000) | 1;
+    } else if (got == 5 + 14 + (int)sizeof frame && !memcmp(buf, "PSM1F", 5)) {
+      if (!mirrorId[0] || strcmp(who, mirrorId)) continue;
+      memcpy(mirrorFrame, buf + 19, sizeof frame);
+      mirrorAt = millis() | 1;
+    }
+  }
+  static uint32_t askedAt = 0;
+  if (!mirrorId[0] || millis() - askedAt < 2000) return;
+  askedAt = millis();
+  char ip[16] = "";
+  groupLockTake();
+  const int i = peerAt(mirrorId);
+  if (i >= 0) strlcpy(ip, peers[i].ip, sizeof ip);
+  groupLockGive();
+  /* A bar that has left the group, or this one leaving it, ends the mirror. */
+  if (i < 0) { mirrorId[0] = 0; mirrorAt = 0; prefs.remove("mirror"); return; }
+  IPAddress addr;
+  if (!addr.fromString(ip)) return;
+  uint8_t ask[5 + 14 + 14] = {};
+  memcpy(ask, "PSM1S", 5); strncpy((char *)ask + 5, barId(), 13); strncpy((char *)ask + 19, mirrorId, 13);
+  sockaddr_in to = {};
+  to.sin_family = AF_INET; to.sin_port = htons(MIRROR_PORT); to.sin_addr.s_addr = (uint32_t)addr;
+  sendto(mirrorSock, ask, sizeof ask, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
+}
+/* POST /api/mirror {id}: show that linked bar's lights; "" for this bar's own. */
+static void handleMirror() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const char *id = doc["id"] | "";
+  if (id[0]) {
+    groupLockTake();
+    const bool linked = peerAt(id) >= 0;
+    groupLockGive();
+    if (!linked) return sendResult(false, "Only a bar linked with this one can be mirrored");
+  }
+  strlcpy(mirrorId, id, sizeof mirrorId);
+  mirrorAt = 0;
+  if (id[0]) prefs.putString("mirror", id); else prefs.remove("mirror");
+  logLine("Mirror: %s", id[0] ? id : "off");
+  sendResult(true, id[0] ? "Showing that bar's lights" : "Showing its own lights");
 }
 
 /* --- the task that does the talking --- */
@@ -3545,11 +3731,12 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
 {"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
-{"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; {forget:true} unpairs"},
+{"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
 {"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
+{"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}. ?again starts a fresh one"},
@@ -3678,8 +3865,24 @@ static void handlePrinter() {
     serial = doc["serial"].as<const char *>() ? doc["serial"].as<const char *>() : "";
     code = doc["code"].as<const char *>() ? doc["code"].as<const char *>() : "";
     ip.trim(); serial.trim(); code.trim();
+    /* What the box leaves out is taken from the printer's own announcement: the serial of the printer at that address,
+       the address of the printer with that serial, or both when there is only one printer to be heard. */
+    if (!ip.length() && !serial.length()) {
+      const FoundPrinter *only = nullptr;
+      int heard = 0;
+      for (const auto &f : foundPr) if (foundFresh(f)) { heard++; only = &f; }
+      if (heard == 1) { ip = IPAddress(only->ip).toString(); serial = only->serial; }
+      else if (heard > 1) return sendResult(false, "The bar hears more than one printer: pick one above");
+    } else if (!ip.length()) {
+      if (const FoundPrinter *f = foundSerial(serial)) ip = IPAddress(f->ip).toString();
+    }
     IPAddress parsed;
+    if (!ip.length()) return sendResult(false, "The bar has not heard from the printer: give its address, from Settings on the printer");
     if (!parsed.fromString(ip)) return sendResult(false, "The printer's address should look like 192.168.1.50");
+    if (!serial.length()) {
+      if (const FoundPrinter *f = foundAt((uint32_t)parsed)) serial = f->serial;
+      else return sendResult(false, "The bar has not heard from a printer at that address: give its serial number too, from Settings on the printer");
+    }
     if (serial.length() < 8 || serial.length() > 20) return sendResult(false, "The serial number is 8-20 characters");
     if (code.length() < 4 || code.length() > 16) return sendResult(false, "The access code is 4-16 characters");
   }
@@ -5742,6 +5945,7 @@ void setup() {
   server.on("/api/group", HTTP_POST, handleGroup);
   server.on("/api/group/join", HTTP_POST, handleGroupJoin);
   server.on("/api/group/sync", HTTP_POST, handleGroupSync);
+  server.on("/api/mirror", HTTP_POST, handleMirror);
   server.on("/api/bars", HTTP_GET, handleBars);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
   server.onNotFound([]() { sendResult(false, "Not found"); });
@@ -6070,6 +6274,8 @@ void loop() {
     render();
   }
   pollButton();
+  listenForPrinters();
+  mirrorLoop();
   static uint32_t lastWatchAt = 0;
   if (millis() - lastWatchAt >= 1000) {
     lastWatchAt = millis();
