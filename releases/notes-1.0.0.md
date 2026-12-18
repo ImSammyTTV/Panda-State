@@ -2,6 +2,14 @@
 
 On 0.6.2 or later, install it from the bar's own page: *Firmware → Check for updates → Install*. Your looks, Wi-Fi, printer pairing and add-ons are kept.
 
+## A note from me
+
+1.0 is the biggest release yet. The page was rebuilt from top to bottom, and one file now runs on four boards, with each board's pins read out of BIQU's own firmware. All of it was tested on my own bar before it went out. It has taken 39 releases since November to get here.
+
+Thank you to everyone who opened an issue, and to the owners who tried it on the original Panda Status and the Panda Lux RGB and told me how it went. That's how those boards made it in.
+
+If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/Panda-State/issues/new) and attach the file from *Save a report* under *Firmware*. It shows me what the bar was doing, with no passwords, codes or serial numbers in it.
+
 ## New
 
 - **A new page.** Redone from top to bottom, for computers and phones. On a phone it has four tabs (Bar, Looks, Add-ons, Settings), with the bar's lights pinned at the top of the other three. Every section of Settings is laid out the same way, and the page has its own colour picker. The glow behind the top of the page is the bar's own lights, blurred.
