@@ -90,7 +90,12 @@ static const BoardInfo BOARDS[BD_COUNT] = {
   {"rgb", "Panda RGB Controller", "panda_rgb_controller", "PandaRGBController", "PandaState-Setup"},
 };
 static uint8_t myBoard = BD_NONE;
-static const char *boardHow = "";   // what said so: "stock", "panda" or "owner" (boardBegin); empty where it is not known
+/* What said so (boardBegin). Kept beside the board, and given to the page by name. */
+enum { HOW_NONE, HOW_STOCK, HOW_PANDA, HOW_OWNER, HOW_COUNT };
+static const char *const HOW_NAMES[HOW_COUNT] = {"", "stock", "panda", "owner"};
+static uint8_t myBoardHow = HOW_NONE;
+static const char *boardHow = "";   // HOW_NAMES[myBoardHow]
+static bool boardSaved = false;     // it is in the settings store, so the next start does not depend on what is in the other slot
 static inline const char *boardId() { return BOARDS[myBoard].id; }
 static inline const char *boardName() { return BOARDS[myBoard].name; }
 static inline const char *boardHost() { return BOARDS[myBoard].host; }
@@ -380,6 +385,10 @@ static Look looks[ST_COUNT] = {
 static uint8_t brightness = 100;     // 0-100, the same scale the stock bar uses
 /* GRB is the WS2812 strips' usual order. The RGB Controller's PWM channels are wired R, G, B (RGB_PINS), and GRB as the default there swapped red and green: boardBegin makes it RGB on that board. */
 static char order[4] = "GRB";
+/* Whether the store (or a caller) has given each of the settings that only some boards use. One that was given is
+   kept when the settings are written back, whatever the board: a bar that does not yet know its board, or is set as
+   another for a while, would otherwise lose its strip's length, its split or its colour order on the first save. */
+static bool orderGiven = false, stripLengthGiven = false, splitGiven = false;
 static bool reversed = false;
 /* Whether the LEDs an effect leaves unlit (past a fill's edge, a breath's low point, a flash's off half) keep a faint glow, or go fully dark. */
 static bool glow = false;
@@ -530,17 +539,20 @@ static const char *applyConfig(JsonVariantConst doc) {
     int at = findName(ORDERS, 6, value);
     if (at < 0) return "Unknown colour order";
     strcpy(order, ORDERS[at]);
+    orderGiven = true;
   }
   if (!doc["reversed"].isNull()) reversed = doc["reversed"].as<bool>();
   if (!doc["glow"].isNull()) glow = doc["glow"].as<bool>();
   if (!doc["doorEndsFinish"].isNull()) doorEndsFinish = doc["doorEndsFinish"].as<bool>();
   if (!doc["pauseError"].isNull()) pauseError = doc["pauseError"].as<bool>();
-  if (stripSettable() && !doc["stripLength"].isNull()) {
+  /* Taken on any board, and used by the ones that have such a thing (outShow). Only those turn a bad one away:
+     the others have always let the field pass. */
+  if (!doc["stripLength"].isNull()) {
     int value;
-    if (!intIn(doc["stripLength"], 1, STRIP_MAX, value)) return "The strip is 1-300 LEDs";
-    stripLength = value;
+    if (intIn(doc["stripLength"], 1, STRIP_MAX, value)) { stripLength = value; stripLengthGiven = true; }
+    else if (stripSettable()) return "The strip is 1-300 LEDs";
   }
-  if (isRgb() && !doc["split"].isNull()) rgbSplit = doc["split"].as<bool>();
+  if (!doc["split"].isNull()) { rgbSplit = doc["split"].as<bool>(); splitGiven = true; }
   if (!doc["cool"]["minutes"].isNull()) {
     int value;
     if (!intIn(doc["cool"]["minutes"], 0, 120, value)) return "Cool-down is 0-120 minutes";
@@ -560,7 +572,8 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["mode"].isNull()) {
     int at = findName(MODE_NAMES, MODE_COUNT, doc["mode"].as<const char *>());
     if (at < 0) return "Mode is status or music";
-    if (at == MODE_MUSIC && !isP2()) return "Music mode needs the P2's microphone, which this board does not have";
+    /* Not turned away while the board is unknown: it may be a P2, and its mode is not to be lost in the meantime. */
+    if (at == MODE_MUSIC && myBoard != BD_NONE && !isP2()) return "Music mode needs the P2's microphone, which this board does not have";
     mode = at;
   }
   if (!doc["music"]["sensitivity"].isNull()) {
@@ -651,6 +664,9 @@ static void pruneLooks(JsonDocument &doc) {
 static void saveConfigNow() {
   JsonDocument doc;
   configToJson(doc);
+  /* configToJson gives the page the settings this board has; the store also keeps the ones it was given for another. */
+  if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
+  if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
   pruneLooks(doc);
   String text;
   serializeJson(doc, text);
@@ -2376,11 +2392,43 @@ static bool imageFits(const char *id) {
 }
 
 static const char *boardHowText() {
-  if (!strcmp(boardHow, "stock")) return "named by the stock firmware in the other slot";
-  if (!strcmp(boardHow, "panda")) return "carried over from the Panda State this was installed over";
-  if (!strcmp(boardHow, "owner")) return "chosen by the owner";
-  return myBoard == BD_NONE ? "nothing on the bar says which, so the lights are off until the owner does" : "known from an earlier start";
+  if (myBoardHow == HOW_STOCK) return "named by the stock firmware in the other slot";
+  if (myBoardHow == HOW_PANDA) return "carried over from the Panda State this was installed over";
+  if (myBoardHow == HOW_OWNER) return "chosen by the owner";
+  return "nothing on the bar says which, so the lights are off until the owner does";
 }
+
+/* The board and what said so, as one byte under one key: a single entry in a settings store that some bars have had
+   full. The numbers are the enums' own, so those keep their order. */
+static bool boardSave(uint8_t is, uint8_t how) {
+  return prefs.putUChar("bd", is | how << 4) == 1;
+}
+
+/* Panda State before 0.7.14 said nothing in its image about the board it was built for. Every image of those
+   versions is known, though, and each carries the hash of its own build in its description: the first four bytes
+   of each are listed here, by board, so a bar updating straight from one of them still knows what it is.
+   (Written out by a script from the release files; 0.5.2 to 0.7.13.) */
+struct OldBuild { uint8_t hash[4]; uint8_t board; };
+static const OldBuild OLD_BUILDS[] = {
+  {{0xa8, 0xfb, 0x70, 0x29}, BD_P2}, {{0xfe, 0xdd, 0xda, 0x8c}, BD_P2}, {{0xcf, 0x57, 0xf7, 0x9e}, BD_P2}, {{0xcb, 0x9b, 0x95, 0x8f}, BD_P2},
+  {{0x73, 0x14, 0x06, 0xe3}, BD_P2}, {{0xce, 0x21, 0xba, 0x4d}, BD_P2}, {{0x03, 0x0a, 0xc6, 0xbf}, BD_P2}, {{0x9b, 0x87, 0xe4, 0xaa}, BD_P2},
+  {{0xbf, 0xcb, 0xa8, 0x12}, BD_P2}, {{0xed, 0x59, 0x2a, 0x63}, BD_P2}, {{0xf0, 0x6e, 0x55, 0x5a}, BD_P2}, {{0x0c, 0x98, 0x8f, 0x22}, BD_P2},
+  {{0x3d, 0x9e, 0xad, 0x05}, BD_P2}, {{0xf9, 0x0f, 0xf0, 0xf3}, BD_P2}, {{0x89, 0xe7, 0xf6, 0xe0}, BD_P2}, {{0xb3, 0xab, 0xc7, 0x1b}, BD_P2},
+  {{0x16, 0xc9, 0x46, 0xfe}, BD_P2}, {{0x8f, 0xef, 0x0b, 0x1f}, BD_P2}, {{0x48, 0x3b, 0xd9, 0xa4}, BD_P2}, {{0xc6, 0xa5, 0x7d, 0x46}, BD_P2},
+  {{0x69, 0x46, 0x7f, 0x1a}, BD_P2},
+  {{0xcb, 0x5d, 0x91, 0x3b}, BD_STATUS}, {{0xf2, 0x18, 0xbd, 0xef}, BD_STATUS}, {{0xce, 0x16, 0x05, 0x01}, BD_STATUS}, {{0x03, 0xfd, 0x9a, 0x39}, BD_STATUS},
+  {{0x0a, 0x65, 0xe4, 0xfd}, BD_STATUS}, {{0xe2, 0x1c, 0x05, 0x17}, BD_STATUS}, {{0x2e, 0x3c, 0x76, 0x84}, BD_STATUS}, {{0xb7, 0x69, 0x2e, 0x5f}, BD_STATUS},
+  {{0xf2, 0xcd, 0x38, 0xab}, BD_STATUS}, {{0xb5, 0xa2, 0x07, 0x77}, BD_STATUS}, {{0xa1, 0x1e, 0x2e, 0x17}, BD_STATUS}, {{0x38, 0x59, 0x90, 0x70}, BD_STATUS},
+  {{0x62, 0x03, 0x62, 0x8f}, BD_STATUS},
+  {{0xe7, 0xc9, 0xda, 0x61}, BD_LUX}, {{0xde, 0x41, 0x59, 0xfe}, BD_LUX}, {{0x2a, 0xe5, 0x11, 0x1d}, BD_LUX}, {{0x0e, 0xdf, 0xfe, 0x4b}, BD_LUX},
+  {{0xd1, 0xdd, 0x99, 0x4f}, BD_LUX}, {{0x9b, 0xb1, 0x2c, 0xf4}, BD_LUX}, {{0x50, 0xa1, 0x3e, 0x97}, BD_LUX}, {{0xc2, 0xfd, 0xed, 0xae}, BD_LUX},
+  {{0xe4, 0x52, 0xf3, 0x8c}, BD_LUX}, {{0x30, 0x85, 0x40, 0x84}, BD_LUX}, {{0xf0, 0x8d, 0x74, 0x27}, BD_LUX}, {{0x5b, 0xd3, 0xee, 0xbf}, BD_LUX},
+  {{0x20, 0x64, 0x52, 0x56}, BD_LUX},
+  {{0xae, 0xf9, 0x32, 0x37}, BD_RGB}, {{0xa3, 0xd0, 0x1b, 0x0f}, BD_RGB}, {{0xcc, 0x48, 0xcd, 0x2e}, BD_RGB}, {{0xb3, 0x35, 0x42, 0x9c}, BD_RGB},
+  {{0x8e, 0x47, 0xc2, 0xe6}, BD_RGB}, {{0x19, 0x17, 0x84, 0x56}, BD_RGB}, {{0x47, 0xf0, 0xed, 0xcc}, BD_RGB}, {{0x5c, 0x2f, 0xba, 0x85}, BD_RGB},
+  {{0xad, 0xab, 0x4e, 0xd1}, BD_RGB}, {{0xbd, 0x95, 0x72, 0xc6}, BD_RGB}, {{0x32, 0x7f, 0xf8, 0x23}, BD_RGB}, {{0xcc, 0x0e, 0x2d, 0x43}, BD_RGB},
+  {{0x0b, 0x7e, 0x00, 0x84}, BD_RGB},
+};
 
 /* Which board this is. Settled once and kept in the settings store, where a reset of the settings leaves it:
  *   - the other slot holds BTT's own firmware, which names its board: so on the first start after an install from stock;
@@ -2393,11 +2441,13 @@ static const char *boardHowText() {
  * of a board that is not the one assumed is exactly what is not known.
  */
 static void boardBegin() {
-  static char how[8];
-  int found = boardFind(prefs.getString("board", "").c_str());
-  if (found != BD_NONE) {
-    strlcpy(how, prefs.getString("boardhow", "").c_str(), sizeof how);
+  const uint8_t kept = prefs.getUChar("bd", 0);
+  int found = kept & 15, how = kept >> 4;
+  if (found > BD_NONE && found < BD_COUNT && how > HOW_NONE && how < HOW_COUNT) {
+    boardSaved = true;
   } else {
+    found = BD_NONE;
+    how = HOW_NONE;
     const esp_partition_t *part;
     esp_app_desc_t desc;
     if (otherSlot(part, desc)) {
@@ -2405,22 +2455,30 @@ static void boardBegin() {
       otherSlotTag(part, id, sizeof id, build, sizeof build);
       if (id[0]) {
         found = boardFind(id);   // "all", an image like this one, says nothing
-        strcpy(how, "panda");
+        how = HOW_PANDA;
       } else {
         for (int i = BD_NONE + 1; i < BD_COUNT; i++) {
-          if (!strncmp(desc.project_name, BOARDS[i].stock, sizeof desc.project_name)) { found = i; strcpy(how, "stock"); }
+          if (!strncmp(desc.project_name, BOARDS[i].stock, sizeof desc.project_name)) { found = i; how = HOW_STOCK; }
+        }
+        if (found == BD_NONE) {
+          for (const OldBuild &old : OLD_BUILDS) {
+            if (!memcmp(desc.app_elf_sha256, old.hash, sizeof old.hash)) { found = old.board; how = HOW_PANDA; }
+          }
         }
       }
     }
-    if (found == BD_NONE) how[0] = 0;
-    else { prefs.putString("board", BOARDS[found].id); prefs.putString("boardhow", how); }
+    if (found == BD_NONE) how = HOW_NONE;
+    else boardSaved = boardSave(found, how);
   }
   myBoard = found;
-  boardHow = how;
+  myBoardHow = how;
+  boardHow = HOW_NAMES[how];
   if (isRgb()) strcpy(order, "RGB");
   if (isLux()) stripLength = 16;
   strlcpy(hostName, boardHost(), sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
+  /* Worked out again from the other slot at every start until it can be kept, and that slot is written over by the next update. */
+  if (found != BD_NONE && !boardSaved) logLine("Board: could not be kept, the settings store is full");
 }
 
 /* Hand the bar to the firmware in the other slot. Returns only if there is nothing bootable there. */
@@ -2986,7 +3044,9 @@ static void handleAp() {
   if (!doc["ssid"].isNull()) {
     const String ssid = doc["ssid"] | "";
     if (!ssid.length() || ssid.length() > 32) return sendResult(false, "The hotspot's name is 1-32 characters");
-    prefs.putString("apssid", ssid);
+    /* The page sends the name with every save. The board's own is not stored, so it stays the board's own: stored while
+       the board was unknown, it would have stayed "PandaState-Setup" on a P2 after the board was set. */
+    if (ssid == BOARDS[myBoard].apSsid) prefs.remove("apssid"); else prefs.putString("apssid", ssid);
   }
   if (!doc["password"].isNull()) {
     const String pass = doc["password"] | "";
@@ -3133,10 +3193,10 @@ static void handleFactory() {
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
   /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
-  const String is = prefs.getString("board", ""), how = prefs.getString("boardhow", "");
+  const uint8_t is = prefs.getUChar("bd", 0);
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
-  if (is.length()) { prefs.putString("board", is); prefs.putString("boardhow", how); }
+  if (is) prefs.putUChar("bd", is);
   sendResult(true, "Settings cleared. Restarting.");
   delay(500);
   ESP.restart();
@@ -3150,14 +3210,18 @@ static void handleBoard() {
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
   if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux or rgb");
-  if (to == myBoard) return sendResult(true, "That is what it is set as already");
-  if (prefs.putString("board", BOARDS[to].id) != strlen(BOARDS[to].id)) return sendResult(false, "That could not be saved: the settings store is full");
-  prefs.putString("boardhow", "owner");
+  if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
+  if (!boardSave(to, HOW_OWNER)) return sendResult(false, "That could not be saved: the settings store is full");
   logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, boardName());
   memset(frame, 0, sizeof frame);
   outShow();   // dark on the pins it has been using, before they stop being the lights
-  /* The two settings whose starting value depends on the board follow it, unless the owner has moved them. */
-  const bool orderAsBuilt = !strcmp(order, isRgb() ? "RGB" : "GRB"), lengthAsBuilt = stripLength == (isLux() ? 16 : 25);
+  /* The two settings whose starting value depends on the board follow it, unless the owner has moved them. From a
+     known board that is told by the value: one still at that board's starting value was never chosen. From an unknown
+     one there is no such value to compare with, and what the store holds is what this bar ran with on the firmware it
+     had before, which was built for it: that is kept, and only a setting the store never held takes the new start. */
+  const bool known = myBoard != BD_NONE;
+  const bool orderAsBuilt = known ? !strcmp(order, isRgb() ? "RGB" : "GRB") : !orderGiven;
+  const bool lengthAsBuilt = known ? stripLength == (isLux() ? 16 : 25) : !stripLengthGiven;
   myBoard = to;   // nothing draws between here and the restart: this is the loop's own task
   if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
   if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
@@ -5066,7 +5130,8 @@ void setup() {
 #ifdef BOARD_TEST
   /* Only in a build made with -DBOARD_TEST, never in a release: forgets which board this is, so the next start works it out afresh. */
   server.on("/api/boardtest", HTTP_POST, []() {
-    prefs.remove("board");
+    prefs.remove("bd");
+    prefs.remove("board");      // as the first test builds kept it
     prefs.remove("boardhow");
     sendResult(true, "Forgotten. Restarting.");
     delay(500);
@@ -5110,7 +5175,7 @@ void setup() {
    bar's address changes (DHCP, another network) or the owner renames it. */
 static void keepOtherNames(bool force = false) {
   static uint32_t had = 0;
-  static char added[2][33] = {"", ""};
+  static char added[BD_COUNT][33];
   const IPAddress ip = WiFi.status() == WL_CONNECTED ? WiFi.localIP() : IPAddress();
   if ((uint32_t)ip == had && !force) return;
   for (auto &name : added) if (name[0]) { mdns_delegate_hostname_remove(name); name[0] = 0; }
@@ -5120,8 +5185,14 @@ static void keepOtherNames(bool force = false) {
   addr.addr.type = ESP_IPADDR_TYPE_V4;
   addr.addr.u_addr.ip4.addr = had;
   addr.next = nullptr;
-  const char *others[2] = {boardHost(), "pandastatus"};
-  for (int i = 0; i < 2; i++) {
+  /* A bar that does not know its board answers to every board's stock name: its owner knows it by one of them, and
+     that is when they need its page, to say which it is. */
+  const char *others[BD_COUNT];
+  int count = 0;
+  if (myBoard == BD_NONE) for (int i = BD_NONE + 1; i < BD_COUNT; i++) others[count++] = BOARDS[i].host;
+  else others[count++] = boardHost();
+  others[count++] = "pandastatus";
+  for (int i = 0; i < count; i++) {
     // mDNS names ignore case, so the owner's own name standing in for one of these is not added twice.
     if (strcasecmp(others[i], hostName) == 0) continue;
     if (mdns_delegate_hostname_add(others[i], &addr) == ESP_OK) strlcpy(added[i], others[i], sizeof added[i]);

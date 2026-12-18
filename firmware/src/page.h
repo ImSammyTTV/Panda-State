@@ -145,7 +145,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
   <div class="kick">On the bar now</div>
   <div class="big" id="state">…</div>
   <div class="sub" id="said"></div>
-  <div class="line" id="boardask" hidden><span class="grow">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" data-go="fold-fw">Choose the board</button></div>
+  <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" data-go="fold-fw">Choose the board</button></div>
   <div class="bar" id="bar"></div>
   <div class="line"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><label>Mode</label><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button>
@@ -312,7 +312,10 @@ function build(s){
 
   const p2=s.board==='p2'; $('moderow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
-  $('boardhint').textContent=s.board?({stock:'The stock firmware in the other slot named it.',panda:'Carried over from the Panda State this was installed over.',owner:'Set here.'}[s.boardHow]||'')+' The same firmware file runs on every board, so this is what decides which pins are the lights. Change it only if the lights do not work.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
+  /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
+  const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
+  $('boardasktext').textContent=alien?'The firmware this was installed over calls itself "'+alien+'", which is not a board Panda State is made for. Its lights are left alone.':'This bar could not tell which Panda board it is, so its lights are off until you say.';
+  $('boardhint').textContent=s.board?({stock:'The stock firmware in the other slot named it.',panda:'Carried over from the Panda State this was installed over.',owner:'Set here.'}[s.boardHow]||'')+' The same firmware file runs on every board, so this is what decides which pins are the lights. Change it only if the lights do not work.':alien?'Panda State is made for the four boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
