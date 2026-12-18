@@ -597,7 +597,7 @@ def status():
     return {
         'firmware': 'panda', 'version': VERSION, 'build': VERSION + ' (virtual bar)', 'uptime': int(time.time() - started),
         'resetReason': 'power on', 'nvs': {'used': 100, 'free': 278, 'total': 378, 'lastSaveOk': True},
-        'heap': 90000, 'heapBlock': 70000, 'ip': my_ip(), 'hostname': bar['name'], 'hostnameDefault': 'PandaStatusP2',
+        'heap': 90000, 'heapBlock': 70000, 'ip': my_ip(), 'hostname': bar['name'], 'hostnameDefault': 'pandastate',
         'rssi': -55, 'setupNetwork': False, 'wifiName': 'Virtual network', 'wifiConnected': True,
         'ap': {'up': False, 'always': False, 'ssid': 'PandaP2-Setup', 'ip': '192.168.4.1', 'clients': 0, 'defaultPassword': ''},
         'onTrial': False, 'leds': LEDS, 'board': 'p2', 'boardName': 'Panda Status P2', 'boardHow': 'owner',
