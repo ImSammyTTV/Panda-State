@@ -1,107 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="Panda State: open firmware for BIQU's Panda light boards">
+  <style>
+    .led{fill:#ff3b30;animation:hue 5.5s linear infinite}
+    @keyframes hue{0%{fill:#ff3b30}14%{fill:#ff9500}28%{fill:#ffd60a}42%{fill:#34c759}57%{fill:#00c7be}71%{fill:#0a84ff}85%{fill:#bf5af2}100%{fill:#ff3b30}}
+    @media (prefers-reduced-motion:reduce){.led{animation:none;fill:#3BA3FF}}
+  </style>
   <defs>
-    <radialGradient id="glow" cx="50%" cy="22%" r="75%">
-      <stop offset="0" stop-color="#3ba3ff" stop-opacity=".18"/>
-      <stop offset="1" stop-color="#3ba3ff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="title" x1="0" x2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#c4e2ff"/>
-    </linearGradient>
-    <filter id="bloom" x="-20%" y="-200%" width="140%" height="500%">
-      <feGaussianBlur stdDeviation="14"/>
-    </filter>
-    <style>
-      .ring{fill:none;stroke:#fff;stroke-width:1.2;stroke-opacity:.07}
-      .rail{fill:#121318;stroke:#fff;stroke-opacity:.12;stroke-width:1.5}
-      .led{fill:#ff3b30;animation:hue 5.5s linear infinite}
-      @keyframes hue{
-        0%{fill:#ff3b30}14%{fill:#ff9500}28%{fill:#ffd60a}42%{fill:#34c759}
-        57%{fill:#00c7be}71%{fill:#0a84ff}85%{fill:#bf5af2}100%{fill:#ff3b30}}
-      .halo{opacity:.55}
-      .pill{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.16}
-      .pt{fill:#d6dae2}
-      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
-      @media (prefers-reduced-motion:reduce){.led{animation:none}}
-    </style>
+    <radialGradient id="glow" cx="50%" cy="72%" r="60%"><stop offset="0" stop-color="#3BA3FF" stop-opacity=".28"/><stop offset="1" stop-color="#3BA3FF" stop-opacity="0"/></radialGradient>
+    <filter id="bloom" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-
-  <rect width="1280" height="360" fill="#08090c"/>
-  <rect width="1280" height="360" fill="url(#glow)"/>
-
-  <g>
-    <circle class="ring" cx="640" cy="109" r="240"/>
-    <circle class="ring" cx="640" cy="109" r="420"/>
-    <circle class="ring" cx="640" cy="109" r="600"/>
-    <circle class="ring" cx="640" cy="109" r="780"/>
-  </g>
-
-  <!-- the bar: 25 LEDs, each a step behind the one before, so the colours flow along it -->
-  <rect class="rail" x="205" y="74" width="870" height="70" rx="20"/>
-  <g class="halo" filter="url(#bloom)">
-    <rect class="led" x="223" y="88" width="26" height="42" rx="8" style="animation-delay:0s"/>
-    <rect class="led" x="257" y="88" width="26" height="42" rx="8" style="animation-delay:-0.22s"/>
-    <rect class="led" x="291" y="88" width="26" height="42" rx="8" style="animation-delay:-0.44s"/>
-    <rect class="led" x="325" y="88" width="26" height="42" rx="8" style="animation-delay:-0.66s"/>
-    <rect class="led" x="359" y="88" width="26" height="42" rx="8" style="animation-delay:-0.88s"/>
-    <rect class="led" x="393" y="88" width="26" height="42" rx="8" style="animation-delay:-1.1s"/>
-    <rect class="led" x="427" y="88" width="26" height="42" rx="8" style="animation-delay:-1.32s"/>
-    <rect class="led" x="461" y="88" width="26" height="42" rx="8" style="animation-delay:-1.54s"/>
-    <rect class="led" x="495" y="88" width="26" height="42" rx="8" style="animation-delay:-1.76s"/>
-    <rect class="led" x="529" y="88" width="26" height="42" rx="8" style="animation-delay:-1.98s"/>
-    <rect class="led" x="563" y="88" width="26" height="42" rx="8" style="animation-delay:-2.2s"/>
-    <rect class="led" x="597" y="88" width="26" height="42" rx="8" style="animation-delay:-2.42s"/>
-    <rect class="led" x="631" y="88" width="26" height="42" rx="8" style="animation-delay:-2.64s"/>
-    <rect class="led" x="665" y="88" width="26" height="42" rx="8" style="animation-delay:-2.86s"/>
-    <rect class="led" x="699" y="88" width="26" height="42" rx="8" style="animation-delay:-3.08s"/>
-    <rect class="led" x="733" y="88" width="26" height="42" rx="8" style="animation-delay:-3.3s"/>
-    <rect class="led" x="767" y="88" width="26" height="42" rx="8" style="animation-delay:-3.52s"/>
-    <rect class="led" x="801" y="88" width="26" height="42" rx="8" style="animation-delay:-3.74s"/>
-    <rect class="led" x="835" y="88" width="26" height="42" rx="8" style="animation-delay:-3.96s"/>
-    <rect class="led" x="869" y="88" width="26" height="42" rx="8" style="animation-delay:-4.18s"/>
-    <rect class="led" x="903" y="88" width="26" height="42" rx="8" style="animation-delay:-4.4s"/>
-    <rect class="led" x="937" y="88" width="26" height="42" rx="8" style="animation-delay:-4.62s"/>
-    <rect class="led" x="971" y="88" width="26" height="42" rx="8" style="animation-delay:-4.84s"/>
-    <rect class="led" x="1005" y="88" width="26" height="42" rx="8" style="animation-delay:-5.06s"/>
-    <rect class="led" x="1039" y="88" width="26" height="42" rx="8" style="animation-delay:-5.28s"/>
-  </g>
-  <g>
-    <rect class="led" x="223" y="88" width="26" height="42" rx="8" style="animation-delay:0s"/>
-    <rect class="led" x="257" y="88" width="26" height="42" rx="8" style="animation-delay:-0.22s"/>
-    <rect class="led" x="291" y="88" width="26" height="42" rx="8" style="animation-delay:-0.44s"/>
-    <rect class="led" x="325" y="88" width="26" height="42" rx="8" style="animation-delay:-0.66s"/>
-    <rect class="led" x="359" y="88" width="26" height="42" rx="8" style="animation-delay:-0.88s"/>
-    <rect class="led" x="393" y="88" width="26" height="42" rx="8" style="animation-delay:-1.1s"/>
-    <rect class="led" x="427" y="88" width="26" height="42" rx="8" style="animation-delay:-1.32s"/>
-    <rect class="led" x="461" y="88" width="26" height="42" rx="8" style="animation-delay:-1.54s"/>
-    <rect class="led" x="495" y="88" width="26" height="42" rx="8" style="animation-delay:-1.76s"/>
-    <rect class="led" x="529" y="88" width="26" height="42" rx="8" style="animation-delay:-1.98s"/>
-    <rect class="led" x="563" y="88" width="26" height="42" rx="8" style="animation-delay:-2.2s"/>
-    <rect class="led" x="597" y="88" width="26" height="42" rx="8" style="animation-delay:-2.42s"/>
-    <rect class="led" x="631" y="88" width="26" height="42" rx="8" style="animation-delay:-2.64s"/>
-    <rect class="led" x="665" y="88" width="26" height="42" rx="8" style="animation-delay:-2.86s"/>
-    <rect class="led" x="699" y="88" width="26" height="42" rx="8" style="animation-delay:-3.08s"/>
-    <rect class="led" x="733" y="88" width="26" height="42" rx="8" style="animation-delay:-3.3s"/>
-    <rect class="led" x="767" y="88" width="26" height="42" rx="8" style="animation-delay:-3.52s"/>
-    <rect class="led" x="801" y="88" width="26" height="42" rx="8" style="animation-delay:-3.74s"/>
-    <rect class="led" x="835" y="88" width="26" height="42" rx="8" style="animation-delay:-3.96s"/>
-    <rect class="led" x="869" y="88" width="26" height="42" rx="8" style="animation-delay:-4.18s"/>
-    <rect class="led" x="903" y="88" width="26" height="42" rx="8" style="animation-delay:-4.4s"/>
-    <rect class="led" x="937" y="88" width="26" height="42" rx="8" style="animation-delay:-4.62s"/>
-    <rect class="led" x="971" y="88" width="26" height="42" rx="8" style="animation-delay:-4.84s"/>
-    <rect class="led" x="1005" y="88" width="26" height="42" rx="8" style="animation-delay:-5.06s"/>
-    <rect class="led" x="1039" y="88" width="26" height="42" rx="8" style="animation-delay:-5.28s"/>
-  </g>
-
-  <text x="640" y="222" text-anchor="middle" font-size="60" font-weight="700" letter-spacing="-1.5" fill="url(#title)">Panda State</text>
-  <text x="640" y="262" text-anchor="middle" font-size="21" fill="#9a9aa2">Open firmware for BIQU's Panda light boards · Bambu Lab and Klipper</text>
-
-  <g transform="translate(640 312)" font-size="14" font-weight="600">
-    <rect class="pill" x="-262" y="-16" width="164" height="30" rx="15"/>
-    <text class="pt" x="-180" y="5" text-anchor="middle">One file, four boards</text>
-    <rect class="pill" x="-86" y="-16" width="128" height="30" rx="15"/>
-    <text class="pt" x="-22" y="5" text-anchor="middle">Guided set-up</text>
-    <rect class="pill" x="54" y="-16" width="208" height="30" rx="15"/>
-    <text class="pt" x="158" y="5" text-anchor="middle">A real cool-down, 32 effects</text>
-  </g>
+  <rect width="1280" height="360" rx="28" fill="#08090C"/>
+  <rect width="1280" height="360" rx="28" fill="url(#glow)"/>
+  <text x="640" y="118" text-anchor="middle" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="76" font-weight="700" fill="#F2F4F8" letter-spacing="-2">Panda State</text>
+  <text x="640" y="168" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="24" fill="#A9B2C1">Open firmware for BIQU's Panda light boards</text>
+  <rect x="150" y="214" width="980" height="74" rx="22" fill="#050608" stroke="#1E222B"/>
+  <rect class="led" x="168" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.00s"/>
+  <rect class="led" x="206" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.22s"/>
+  <rect class="led" x="244" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.44s"/>
+  <rect class="led" x="282" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.66s"/>
+  <rect class="led" x="320" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.88s"/>
+  <rect class="led" x="358" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-1.10s"/>
+  <rect class="led" x="396" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-1.32s"/>
+  <rect class="led" x="434" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-1.54s"/>
+  <rect class="led" x="472" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-1.76s"/>
+  <rect class="led" x="510" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-1.98s"/>
+  <rect class="led" x="548" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-2.20s"/>
+  <rect class="led" x="586" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-2.42s"/>
+  <rect class="led" x="624" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-2.64s"/>
+  <rect class="led" x="662" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-2.86s"/>
+  <rect class="led" x="700" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-3.08s"/>
+  <rect class="led" x="738" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-3.30s"/>
+  <rect class="led" x="776" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-3.52s"/>
+  <rect class="led" x="814" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-3.74s"/>
+  <rect class="led" x="852" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-3.96s"/>
+  <rect class="led" x="890" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.18s"/>
+  <rect class="led" x="928" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.40s"/>
+  <rect class="led" x="966" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.62s"/>
+  <rect class="led" x="1004" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.84s"/>
+  <rect class="led" x="1042" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.06s"/>
+  <rect class="led" x="1080" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.28s"/>
+  <text x="640" y="326" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#6B7382">PANDA STATUS P2 · PANDA STATUS · PANDA LUX RGB · PANDA RGB CONTROLLER</text>
 </svg>
