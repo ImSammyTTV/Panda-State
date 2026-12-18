@@ -45,6 +45,10 @@ jobs:
           # 0.7.32 and earlier look for when they update themselves: copies, checked to be.
           test -f "panda-state-$VERSION.bin" || { echo "Missing panda-state-$VERSION.bin"; exit 1; }
           grep -q "  panda-state-$VERSION.bin\$" SHA256SUMS.txt || { echo "No checksum listed for the image"; exit 1; }
+          # It says what it is near its start: the image for every board, at this version. A per-board build or a
+          # stale file does not; nor may it be one of the test builds, which carry calls no bar should have.
+          grep -aq "PANDA-STATE-IMAGE:all;$VERSION " "panda-state-$VERSION.bin" || { echo "panda-state-$VERSION.bin is not the image for every board at $VERSION"; exit 1; }
+          if grep -aqE "SIM case|/api/boardtest|/api/crashtest" "panda-state-$VERSION.bin"; then echo "panda-state-$VERSION.bin is a test build"; exit 1; fi
           for board in p2 status lux rgb; do
             test -f "panda-$board-custom-$VERSION.bin" || { echo "Missing panda-$board-custom-$VERSION.bin"; exit 1; }
             cmp -s "panda-state-$VERSION.bin" "panda-$board-custom-$VERSION.bin" || { echo "panda-$board-custom-$VERSION.bin is not a copy of the image"; exit 1; }
