@@ -66,7 +66,7 @@ def default_config():
             'paused': look('#FFB000', '#000000', 'breathe'), 'finished': look('#00FF40', '#000000', 'solid'),
             'cooling': look('#00A0FF', '#000000', 'fill'), 'ready': look('#00FF40', '#004010', 'gradient'),
             'error': look('#FF0000', '#000000', 'flash'), 'offline': look('#600060', '#000000', 'breathe'),
-            'preparing': look('#FF8000', '#000000', 'chase'), 'off': look('#000000', '#000000', 'solid'),
+            'preparing': look('#FF8000', '#000000', 'chase'),
         },
         'errorKinds': {'plate': {'colour': '#FF4FD8', 'effect': 'ripple', 'on': True},
                        'filament': {'colour': '#FF8A3D', 'effect': 'chase', 'on': True},
@@ -81,6 +81,7 @@ if os.path.exists(STATE_FILE):
         bar.update(json.load(open(STATE_FILE)))
     except (OSError, ValueError):
         pass
+bar['config'].get('states', {}).pop('off', None)   # a real bar has no look of its own for off: it is dark
 for m in bar['members']:
     m.update({'tellList': False, 'tellLook': False, 'fails': 0, 'retryAt': 0, 'seenAt': 0, 'why': ''})
 logs = []
@@ -119,7 +120,7 @@ def apply_config(change):
     """The bar's own checks, the ones that matter for trying it: anything else is taken."""
     if 'states' in change:
         for name, one in change['states'].items():
-            if name not in STATES:
+            if name not in STATES or name == 'off':
                 return 'Unknown state ' + name
             if isinstance(one, dict) and 'effect' in one and one['effect'] not in EFFECTS:
                 return 'Unknown effect ' + str(one['effect'])

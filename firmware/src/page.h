@@ -429,6 +429,25 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .adopts .line label{min-width:0;width:100%}
 #fold-addons>.sub{display:none}
 }
+/* The page's own colour picker (CP). On a phone it comes up from the bottom, over the tab bar. */
+.cpk{position:fixed;z-index:70;width:288px;padding:14px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}
+.cpk[hidden]{display:none}
+.cpsv{position:relative;height:160px;border-radius:12px;cursor:crosshair;touch-action:none}
+.cpsv i,.cphue i{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4);pointer-events:none}
+.cphue{position:relative;height:14px;border-radius:999px;cursor:pointer;touch-action:none;background:linear-gradient(to right,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00)}
+.cphue i{top:50%}
+.cprow{display:flex;align-items:center;gap:8px}
+.cpnow{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line)}
+.cpk input.cphex{flex:1;min-width:0;height:36px;border-radius:10px;font-variant-numeric:tabular-nums;font-weight:600;text-transform:uppercase;padding:0 10px}
+.cpeye{flex:none;width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:10px}
+.cpeye svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cpdone{flex:none;height:36px;padding:0 14px;border-radius:10px}
+.cpsws{display:grid;grid-template-columns:repeat(12,1fr);gap:6px}
+.cpsws button{aspect-ratio:1;height:auto;min-width:0;padding:0;border-radius:50%;border:1px solid rgba(var(--ink),.18)}
+.cpsws button[data-on]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+.cpk.sheet{left:0;right:0;bottom:0;top:auto;width:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.cpk.sheet .cpsv{height:190px}
+.cpk.sheet .cpsws{gap:8px}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
@@ -1317,4 +1336,46 @@ async function frameTick(){
   framing=false;
 }
 setInterval(frameTick,200);
+/* The page's own colour picker, in place of the browser's, which cannot be made to look like the page. The colour fields stay
+   <input type="color">: they keep the value, and get the same events as before, input while it moves and change once it is closed. */
+const CP=(()=>{
+  const SW=['#FF0000','#FF5A00','#FFB000','#FFE600','#7CFF6B','#00FF40','#00FFC8','#00C8FF','#3B6BFF','#8A2BFF','#FF4FD8','#FFFFFF'];
+  let el=null,inp=null,start='',H=0,S=1,V=1;
+  const hx=(n)=>Math.round(n).toString(16).padStart(2,'0');
+  const toHex=(h,s,v)=>{const f=(n)=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1));};return ('#'+hx(f(5)*255)+hx(f(3)*255)+hx(f(1)*255)).toUpperCase();};
+  const fromHex=(c)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255),hi=Math.max(r,g,b),d=hi-Math.min(r,g,b);
+    let h=0;if(d)h=hi===r?((g-b)/d+6)%6:hi===g?(b-r)/d+2:(r-g)/d+4;return [d?h/6:H,hi?d/hi:0,hi];};
+  const ok=(c)=>/^#[0-9a-fA-F]{6}$/.test(c);
+  function paint(){const c=toHex(H,S,V);
+    el.querySelector('.cpsv').style.background='linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,'+toHex(H,1,1)+')';
+    const t=el.querySelector('.cpsv i');t.style.left=S*100+'%';t.style.top=(1-V)*100+'%';t.style.background=c;
+    const u=el.querySelector('.cphue i');u.style.left=H*100+'%';u.style.background=toHex(H,1,1);
+    el.querySelector('.cpnow').style.background=c;const x=el.querySelector('.cphex');if(document.activeElement!==x)x.value=c;
+    el.querySelectorAll('.cpsws button').forEach(b=>b.toggleAttribute('data-on',b.dataset.c===c));}
+  function set(c){if(!inp)return;inp.value=c.toLowerCase();inp.dispatchEvent(new Event('input',{bubbles:true}));const f=inp.closest('.cf,.kc');const i=f&&f.querySelector('i');if(i)i.style.background=c;const h=f&&f.querySelector('.hx');if(h)h.textContent=c;}
+  function drag(area,fn){area.addEventListener('pointerdown',e=>{e.preventDefault();area.setPointerCapture(e.pointerId);const go=(ev)=>{const r=area.getBoundingClientRect();fn(Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)));paint();set(toHex(H,S,V));};
+    go(e);area.onpointermove=go;area.onpointerup=()=>{area.onpointermove=null;};});}
+  function build(){el=document.createElement('div');el.className='cpk';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Choose a colour');
+    el.innerHTML='<div class="cpsv"><i></i></div><div class="cphue"><i></i></div><div class="cprow"><span class="cpnow"></span><input type="text" class="cphex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Colour, as #RRGGBB">'
+      +(window.EyeDropper?'<button type="button" class="cpeye" aria-label="Pick a colour from the screen" title="Pick a colour from the screen"><svg viewBox="0 0 24 24"><path d="m14 7 3 3M5 19l1-4 9-9a2.1 2.1 0 0 1 3 3l-9 9-4 1z"/></svg></button>':'')
+      +'<button type="button" class="go cpdone">Done</button></div><div class="cpsws">'+SW.map(c=>'<button type="button" data-c="'+c+'" style="background:'+c+'" aria-label="'+c+'"></button>').join('')+'</div>';
+    document.body.appendChild(el);
+    drag(el.querySelector('.cpsv'),(x,y)=>{S=x;V=1-y;});drag(el.querySelector('.cphue'),(x)=>{H=Math.min(x,.999);});
+    el.querySelector('.cphex').oninput=(e)=>{let c=e.target.value.trim();if(c[0]!=='#')c='#'+c;if(ok(c)){[H,S,V]=fromHex(c.toUpperCase());paint();set(c.toUpperCase());}};
+    el.querySelector('.cpsws').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;[H,S,V]=fromHex(b.dataset.c);paint();set(b.dataset.c);};
+    el.querySelector('.cpdone').onclick=close;
+    const eye=el.querySelector('.cpeye');if(eye)eye.onclick=async()=>{try{const r=await new EyeDropper().open();[H,S,V]=fromHex(r.sRGBHex.toUpperCase());paint();set(toHex(H,S,V));}catch(e){}};
+    document.addEventListener('pointerdown',(e)=>{if(!el.hidden&&!el.contains(e.target)&&e.target!==inp)close();},true);
+    document.addEventListener('keydown',(e)=>{if(!el.hidden&&e.key==='Escape'){e.preventDefault();close();}});
+    window.addEventListener('resize',()=>{if(!el.hidden)place();});}
+  function place(){const field=inp.closest('.cf,.kc,label')||inp,r=field.getBoundingClientRect();
+    if(phone.matches){el.classList.add('sheet');el.style.left=el.style.top='';return;}
+    el.classList.remove('sheet');const w=el.offsetWidth,h=el.offsetHeight;
+    let x=Math.min(Math.max(12,r.left),innerWidth-w-12),y=r.bottom+8;if(y+h>innerHeight-12&&r.top-h-8>12)y=r.top-h-8;
+    el.style.left=x+'px';el.style.top=Math.max(12,Math.min(y,innerHeight-h-12))+'px';}
+  function open(i){if(!el)build();if(inp&&inp!==i)close();inp=i;start=(i.value||'#000000').toUpperCase();[H,S,V]=fromHex(start);el.hidden=false;paint();place();}
+  function close(){if(!el||el.hidden)return;el.hidden=true;const i=inp;inp=null;if(i&&i.value.toUpperCase()!==start)i.dispatchEvent(new Event('change',{bubbles:true}));if(i)i.focus({preventScroll:true});}
+  document.addEventListener('click',(e)=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='color'){e.preventDefault();if(el&&!el.hidden&&inp===t)close();else open(t);}},true);
+  return {open,close};
+})();
 </script></body></html>)HTML";
