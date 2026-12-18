@@ -461,6 +461,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 <details class="card" id="fold-ha">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><button class="swb" id="haon" role="switch" aria-checked="false" aria-label="Home Assistant"></button></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Let other apps set the state</b><span class="ds" id="ctrlsub">A dashboard or an automation sending the bar what to show. Off, the bar turns them away and follows the printer itself.</span></span><span class="swt"><input type="checkbox" id="ctrlon" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Broker</b><span>The MQTT broker your Home Assistant uses.</span></div>
   <div class="fields prf hab"><label class="f"><span class="fl">Address</span><input id="hahost" type="text" placeholder="e.g. 192.168.1.10" autocomplete="off"></label><label class="f"><span class="fl">Port</span><input id="haport" type="text" inputmode="numeric" placeholder="1883"></label>
     <label class="f"><span class="fl">User name</span><input id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></label><label class="f"><span class="fl">Password</span><input id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"></label><label class="f"><span class="fl">Discovery prefix</span><input id="haprefix" type="text" placeholder="homeassistant"></label></div>
@@ -995,9 +996,11 @@ $('factory').onclick=()=>ask({title:'Reset all settings?',sub:'Clears everything
 function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
 $('prtype').onchange=showPrType;
 let haOn=false;
+function paintCtrl(s){if(Date.now()-busy>3000)$('ctrlon').checked=s.config.controllers!==false;$('ctrlsub').textContent='A dashboard or an automation sending the bar what to show'+(s.config.controllers!==false&&s.source==='controller'?' (one is, right now)':'')+'. Off, the bar turns them away and follows the printer itself.';}
 function paintHa(){$('haon').setAttribute('aria-checked',haOn?'true':'false');}
 async function saveHa(){busy=Date.now();const body={on:haOn,host:$('hahost').value.trim(),port:+($('haport').value||1883),user:$('hauser').value.trim(),prefix:$('haprefix').value.trim()||'homeassistant'};if($('hapass').value)body.password=$('hapass').value;
   const r=await post('/api/ha',body);$('hamsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('hapass').value='';else{haOn=last&&last.homeAssistant?last.homeAssistant.on:false;paintHa();}}
+$('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onclick=()=>{haOn=!haOn;paintHa();saveHa();};
 $('hasave').onclick=saveHa;
 $('stripsave').onclick=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
@@ -1111,6 +1114,7 @@ async function tick(){
     const h='http://'+s.hostname+'.local';if(Date.now()-busy>5000)$('hosthint').innerHTML='<a href="'+h+'">'+h+'</a>'+(s.hostname!==s.hostnameDefault?' · empty and Save puts back '+s.hostnameDefault:'');}
   $('fwsum').textContent=$('updtitle').textContent;
   const h=s.homeAssistant;
+  paintCtrl(s);
   $('hatitle').textContent=!h.on?'Off':h.connected?'Connected to '+h.host:'Not connected'+(h.error?': '+h.error:'');
   $('hasub').textContent=h.on?(h.connected?'Discovery prefix '+h.prefix+' · device topics under '+h.topic+(h.manual?' · Home Assistant has the light':''):'Broker '+h.host+':'+h.port):'Turn on, give the broker address (and user and password if it has them), and the bar appears under MQTT devices.';
   $('hasum').textContent=$('hatitle').textContent;

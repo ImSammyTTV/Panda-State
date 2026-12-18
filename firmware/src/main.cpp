@@ -411,6 +411,8 @@ static bool orderGiven = false, stripLengthGiven = false, splitGiven = false;
 static bool reversed = false;
 /* Whether the LEDs an effect leaves unlit (past a fill's edge, a breath's low point, a flash's off half) keep a faint glow, or go fully dark. */
 static bool glow = false;
+/* Whether other apps (a dashboard, an automation) may set the state, over HTTP or MQTT. Off, the bar turns them away and follows the printer itself. */
+static bool controllers = true;
 /* After a print, back to idle as soon as the printer's door is opened (printers with a door sensor): the print has been seen to, whatever the cool-down says. */
 static bool doorEndsFinish = false;
 static bool pauseError = false;   // a print the printer paused for a problem shows as "error", not "paused" (off unless the owner ticks it)
@@ -522,6 +524,7 @@ static void configToJson(JsonDocument &doc) {
   doc["order"] = order;
   doc["reversed"] = reversed;
   doc["glow"] = glow;
+  doc["controllers"] = controllers;
   doc["doorEndsFinish"] = doorEndsFinish;
   doc["pauseError"] = pauseError;
   if (stripSettable()) doc["stripLength"] = stripLength;
@@ -570,6 +573,7 @@ static const char *applyConfig(JsonVariantConst doc) {
   }
   if (!doc["reversed"].isNull()) reversed = doc["reversed"].as<bool>();
   if (!doc["glow"].isNull()) glow = doc["glow"].as<bool>();
+  if (!doc["controllers"].isNull()) { controllers = doc["controllers"].as<bool>(); if (!controllers) everPushed = false; }   // switched off, whatever one last said stops at once
   if (!doc["doorEndsFinish"].isNull()) doorEndsFinish = doc["doorEndsFinish"].as<bool>();
   if (!doc["pauseError"].isNull()) pauseError = doc["pauseError"].as<bool>();
   /* Taken on any board, and used by the ones that have such a thing (outShow). Only those turn a bad one away:
@@ -2929,6 +2933,7 @@ static void handleStatus() {
 
 /* What a controller sends every few seconds, over HTTP or MQTT: {"state":"printing","progress":42}. */
 static const char *applyPushedState(JsonVariantConst doc) {
+  if (!controllers) return "Other apps setting the state is switched off on the bar";
   int at = findName(ST_NAMES, ST_COUNT, doc["state"].as<const char *>());
   if (at < 0 || at == ST_OFFLINE) return "Unknown state";
   current = (State)at;
@@ -3096,7 +3101,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
