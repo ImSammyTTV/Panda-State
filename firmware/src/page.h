@@ -393,18 +393,18 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .spin{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid rgba(var(--ink),.18);border-top-color:var(--text);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:560px){.netempty{flex-wrap:wrap}.netempty button{width:100%;height:44px}.netlist .rows{max-height:none}}
 /* Other bars. */
-.grrow{cursor:default}.grrow .nm b{font-size:14.5px}.grrow button{flex:none;height:34px;padding:0 14px;border-radius:10px;font-weight:600}
-.grtag{flex:none;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;background:rgba(53,208,127,.14);color:#5FE39C}
+.grrow{cursor:default}.grrow .nm b{font-size:14.5px}.grrow button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}
+.grtag{flex:none;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;background:rgba(53,208,127,.14);color:#5FE39C}
 .grtag.wait{background:rgba(255,200,61,.14);color:#FFC83D}
 #grmembers:empty{display:none}#grmembers{margin-top:12px}
 #fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
 /* What linking shares, as rows like the rest of Settings, with Unlink as the last row. */
-.grshare .srow2>button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}#grmsg:empty{display:none}
+.grshare .srow2>button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}#grmsg:empty{display:none}
 /* On a phone a box beside its button takes what room is left, so the button stays inside the card. */
 /* A password box shares its row with the button that saves the form (Save and join, the hotspot's Save), so no row is left holding only a button. */
 .setrows .inb>input[type=password],.setrows .inb>input[type=text]{width:220px;max-width:none}
 /* Unpair belongs to the printer, so it sits on the printer's own card. */
-.prcard>button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}
+.prcard>button,#prfound .srow2>button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}
 /* A heading that follows a list keeps clear of it. */
 .klist+.lkhead,.klist+.msg+.lkhead,#fold-printer .klist+.lkhead{margin-top:22px}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
@@ -480,7 +480,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 #schrows.off .dep{opacity:.45}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
-.setrows .inb button{flex:none;height:36px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
+.setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
 @media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
 .bar i,.pbar i{transition:background-color .22s linear,color .22s linear}
@@ -577,8 +577,9 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></div>
     <div class="grp" id="bbrow">
+    <div class="grp" id="prfound"></div>
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>Serial number</b></span><input aria-label="Serial number" id="prsn" type="text" autocomplete="off" spellcheck="false"></div>
+    <div class="srow2 stack"><span class="nm"><b>Serial number</b><span class="ds">Filled in when the bar hears the printer.</span></span><input aria-label="Serial number" id="prsn" type="text" autocomplete="off" spellcheck="false"></div>
     <div class="srow2 stack"><span class="nm"><b>Access code</b><span class="ds">Needed only to pair; the bar keeps it.</span></span><span class="inb"><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"><button class="go" id="pair">Pair</button></span></div>
     </div>
     <div class="grp" id="klrow" hidden>
@@ -599,6 +600,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="tt"><h2>Other bars</h2><span class="sum" id="grsum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="nm"><b id="grtitle"></b><span class="ds" id="grsub"></span></span></div>
   <div class="klist prsw" id="grmembers"></div>
+  <div class="klist prsw setrows" id="mirbox" style="margin-top:10px" hidden><div class="srow2"><span class="nm"><b>Mirror another bar</b><span class="ds" id="mirhint"></span></span><select id="mirror" aria-label="Mirror another bar"></select></div></div>
   <div class="lkhead" style="margin-top:22px"><b>Add a bar</b><span>It takes this bar's looks, then any change on one reaches them all.</span></div>
   <div class="netlist" id="barlist"><div class="netempty"><span class="nm"><b>Bars on this network</b><span class="ds">Bars running Panda State 1.0 or later.</span></span><button class="go" id="barscan">Find bars</button></div></div>
   <div class="klist prsw setrows">
@@ -867,6 +869,17 @@ async function saveSched(){busy=Date.now();const o=$('zone').selectedOptions[0];
 for(const id of ['schfrom','schto','schlvl','zone'])$(id).onchange=saveSched;
 /* The store is a folder on GitHub, read by this page (so it needs internet on the device showing the page, not on the bar). Using an add-on hands the bar its address; the bar fetches it from there each time it starts and keeps nothing else. */
 const STORE='https://raw.githubusercontent.com/ImSammyTTV/Panda-State/main/addons/store/';
+/* Bambu Lab printers the bar hears on the network, a row each: Use fills in the address and serial, so only the access
+   code is left to type. The paired printer is left out while it is where the bar has it. */
+let foundSig='';
+function showFound(s){
+  const p=s.printer||{},list=(s.printersFound||[]).filter(f=>!(p.paired&&f.serial===p.serial&&f.ip===p.ip));
+  const sig=JSON.stringify(list);if(sig===foundSig)return;foundSig=sig;
+  $('prfound').innerHTML=list.map((f,i)=>'<div class="srow2"><span class="nm"><b>'+esc(f.name||'Bambu Lab printer')+'</b><span class="ds">'+(p.paired&&f.serial===p.serial?'Your printer, now at ':'On your network at ')+esc(f.ip)+'</span></span><button data-i="'+i+'">Use</button></div>').join('');
+  for(const b of $('prfound').querySelectorAll('button'))b.onclick=()=>{const f=list[+b.dataset.i];$('prip').value=f.ip;$('prsn').value=f.serial;$('prcode').focus();};
+  const typing=[$('prip'),$('prsn')].includes(document.activeElement);
+  if(!p.paired&&list.length===1&&!$('prip').value&&!$('prsn').value&&!typing){$('prip').value=list[0].ip;$('prsn').value=list[0].serial;}
+}
 const esc=(t)=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ago=(n)=>n<60?n+' s':n<3600?Math.round(n/60)+' min':n<172800?Math.round(n/3600)+' h':Math.round(n/86400)+' days';
 let last=null;
@@ -1208,14 +1221,22 @@ function renderGroup(s){
   $('grsub').textContent=n?(behind.length?behind.length+' not caught up yet: '+behind.map(x=>x.name).join(', '):'All showing the same looks. A change on any of them reaches the others.'):'Link bars on other printers so they share one set of looks.';
   $('grsum').textContent=n?(n+1)+' bars linked'+(behind.length?' \u00b7 '+behind.length+' catching up':''):'Not linked';
   if($('sl-group'))$('sl-group').textContent=n?(n+1)+' bars':'Off';
-  const h=m.map(x=>'<div class="srow2 grrow"><span class="nm"><b>'+esc(x.name||x.id)+'</b><span class="ds">'+esc(x.ip)+(x.why?' \u00b7 '+esc(x.why):'')+'</span></span><span class="grtag'+(x.inStep?'':' wait')+'">'+(x.inStep?'In step':'Catching up')+'</span><button data-rm="'+esc(x.id)+'">Unlink</button></div>').join('');
+  const h=m.map(x=>'<div class="srow2 grrow"><span class="nm"><b>'+esc(x.name||x.id)+'</b><span class="ds">'+esc(x.ip)+(x.why?' \u00b7 '+esc(x.why):'')+'</span></span><span class="grtag'+(x.inStep?'':' wait')+'">'+(x.inStep?'In step':'Catching up')+'</span><button class="warnb" data-rm="'+esc(x.id)+'">Unlink</button></div>').join('');
   if(h!==$('grmembers').dataset.h){$('grmembers').dataset.h=h;$('grmembers').innerHTML=h;
     $('grmembers').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const x=m.find(y=>y.id===b.dataset.rm);ask({title:'Unlink '+(x?x.name:'this bar')+'?',sub:'It keeps the looks it has now, and stops taking changes from this group.',ok:'Unlink',warn:true,act:async()=>{const r=await post('/api/group',{remove:b.dataset.rm});if(!r.ok)throw new Error(r.message||'Not unlinked');}});});}
   $('grleavebox').hidden=!n;
+  /* Mirror: this bar shows one linked bar's lights, LED for LED. Each bar chooses for itself. */
+  $('mirbox').hidden=!n;
+  const mo='<option value="">No, its own lights</option>'+m.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.id)+'</option>').join('');
+  if(mo!==$('mirror').dataset.h){$('mirror').dataset.h=mo;$('mirror').innerHTML=mo;}
+  if(document.activeElement!==$('mirror')&&Date.now()-busy>2000)$('mirror').value=g.mirror||'';
+  const mx=m.find(x=>x.id===g.mirror);
+  $('mirhint').textContent=!g.mirror?'Show another linked bar\'s lights, LED for LED, instead of this one\'s own.':g.mirrorLive?'Showing '+(mx?mx.name:'that bar')+'\'s lights.':'Not reaching '+(mx?mx.name:'that bar')+', so it shows its own lights for now. Both need Panda State 1.0.';
   if(g.message&&Date.now()-busy>2000)$('grmsg').textContent=g.message;
   $('graddbtn').disabled=g.busy;
   if(Array.isArray(bars))drawBars(m);
 }
+$('mirror').onchange=async()=>{busy=Date.now();const r=await post('/api/mirror',{id:$('mirror').value});$('grmsg').textContent=r.ok?'':(r.message||'Not changed');};
 function drawBars(members){
   const L=$('barlist');
   if(bars==='busy'){L.innerHTML='<div class="netbusy"><i class="spin"></i>Looking for bars\u2026</div>';return;}
@@ -1350,6 +1371,7 @@ async function tick(){
   const sc=s.config.schedule;
   $('schedsum').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'Off';
   {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
+   showFound(s);
    $('prname').textContent=p.paired?nm:'No printer paired';$('prdot').dataset.s=!p.paired?'':p.connected?'ok':'bad';
    $('prline').textContent=!p.paired?'Pair one below and the bar follows its prints.':p.connected?'Connected at '+p.ip:'Paired with '+p.ip+', not connected'+(p.error?': '+p.error:'');
    const f=p.filament,tiles=p.paired&&p.connected?[['Printer says',st||'\u2014'],['Bed',p.bed!==undefined?Math.round(p.bed)+'\u00b0C':'\u2014'],['Filament',f?'<i style="background:'+esc(f.colour)+'"></i>'+esc(f.type||'Filament')+(f.loaded?'':', last used'):'None loaded'],['Address',esc(p.ip)]]:[];

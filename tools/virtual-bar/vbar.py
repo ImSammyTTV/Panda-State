@@ -544,6 +544,49 @@ def frame():
     return followed['frame'] if following() and followed['frame'] else painter.frame
 
 
+# ---------------------------------------------------------------- mirror, the sending side (as the firmware)
+# A linked bar that asks ("PSM1S", its id in 14, this bar's id in 14, to UDP port 21330) is sent every frame
+# ("PSM1F", this bar's id in 14, then R,G,B for each of the 25 LEDs) for five seconds after each ask. So a real bar
+# can be set to mirror this one.
+MIRROR_PORT = 21330
+
+
+def mirror_task():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(('', MIRROR_PORT))
+    s.settimeout(0.025)
+    wants, sent = {}, 0
+    me = args.id.encode()[:13].ljust(14, b'\0')
+    while True:
+        try:
+            data, addr = s.recvfrom(256)
+        except socket.timeout:
+            data = None
+        except OSError:
+            data = None
+        if data and len(data) == 33 and data[:5] == b'PSM1S':
+            who = data[5:19].split(b'\0')[0].decode(errors='replace')
+            want = data[19:33].split(b'\0')[0].decode(errors='replace')
+            with lock:
+                linked = peer(who) is not None
+            if want == args.id and linked:
+                if addr not in wants:
+                    log('Mirror: %s asked for this bar\'s lights', who)
+                wants[addr] = time.time() + 5
+        now = time.time()
+        for a in [a for a, until in wants.items() if until < now]:
+            del wants[a]
+        if wants and now - sent >= 0.025:
+            sent = now
+            try:
+                pkt = b'PSM1F' + me + bytes.fromhex(frame())[:75].ljust(75, b'\0')
+                for a in wants:
+                    s.sendto(pkt, a)
+            except (OSError, ValueError):
+                pass
+
+
 # ---------------------------------------------------------------- following a linked bar
 # With "follow" set to a linked bar's id, this one shows what that bar shows: its strip, its state and its add-on, read from
 # it about four times a second, in place of its own pretend printer. Its own settings and the group go on as before.
@@ -1000,6 +1043,7 @@ if __name__ == '__main__':
     threading.Thread(target=group_task, daemon=True).start()
     threading.Thread(target=paint_task, daemon=True).start()
     threading.Thread(target=follow_task, daemon=True).start()
+    threading.Thread(target=mirror_task, daemon=True).start()
     pub = announce()
     log('Virtual bar %s (%s) at http://%s%s', bar['name'], args.id, my_ip(), '' if args.port == 80 else ':%d' % args.port)
     try:
