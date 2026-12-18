@@ -407,6 +407,53 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .prcard>button,#prfound .srow2>button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}
 /* A heading that follows a list keeps clear of it. */
 .klist+.lkhead,.klist+.msg+.lkhead,#fold-printer .klist+.lkhead{margin-top:22px}
+/* First set-up guide: a screen of its own over the page; a card on a computer, the whole width on a phone. */
+.su{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg);padding:28px 16px 48px}
+.su::before{content:"";position:fixed;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--c),transparent);opacity:.2;pointer-events:none}
+body.insu{overflow:hidden}
+.sutop{position:relative;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}.sutop>b{font-size:16px;font-weight:650}.sutop .sufirst{margin-left:auto;font-size:13px;color:var(--t2)}
+.sucard{position:relative;max-width:560px;margin:30px auto 0;padding:30px;border-radius:28px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}
+.suprog{display:flex;gap:6px}.suprog i{flex:1;height:4px;border-radius:2px;background:var(--line)}.suprog i.on{background:var(--c)}
+.sustep{font-size:12px;font-weight:600;color:var(--t2)}
+.sucard h1{margin:14px 0 0;font-size:32px;line-height:1.12;font-weight:650;letter-spacing:-.02em}
+.susub{margin:0 0 6px;font-size:15px;line-height:1.45;color:var(--t2)}
+.sunote{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}
+.sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}
+.sulink{height:44px;padding:0 8px;border:0;background:none;color:var(--t2);font-size:14px;font-weight:600}
+.sugo{height:50px;min-width:180px;margin-left:auto;padding:0 24px;border-radius:16px;font-size:16px;font-weight:650}
+.sucard .msg:empty{display:none}
+.suopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.suopt{min-height:60px;padding:0 16px;border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:14px;cursor:pointer}
+.suopt.sel{border-color:var(--c)}
+.suopt input[type=radio],.surad input[type=radio]{flex:none;width:20px;height:20px;margin:0;accent-color:var(--c)}
+.sn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sn b{font-size:15px;font-weight:600}.sn>span{font-size:13px;color:var(--t2)}
+.suwarn{margin-top:6px;padding:16px;border-radius:18px;background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.5);display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
+.suic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}.suic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.suwarn .suic{background:rgba(255,200,61,.16);color:#FFC83D}
+.suwt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:3px}.suwt em{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:#FFC83D}.suwt b{font-size:16px;font-weight:650}.suwt>span{font-size:13px;line-height:1.4;color:var(--t2)}
+.suwarn button{flex:1 1 130px;height:46px;border-radius:14px;border:0;background:#FFC83D;color:#08090C;font-size:15px;font-weight:650}
+.sulist{border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column}.sulist>*+*{border-top:1px solid var(--line)}
+.suok{padding:16px;display:flex;align-items:center;gap:14px}.suok .suic,.sugood .suic{background:rgba(53,208,127,.14);color:#35D07F}
+.suok .sn b{font-size:17px;font-weight:650}.sn .okt{color:#35D07F;font-weight:600}
+.surow{min-height:46px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}.surow>span{color:var(--t2)}
+.surad{min-height:52px;padding:0 16px;display:flex;align-items:center;gap:14px;cursor:pointer}
+.sunone{padding:16px;font-size:14px;color:var(--t2)}
+.sufld{display:flex;flex-direction:column;gap:6px;min-width:0}.sufld>span{font-size:13px;font-weight:600;color:var(--t2)}
+.sucard .sufld input{height:46px;border-radius:14px;padding:0 14px;font-size:15px}
+.sugrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.sugrid.port{grid-template-columns:110px minmax(0,1fr)}
+.suseg{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.suseg button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}.suseg button.on{background:var(--text);color:var(--bg)}
+.sugood{padding:14px 16px;border-radius:18px;background:rgba(53,208,127,.08);border:1px solid rgba(53,208,127,.45);display:flex;align-items:center;gap:14px}.sugood .suic{width:36px;height:36px}
+.sugood.bad{background:rgba(255,90,90,.08);border-color:rgba(255,90,90,.45)}.sugood.bad .suic{background:rgba(255,90,90,.14);color:#FF6B6B}
+.sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off)}
+.sulooks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
+.sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
+.sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
+.sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:600}
+.suchips{display:flex;flex-wrap:wrap;gap:6px}.suchips button{height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600}
+.subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
+@media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
 .barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
 @media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
@@ -488,7 +535,11 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 main{transition:opacity .25s}body.wait main{opacity:0}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-</head><body data-tab="bar" class="wait"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
+</head><body data-tab="bar" class="wait"><div class="su" id="su" hidden><div class="sutop"><b>Panda State</b><span class="chip" id="suver"></span><span class="sufirst">First set-up</span><button class="sulink" id="suskip">Skip set-up</button></div>
+<section class="sucard" role="dialog" aria-modal="true" aria-labelledby="sut"><div class="suprog" id="suprog" aria-hidden="true"></div><span class="sustep" id="sustep"></span>
+<h1 id="sut"></h1><p class="susub" id="susub"></p><div id="subody" style="display:flex;flex-direction:column;gap:12px"></div><p class="sunote" id="sunote"></p>
+<div class="msg" id="sumsg"></div><div class="sufoot"><button class="sulink" id="suback"></button><button class="go sugo" id="sunext"></button></div></section></div>
+<div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
@@ -675,6 +726,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw fwact">
     <div class="srow2"><span class="nm"><b>The firmware in the other slot</b><span class="ds">Restart into it, or save a copy of it to this device.</span></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
     <div class="srow2"><span class="nm"><b>Report</b><span class="ds">What the bar is doing and what went wrong lately. No passwords, codes or serial numbers.</span></span><span class="btns"><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button></span></div>
+    <div class="srow2"><span class="nm"><b>First set-up</b><span class="ds">The guide through board, Wi-Fi, printer and lights, from the start.</span></span><span class="btns"><button id="suagain">Run it again</button></span></div>
     <div class="srow2"><span class="nm"><b>Restart</b><span class="ds">Turns the bar off and on again. Nothing is lost.</span></span><span class="btns"><button id="reboot">Restart</button></span></div>
     <div class="srow2"><span class="nm"><b>Reset settings</b><span class="ds">Clears looks, add-ons, pairing and Wi-Fi, then starts again.</span></span><span class="btns"><button class="warnb" id="factory">Reset settings</button></span></div>
   </div>
@@ -1236,6 +1288,167 @@ function renderGroup(s){
   $('graddbtn').disabled=g.busy;
   if(Array.isArray(bars))drawBars(m);
 }
+/* ------------------------------------------------------------ First set-up guide
+   Opens by itself on a bar fresh from the stock firmware (the bar decides that once, on its first start), and again
+   from Firmware. Four steps: board, Wi-Fi, printer, lights. The bar keeps the step, so after it joins Wi-Fi the page,
+   opened again on that network, carries on where it was. Skip set-up, or the last step, closes it for good. */
+const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',kind:'',form:false,pairing:false,foundSig:'',look:''};
+const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels']};
+const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
+function suCheck(s){if(!s.setup||SU.closed)return;if(!s.setup.done&&!SU.open)suOpen(s.setup.step||1);if(SU.open)suLive(s);}
+function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(4,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').hidden=false;document.body.classList.add('insu');suDraw();}
+function suClose(){SU.open=false;SU.closed=true;$('su').hidden=true;document.body.classList.remove('insu');}
+function suGo(n){SU.step=n;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post('/api/setup',{step:n});suDraw();$('su').scrollTop=0;}
+$('suskip').onclick=async()=>{await post('/api/setup',{done:true});suClose();};
+function suSet(title,sub,body,note,back,next){
+  $('sut').textContent=title;$('susub').textContent=sub;$('subody').innerHTML=body;$('sunote').textContent=note||'';$('sunote').hidden=!note;
+  $('suback').textContent=back||'';$('suback').hidden=!back;$('suback').onclick=null;$('sunext').textContent=next;$('sunext').disabled=false;$('sunext').onclick=null;$('sumsg').textContent='';
+}
+function suDraw(){
+  const s=last||{},n=SU.step;
+  $('suver').textContent=s.version||'';
+  $('suprog').innerHTML=[1,2,3,4].map(i=>'<i'+(i<=n?' class="on"':'')+'></i>').join('');
+  $('sustep').textContent='Step '+n+' of 4 \u00b7 '+['Board','Wi-Fi','Printer','Lights'][n-1];
+  [suBoard,suWifi,suPrinter,suLights][n-1](s);
+}
+/* 1. Board: what the bar took itself for, to confirm or change; and, while the stock firmware is still in the other slot, a copy of it to keep. */
+function suBoard(s){
+  const pick=SU.board||s.board||'';
+  suSet(s.board?'Is this your board?':'Which board is this?',
+    s.board?'The bar worked this out from the firmware it replaced. Check it matches what you have, so the right lights are driven.':'The bar could not tell from the firmware it replaced. Pick the one you have, so the right lights are driven.',
+    '<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+d+'</span></span></label>').join('')+'</div>'
+    +(s.otherSlot&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the stock firmware</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
+    'Not sure? The name is printed on the board itself.','',pick&&pick!==s.board?'Set and restart':'Yes, that is it');
+  for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);};
+  if($('susave'))$('susave').onclick=()=>{location.href='/api/otherslot.bin';};
+  $('sunext').onclick=async()=>{
+    if(!pick){$('sumsg').textContent='Pick the board you have.';return;}
+    if(pick===s.board)return suGo(2);
+    $('sunext').disabled=true;
+    const r=await post('/api/board',{board:pick});
+    if(!r.ok){$('sumsg').textContent=r.message||'Not changed';$('sunext').disabled=false;return;}
+    await post('/api/setup',{step:2});SU.board='';boardShown=null;suGo(2);$('sumsg').textContent='The bar is restarting as a '+SUBOARDS[pick][0]+'. This page catches up when it is back.';
+  };
+}
+/* 2. Wi-Fi: the network the bar is on, to keep; or a list to join one from. */
+function suWifi(s){
+  if(s.wifiConnected&&!SU.wifiJoin){
+    suSet('Your Wi-Fi is already set','The bar is on this network. Nothing to type.',
+      '<div class="sulist"><div class="suok">'+SUTICK+'<span class="sn"><b>'+esc(s.wifiName||'Your network')+'</b><span class="okt">Connected</span></span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(s.rssi)?' class="on"':'')+'></i>').join('')+'</span></div>'
+      +'<div class="surow"><span>Signal</span><b>'+sigWord(s.rssi)+'</b></div><div class="surow"><span>Password</span><b>Saved on the bar, hidden</b></div></div>','','Use another','Keep this network');
+    $('suback').onclick=()=>{SU.wifiJoin=true;suDraw();};
+    $('sunext').onclick=()=>suGo(3);
+    return;
+  }
+  const host=(s.hostname||'pandastate')+'.local';
+  suSet('Join your Wi-Fi','Pick your network. It has to be a 2.4 GHz one; the bar cannot see 5 GHz networks.',
+    '<div class="sulist" id="sunets"></div><label class="sufld"><span>Password</span><input id="supw" type="password" placeholder="Your Wi-Fi password" autocomplete="off"></label>',
+    'The bar joins it. Put this device back on the same network and open '+host+', and the set-up carries on there.','Scan again','Join');
+  suNets();
+  if(!Array.isArray(SU.nets)&&SU.nets!=='busy')suScan(false);
+  $('suback').onclick=()=>suScan(true);
+  $('sunext').onclick=async()=>{
+    if(!SU.net){$('sumsg').textContent='Pick your network.';return;}
+    $('sunext').disabled=true;await post('/api/setup',{step:3});
+    const r=await post('/api/wifi',{ssid:SU.net,password:$('supw').value});
+    $('sumsg').textContent=r.message||(r.ok?'Joining it now.':'Not saved');if(!r.ok)$('sunext').disabled=false;
+  };
+}
+function suNets(){
+  const L=$('sunets');if(!L)return;
+  if(SU.nets==='busy'||SU.nets===null){L.innerHTML='<div class="sunone"><i class="spin"></i> Looking for networks\u2026</div>';return;}
+  if(SU.nets==='failed'||!SU.nets.length){L.innerHTML='<div class="sunone">'+(SU.nets==='failed'?'The scan did not finish. Try Scan again.':'No 2.4 GHz networks found. Try Scan again.')+'</div>';return;}
+  L.innerHTML=SU.nets.slice(0,8).map(n=>'<label class="surad"><input type="radio" name="sunet" value="'+esc(n.ssid)+'"'+(n.ssid===SU.net?' checked':'')+'><span class="sn"><b>'+esc(n.ssid)+'</b>'+(n.open?'<span>No password</span>':'')+'</span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span></label>').join('');
+  for(const r of document.getElementsByName('sunet'))r.onchange=()=>{SU.net=r.value;};
+}
+async function suScan(again){
+  SU.nets='busy';suNets();
+  for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
+    if(r.networks){const seen=new Set();SU.nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);suNets();return;}
+    await new Promise(z=>setTimeout(z,800));}
+  SU.nets='failed';suNets();
+}
+/* 3. Printer: the one the bar is paired with, to keep; or Bambu Lab (offering the printers it hears) or Klipper, with a check that it answers. */
+function suPrinter(s){
+  const p=s.printer||{};
+  if(p.paired&&!SU.form&&!SU.pairing){
+    const nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab printer');
+    suSet('Your printer is paired',p.connected?'The bar is following it. Nothing to type.':'The bar has it saved, but cannot reach it right now.',
+      '<div class="sugood'+(p.connected?'':' bad')+'">'+SUTICK+'<span class="sn"><b>'+esc(nm)+'</b><span>'+(p.connected?'Connected at ':'Saved at ')+esc(p.ip)+'</span></span></div>','','Use another','Keep this printer');
+    $('suback').onclick=()=>{SU.form=true;suDraw();};
+    $('sunext').onclick=()=>suGo(4);
+    return;
+  }
+  const k=SU.kind||(p.type==='klipper'?'klipper':'bambu');SU.kind=k;
+  const seg='<div class="suseg"><button data-k="bambu"'+(k==='bambu'?' class="on"':'')+'>Bambu Lab</button><button data-k="klipper"'+(k==='klipper'?' class="on"':'')+'>Klipper</button></div>';
+  if(k==='bambu'){
+    suSet('Pair your printer','The bar listens to the printer over your network. Nothing goes through the cloud.',
+      seg+'<div id="sufound"></div><label class="sufld"><span>Printer address</span><input id="suip" type="text" placeholder="192.168.1.50" autocomplete="off"></label>'
+      +'<div class="sugrid"><label class="sufld"><span>Serial number</span><input id="susn" type="text" placeholder="From the printer" autocomplete="off" spellcheck="false"></label><label class="sufld"><span>Access code</span><input id="sucode" type="password" placeholder="8 characters" autocomplete="off"></label></div><div id="suprres"></div>',
+      'All three are on the printer\u2019s screen, in its network settings. A printer the bar hears is offered above.','Skip for now','Pair');
+    SU.foundSig='';suFound(s);
+  }else{
+    suSet('Connect your printer','The bar asks Moonraker every two seconds how the print is going. Nothing goes through the cloud.',
+      seg+'<label class="sufld"><span>Moonraker address</span><input id="suip" type="text" placeholder="192.168.1.60" autocomplete="off"></label>'
+      +'<div class="sugrid port"><label class="sufld"><span>Port</span><input id="suport" type="text" inputmode="numeric" value="7125"></label><label class="sufld"><span>API key</span><input id="sukey" type="password" placeholder="Only if it asks for one" autocomplete="off"></label></div><div id="suprres"></div>',
+      'Most installs need no API key. If yours does, it is in your Klipper web page\u2019s settings.','Skip for now','Use this printer');
+  }
+  for(const b of document.querySelectorAll('.suseg button'))b.onclick=()=>{SU.kind=b.dataset.k;SU.pairing=false;suDraw();};
+  $('suback').onclick=()=>suGo(4);
+  $('sunext').onclick=async()=>{
+    $('sunext').disabled=true;
+    const body=k==='klipper'?{type:'klipper',host:$('suip').value.trim(),port:+($('suport').value||7125),key:$('sukey').value}:{ip:$('suip').value.trim(),serial:$('susn').value.trim(),code:$('sucode').value};
+    const r=await post('/api/printer',body);
+    if(!r.ok){$('sumsg').textContent=r.message||'Not saved';$('sunext').disabled=false;return;}
+    SU.pairing=true;SU.pairIp=body.ip||body.host;SU.pairAt=Date.now();$('suprres').innerHTML='<div class="sugood"><span class="suic" aria-hidden="true"><i class="spin"></i></span><span class="sn"><b>'+(k==='klipper'?'Asking Klipper\u2026':'Connecting to the printer\u2026')+'</b><span>This takes a few seconds.</span></span></div>';
+  };
+}
+/* The Bambu Lab printers the bar hears, offered to pick; drawn again only when that list changes, so what is typed stays. */
+function suFound(s){
+  const F=$('sufound');if(!F)return;
+  const list=s.printersFound||[],sig=JSON.stringify(list);if(sig===SU.foundSig)return;SU.foundSig=sig;
+  F.innerHTML=list.length?'<div class="sulist">'+list.map((f,i)=>'<label class="surad"><input type="radio" name="sufound" value="'+i+'"><span class="sn"><b>'+esc(f.name||'Bambu Lab printer')+'</b><span>On your network at '+esc(f.ip)+'</span></span></label>').join('')+'</div>':'';
+  for(const r of document.getElementsByName('sufound'))r.onchange=()=>{const f=list[+r.value];$('suip').value=f.ip;$('susn').value=f.serial;$('sucode').focus();};
+  if(list.length===1&&!$('suip').value&&!$('susn').value){const r=document.getElementsByName('sufound')[0];r.checked=true;$('suip').value=list[0].ip;$('susn').value=list[0].serial;}
+}
+/* What changes while a step is open: the printers heard, and whether the one just paired answers. */
+function suLive(s){
+  if(SU.step===3&&SU.kind==='bambu'&&!SU.pairing)suFound(s);
+  if(SU.step===3&&SU.pairing&&$('suprres')){
+    const p=s.printer||{};
+    /* The bar takes a moment to let the old printer go: only what it says about the one just entered, a few seconds on, counts. */
+    if(p.ip!==SU.pairIp||Date.now()-SU.pairAt<3000)return;
+    if(p.connected){
+      $('suprres').innerHTML='<div class="sugood">'+SUTICK+'<span class="sn"><b>Found it: '+esc(p.model||(p.type==='klipper'?'Klipper':'the printer'))+' is talking</b><span>'+(p.state?cap(p.state):'Connected')+(p.bed!==undefined?' \u00b7 bed '+Math.round(p.bed)+'\u00b0C':'')+'</span></span></div>';
+      $('sunext').textContent='Next';$('sunext').disabled=false;$('sunext').onclick=()=>suGo(4);
+    }else if(p.error){
+      $('suprres').innerHTML='<div class="sugood bad">'+SUTICK.replace('M4 10.5l4 4 8-9','M6 6l8 8M14 6l-8 8')+'<span class="sn"><b>Not answering yet</b><span>'+esc(p.error)+'</span></span></div>';
+      $('sunext').textContent='Try again';$('sunext').disabled=false;
+    }
+  }
+}
+/* 4. Lights: a ready-made look, the states to try, brightness, dark at night, and music where the bar has a microphone. */
+function suLights(s){
+  const c=s.config||{},sc=c.schedule||{},mic=s.mic&&s.mic.found;
+  suSet('Set the lights','Apply a look, or tap a state to try it. Change anything later on the main page.',
+    '<div class="sustrip" id="sustrip" aria-hidden="true">'+'<i></i>'.repeat(25)+'</div>'
+    +'<div class="sulooks">'+Object.entries(LOOKS).map(([nm,L])=>'<div class="sulook'+(nm===SU.look?' sel':'')+'"><span><b>'+nm+'</b><span class="sud" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(x=>'<i style="background:'+L[x]+'"></i>').join('')+'</span></span><button data-look="'+nm+'">'+(nm===SU.look?'Applied':'Apply')+'</button></div>').join('')+'</div>'
+    +'<div class="suchips" role="group" aria-label="Try a state">'+STATES.map(x=>'<button data-s="'+x+'">'+cap(x)+'</button>').join('')+'</div>'
+    +'<label class="subri"><span>Brightness</span><input id="subri" type="range" min="0" max="100" value="'+(c.brightness||0)+'"><b id="subriv">'+(c.brightness||0)+'%</b></label>'
+    +'<div class="suopts"><label class="suopt"><span class="sn"><b>Dark at night</b><span>'+esc(sc.from||'22:00')+' to '+esc(sc.to||'07:00')+'</span></span><span class="swt"><input type="checkbox" id="sudark" role="switch"'+(sc.enabled?' checked':'')+'><i></i></span></label>'
+    +(mic?'<label class="suopt"><span class="sn"><b>Dance to music</b><span>Uses the microphone on the bar</span></span><span class="swt"><input type="checkbox" id="sumusic" role="switch"'+(c.mode==='music'?' checked':'')+'><i></i></span></label>':'')+'</div>',
+    '','Skip for now','Looks good');
+  for(const b of document.querySelectorAll('.sulook button'))b.onclick=async()=>{await applyLook(b.dataset.look);SU.look=b.dataset.look;suLights(last||s);};
+  for(const b of document.querySelectorAll('.suchips button'))b.onclick=()=>post('/api/preview',{state:b.dataset.s,progress:60,seconds:8});
+  $('subri').oninput=()=>{$('subriv').textContent=$('subri').value+'%';};
+  $('subri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('subri').value});};
+  $('sudark').onchange=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:sc.from||'22:00',to:sc.to||'07:00',level:0}});};
+  if($('sumusic'))$('sumusic').onchange=()=>{busy=Date.now();post('/api/config',{mode:$('sumusic').checked?'music':'status'});};
+  const done=async()=>{await post('/api/setup',{done:true});suClose();showTab('bar');};
+  $('suback').onclick=done;$('sunext').onclick=done;
+}
+function SUSTRIP(hex){const S=$('sustrip');if(!S)return;[...S.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6);el.style.backgroundColor=c==='#000000'?'':c;});}
+$('suagain').onclick=async()=>{await post('/api/setup',{again:true});SU.closed=false;suOpen(1);};
 $('mirror').onchange=async()=>{busy=Date.now();const r=await post('/api/mirror',{id:$('mirror').value});$('grmsg').textContent=r.ok?'':(r.message||'Not changed');};
 function drawBars(members){
   const L=$('barlist');
@@ -1371,7 +1584,7 @@ async function tick(){
   const sc=s.config.schedule;
   $('schedsum').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'Off';
   {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
-   showFound(s);
+   showFound(s);suCheck(s);
    $('prname').textContent=p.paired?nm:'No printer paired';$('prdot').dataset.s=!p.paired?'':p.connected?'ok':'bad';
    $('prline').textContent=!p.paired?'Pair one below and the bar follows its prints.':p.connected?'Connected at '+p.ip:'Paired with '+p.ip+', not connected'+(p.error?': '+p.error:'');
    const f=p.filament,tiles=p.paired&&p.connected?[['Printer says',st||'\u2014'],['Bed',p.bed!==undefined?Math.round(p.bed)+'\u00b0C':'\u2014'],['Filament',f?'<i style="background:'+esc(f.colour)+'"></i>'+esc(f.type||'Filament')+(f.loaded?'':', last used'):'None loaded'],['Address',esc(p.ip)]]:[];
@@ -1442,7 +1655,7 @@ async function frameTick(){
   if(framing||document.hidden)return; framing=true;
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150){WALL(hex);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
+  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150){WALL(hex);if(SU.open)SUSTRIP(hex);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
   clearTimeout(giveUp);
   framing=false;
 }

@@ -2909,6 +2909,7 @@ static void handleStatus() {
   doc["source"] = haManual && source != SRC_PREVIEW ? "homeassistant" : SRC_NAMES[source];
   doc["lightOff"] = (bool)haOff;
   groupStatusJson(doc);
+  { JsonObject su = doc["setup"].to<JsonObject>(); su["done"] = prefs.getBool("setupdone", true); su["step"] = prefs.getUChar("setupstep", 1); }
   doc["said"] = ST_NAMES[current];
   doc["progress"] = fill;
   doc["previewing"] = source == SRC_PREVIEW;
@@ -3401,6 +3402,21 @@ static void mirrorLoop() {
   to.sin_family = AF_INET; to.sin_port = htons(MIRROR_PORT); to.sin_addr.s_addr = (uint32_t)addr;
   sendto(mirrorSock, ask, sizeof ask, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
 }
+/* POST /api/setup: the first set-up guide's place. {step:n} where it has got to (so it carries on there after the
+   bar joins Wi-Fi and the page is opened again on the new network), {done:true} finished or skipped, {again:true}
+   from the start. */
+static void handleSetup() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (doc["again"].as<bool>()) { prefs.putBool("setupdone", false); prefs.putUChar("setupstep", 1); }
+  else if (!doc["done"].isNull()) prefs.putBool("setupdone", doc["done"].as<bool>());
+  if (!doc["step"].isNull()) {
+    const int n = doc["step"].as<int>();
+    if (n < 1 || n > 9) return sendResult(false, "step is 1-9");
+    prefs.putUChar("setupstep", n);
+  }
+  sendResult(true);
+}
 /* POST /api/mirror {id}: show that linked bar's lights; "" for this bar's own. */
 static void handleMirror() {
   JsonDocument doc;
@@ -3736,6 +3752,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
 {"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
+{"call":"POST /api/setup","body":{"step":"1-9","done":"true or false","again":"true"},"does":"Where the first set-up guide has got to, or that it is finished; again starts it over"},
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
@@ -5812,6 +5829,11 @@ void setup() {
   }
   crashBegin();
   prefs.begin("panda", false);
+  /* The first set-up guide: decided once, on the first start of a version that has it, before anything below saves a
+     setting. A bar that has run Panda State before (its settings block, or a build it kept) is already set up and is
+     not shown the guide; one fresh from the stock firmware is. */
+  if (!prefs.isKey("setupdone"))
+    prefs.putBool("setupdone", prefs.isKey("cfgb") || prefs.isKey("cfg") || prefs.isKey("okbuild") || prefs.isKey("pset"));
   boardBegin();
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
   for (int i = 0; i < EK_COUNT; i++) kindDefaults[i] = kinds[i];
@@ -5946,6 +5968,7 @@ void setup() {
   server.on("/api/group/join", HTTP_POST, handleGroupJoin);
   server.on("/api/group/sync", HTTP_POST, handleGroupSync);
   server.on("/api/mirror", HTTP_POST, handleMirror);
+  server.on("/api/setup", HTTP_POST, handleSetup);
   server.on("/api/bars", HTTP_GET, handleBars);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
   server.onNotFound([]() { sendResult(false, "Not found"); });
