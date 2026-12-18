@@ -58,7 +58,7 @@
 #define FW_NAME "panda"
 #define FW_VERSION "1.0.0"
 /* Where new releases and the add-on store live. A release must carry a
-   panda-<board>-custom-<version>.bin for each board and a SHA256SUMS.txt that lists them. */
+   panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
 
 /* One source and one image for four BIQU boards, all ESP32-C3. Which of them

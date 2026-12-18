@@ -1,6 +1,6 @@
 **Panda State** 1.0.0
 
-On 0.6.2 or later, install it from the bar's own page: *Firmware → Check for updates → Install*. Your looks, Wi-Fi, printer pairing and add-ons are kept.
+Download `panda-state-1.0.0.bin` below and install it from the bar's own page with *Firmware → Install file*. Your looks, Wi-Fi, printer pairing and add-ons are kept. *Check for updates* on 0.7.32 and earlier says this release has no firmware file: it looks for a file named for its board, and 1.0 is one file for every board. From 1.0 on, *Check for updates* works again.
 
 ## A note from me
 
@@ -44,7 +44,6 @@ If something doesn't work, please [open an issue](https://github.com/ImSammyTTV/
 | File | |
 |---|---|
 | `panda-state-1.0.0.bin` | The firmware, for every board |
-| `panda-p2-custom-1.0.0.bin`, `panda-status-custom-1.0.0.bin`, `panda-lux-custom-1.0.0.bin`, `panda-rgb-custom-1.0.0.bin` | Copies of the same file, under the names bars on 0.7.32 and earlier look for when they update themselves. No need to download them. |
 | `SHA256SUMS.txt` | Checksums; the bar's own updater reads this file |
 
 ---
