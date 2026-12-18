@@ -450,8 +450,8 @@ body.insu{overflow:hidden}
 .sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
 .sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
-.sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:600}
-.suchips{display:flex;flex-wrap:wrap;gap:6px}.suchips button{height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600}
+.su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--c)}
+.suchips{display:flex;flex-wrap:wrap;gap:6px}.su .suchips button{height:34px;padding:0 13px 0 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
 @media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
@@ -1433,13 +1433,15 @@ function suLights(s){
   suSet('Set the lights','Apply a look, or tap a state to try it. Change anything later on the main page.',
     '<div class="sustrip" id="sustrip" aria-hidden="true">'+'<i></i>'.repeat(25)+'</div>'
     +'<div class="sulooks">'+Object.entries(LOOKS).map(([nm,L])=>'<div class="sulook'+(nm===SU.look?' sel':'')+'"><span><b>'+nm+'</b><span class="sud" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(x=>'<i style="background:'+L[x]+'"></i>').join('')+'</span></span><button data-look="'+nm+'">'+(nm===SU.look?'Applied':'Apply')+'</button></div>').join('')+'</div>'
-    +'<div class="suchips" role="group" aria-label="Try a state">'+STATES.map(x=>'<button data-s="'+x+'">'+cap(x)+'</button>').join('')+'</div>'
+    +'<div class="suchips" role="group" aria-label="Try a state">'+STATES.map(x=>'<button data-s="'+x+'"><i style="background:'+ROWS[x].colour.value+'"></i>'+cap(x)+'</button>').join('')+'</div>'
     +'<label class="subri"><span>Brightness</span><input id="subri" type="range" min="0" max="100" value="'+(c.brightness||0)+'"><b id="subriv">'+(c.brightness||0)+'%</b></label>'
     +'<div class="suopts"><label class="suopt"><span class="sn"><b>Dark at night</b><span>'+esc(sc.from||'22:00')+' to '+esc(sc.to||'07:00')+'</span></span><span class="swt"><input type="checkbox" id="sudark" role="switch"'+(sc.enabled?' checked':'')+'><i></i></span></label>'
     +(mic?'<label class="suopt"><span class="sn"><b>Dance to music</b><span>Uses the microphone on the bar</span></span><span class="swt"><input type="checkbox" id="sumusic" role="switch"'+(c.mode==='music'?' checked':'')+'><i></i></span></label>':'')+'</div>',
     '','Skip for now','Looks good');
   for(const b of document.querySelectorAll('.sulook button'))b.onclick=async()=>{await applyLook(b.dataset.look);SU.look=b.dataset.look;suLights(last||s);};
-  for(const b of document.querySelectorAll('.suchips button'))b.onclick=()=>post('/api/preview',{state:b.dataset.s,progress:60,seconds:8});
+  /* The state tapped stays lit for the 8 seconds the bar shows it. */
+  for(const b of document.querySelectorAll('.suchips button'))b.onclick=()=>{post('/api/preview',{state:b.dataset.s,progress:60,seconds:8});
+    for(const o of document.querySelectorAll('.suchips button'))o.classList.toggle('on',o===b);clearTimeout(SU.chipT);SU.chipT=setTimeout(()=>b.classList.remove('on'),8000);};
   $('subri').oninput=()=>{$('subriv').textContent=$('subri').value+'%';};
   $('subri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('subri').value});};
   $('sudark').onchange=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:sc.from||'22:00',to:sc.to||'07:00',level:0}});};
