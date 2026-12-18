@@ -364,7 +364,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 /* The ready-made look in use. */
 .pre{transition:border-color .2s,box-shadow .2s}.pre.on{border-color:#3BA3FF;box-shadow:0 0 0 1px #3BA3FF inset}
 .pa{flex:none;display:flex;align-items:center;gap:8px}
-.inuse{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:999px;background:rgba(59,163,255,.16);color:#7CC4FF;font-size:11.5px;font-weight:600;white-space:nowrap}.pa{flex-direction:column;align-items:flex-end;gap:2px}.pre .pa .undo{height:auto;padding:0 2px;border:0;background:none;font-size:12px;font-weight:500;color:var(--t2);text-decoration:underline}.pre .pa .undo:hover{color:var(--text)}
+.inuse{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:999px;background:rgba(59,163,255,.16);color:#7CC4FF;font-size:11.5px;font-weight:600;white-space:nowrap}.premsg{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding:8px 8px 8px 14px;border-radius:12px;background:rgba(59,163,255,.08);border:1px solid rgba(59,163,255,.25);font-size:13px}.premsg[hidden]{display:none}.premsg span{flex:1;min-width:0}.premsg button{flex:none;height:32px;padding:0 14px;border-radius:10px;font-weight:600}
 .inuse svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 
 </style>
@@ -401,6 +401,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="5.4"/><circle cx="8.4" cy="14.8" r="5.4"/><circle cx="15.6" cy="14.8" r="5.4"/></svg></span><span class="tt"><h2>What each state looks like</h2><span class="sum" id="lookssum"></span></span><i class="chev"></i></summary>
   <div class="lkhead"><b>Start from a ready-made look</b><span>Sets the colours of every state in one go. Anything you change after is yours.</span></div>
   <div id="presets"></div>
+  <div class="premsg" id="premsg" hidden><span id="premsgt"></span><button id="preundo">Undo</button></div>
   <div class="lkhead"><b>Each state</b><span>Switch one off and the bar skips it.</span></div>
   <div id="rows"></div>
   <div class="msg" id="cfgmsg"></div>
@@ -555,16 +556,18 @@ async function applyLook(name){
 }
 /* The ready-made look the colours match now, if any, is marked on its card, with Undo there just after it was applied. Read from the colours, so it is right after a reload and goes as soon as a colour is changed by hand. */
 let undoLook=null;
+$('preundo').onclick=async()=>{if(!undoLook)return;const before=undoLook.before;busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){undoLook=null;for(const k of STATES)ROWS[k].set(before[k]);markPresets();}else $('cfgmsg').textContent=r2.message||'Not saved';};
 function markPresets(){
   const cur=n=>(ROWS[n]?ROWS[n].colour.value:'').toLowerCase();
   const inUse=Object.keys(LOOKS).find(k=>STATES.every(n=>cur(n)===LOOKS[k][n].toLowerCase()));
   if(undoLook&&undoLook.name!==inUse)undoLook=null;
   $('presets').querySelectorAll('.pre').forEach(p=>{const n=p.dataset.look,on=n===inUse;p.classList.toggle('on',on);
-    const want=on?'on'+(undoLook?'u':''):'off';if(p.dataset.m===want)return;p.dataset.m=want;
-    p.querySelector('.pa').innerHTML=on?'<span class="inuse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>In use</span>'+(undoLook?'<button class="undo">Undo</button>':'')
+    const want=on?'on':'off';if(p.dataset.m===want)return;p.dataset.m=want;
+    p.querySelector('.pa').innerHTML=on?'<span class="inuse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>In use</span>'
       :'<button class="apply" aria-label="Apply the '+n+' look">Apply</button>';
     const a=p.querySelector('.apply');if(a)a.onclick=()=>applyLook(n);
-    const u=p.querySelector('.undo');if(u)u.onclick=async()=>{const before=undoLook.before;busy=Date.now();const r2=await post('/api/config',{states:before});if(r2.ok){undoLook=null;for(const k of STATES)ROWS[k].set(before[k]);markPresets();}else $('cfgmsg').textContent=r2.message||'Not saved';};});
+  });
+  $('premsg').hidden=!undoLook;if(undoLook)$('premsgt').textContent='Every state now has '+undoLook.name+'\u2019s colours.';
 }
 /* One state's row. Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
 /* Kinds of error (1.0): a Bambu printer says what went wrong, and each kind can have its own colour and effect. Speed, brightness and timing stay Error's. */
