@@ -1357,8 +1357,8 @@ async function tick(){
   {const p=s.printer||{},on=p.paired&&p.ip;$('st-pr').textContent=on?(p.model||(p.type==='klipper'?'Klipper':'Bambu Lab')):'Not paired';
    $('st-prs').textContent=!on?'Pair it to follow its prints':p.connected?'Paired and talking':'Paired, not linked';$('sl-pr').textContent=!on?'Not paired':p.connected?'Paired':'Not linked';}
   {const r=s.rssi||-200,w=!s.wifiConnected?'Not connected':r>=-60?'Strong signal':r>=-70?'Good signal':r>=-80?'Weak signal':'Poor signal';
-   /* The header shows the signal, so the tile names the network, and under it the name the page opens at. */
-   $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?(s.hostname?s.hostname.toLowerCase()+'.local':'On your home network'):s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
+   /* The header shows the signal, so the tile names the network. */
+   $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?'Connected':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
