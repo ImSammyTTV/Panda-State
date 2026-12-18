@@ -723,7 +723,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></svg></span><span class="nm"><b id="updtitle"></b><span class="ds" id="updsub"></span></span><button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button></div>
   <div class="prog" id="updprog" hidden><i></i></div>
   <div class="prstats fwst" id="slots"></div>
-  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">It is never installed without you.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">Says so here when there is one.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></span></div>
@@ -1207,7 +1207,11 @@ function renderUpdate(s){
   $('updinstall').hidden=u.phase!=='available';$('updinstall').textContent='Install '+v(u.latest);
   $('updcheck').disabled=u.phase==='checking'||u.phase==='downloading';
   $('updprog').hidden=u.phase!=='downloading';$('updprog').firstChild.style.width=u.percent+'%';
-  if(Date.now()-busy>3000)$('updauto').checked=u.auto;
+  if(Date.now()-busy>3000){$('updauto').checked=u.auto;$('updself').checked=!!u.self;}
+  /* Installing by itself rides on the daily look, so it waits while that is off. */
+  $('updself').disabled=!u.auto;$('updselfrow').classList.toggle('dep',!u.auto);
+  const stock=s.otherSlot&&s.otherSlot.ours===false;
+  $('updselfds').textContent=!u.auto?'Needs the daily look above.':stock?'Not the first update: install that one yourself, after saving the stock firmware, as it writes over it.':'Between 2 and 5 at night, and only when nothing is printing. A release that will not start is undone.';
 }
 function renderWifi(s){
   $('wifititle').textContent=s.wifiConnected?'Connected to '+s.wifiName:s.wifiName?'Not connected to '+s.wifiName:'No Wi-Fi network saved';
@@ -1256,6 +1260,7 @@ $('updinstall').onclick=()=>{const ver=$('updinstall').textContent.replace('Inst
     +(stock?' It goes where the stock firmware is kept, so the stock firmware will no longer be on the bar. To keep a copy, press Cancel and use Dump stock firmware first.':' The version running now stays on the bar, to go back to if needed.'),
     ok:'Install',warn:stock,act:async()=>{const r=await post('/api/update',{install:true});if(!r.ok)throw new Error(r.message||'It did not start');}});};
 $('updauto').onchange=()=>{busy=Date.now();post('/api/update',{auto:$('updauto').checked});};
+$('updself').onchange=()=>{busy=Date.now();post('/api/update',{self:$('updself').checked});};
 $('adwhen').onchange=()=>{busy=Date.now();post('/api/config',{addon:{when:$('adwhen').value}});};
 $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};

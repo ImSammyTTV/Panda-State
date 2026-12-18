@@ -166,6 +166,11 @@ struct PandaServer : WebServer {
     }
     WebServer::handleClient();
   }
+  /* The library listens with room for 4 connections waiting their turn. Every open page asks for the lights five
+     times a second and the status once, each on a new connection, so two or three pages open at once overflowed it:
+     the extra ones were turned away and tried again a second or more later, and the picture stalled. 12 fits within
+     the 16 the network stack allows. Set here, after networking has started, not when the firmware loads. */
+  void beginQueued(uint8_t waiting) { _server = WiFiServer(80, waiting); begin(); }
 };
 static PandaServer server(80);
 
@@ -3770,7 +3775,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}. ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
-{"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page; it never installs by itself. Progress is in /api/status under update"},
+{"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between 2 and 5 at night, when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
 {"call":"POST /api/board","body":{"board":"p2|status|lux|rgb"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all four"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
@@ -4281,7 +4286,8 @@ static volatile uint8_t updWant = 0;              // 1 check, 2 install: asked f
 static char updLatest[24] = "";
 static String updAssetName, updAssetUrl, updSumsUrl, updPageUrl, updMessage;
 static uint32_t updCheckedAt = 0;                // millis() of the last answer from GitHub; 0 never
-static bool updAuto = true;                      // look once a day and say so on the page; never installs by itself
+static bool updAuto = true;                      // look once a day and say so on the page
+static bool updSelf = false;                     // and install it too, if the owner turned that on: see updMayInstallNow
 
 static bool updCheck() {
   updPhase = UPD_CHECKING;
@@ -5211,6 +5217,26 @@ static void faTick() {
   }
 }
 
+/* Installing a new release by itself, for an owner who turned that on: only between 2 and 5 at night by the bar's
+   clock, only while nothing is printing (an install restarts the bar), never while a new version is still on trial,
+   and never while the stock firmware is in the other slot: an update writes over it, so the first one is always the
+   owner's own, after the page has offered to save a copy. A release that will not start is undone by the trial. */
+static bool updOtherIsStock() {
+  const esp_partition_t *other;
+  esp_app_desc_t desc;
+  if (!otherSlot(other, desc)) return false;
+  const esp_app_desc_t *mine = esp_ota_get_app_description();
+  return !(mine && strcmp(mine->project_name, desc.project_name) == 0);
+}
+static bool updMayInstallNow() {
+  if (!updSelf || updPhase != UPD_AVAILABLE || onTrial || !timeKnown()) return false;
+  const int m = minutesNow();
+  if (m < 2 * 60 || m >= 5 * 60) return false;
+  const uint8_t st = stateNow;
+  if (!(st == ST_IDLE || st == ST_READY || st == ST_FINISHED || st == ST_OFFLINE || st == ST_OFF)) return false;
+  return !updOtherIsStock();
+}
+
 static void onlineTask(void *) {
   uint32_t onlineSince = 0;
   uint32_t wantSince = 0;      // when the page's request for a check or an install was first seen
@@ -5239,6 +5265,15 @@ static void onlineTask(void *) {
       /* When it was tried, kept apart from when GitHub last answered: a look that fails is tried again in an hour. With only the answer's time to go by, one failed look after a good one was repeated on every pass, each of them dropping the printer link to make room (0.7.11). */
       dailyTriedAt = millis() | 1;
       updCheck();
+    }
+    /* At most one try an hour, so a download that keeps failing is not repeated on every pass. */
+    {
+      static uint32_t selfTriedAt = 0;
+      if (online && updPhase != UPD_DOWNLOADING && (!selfTriedAt || millis() - selfTriedAt > 3600000UL) && updMayInstallNow()) {
+        selfTriedAt = millis() | 1;
+        logLine("Update: installing %s by itself (turned on by the owner)", updLatest);
+        updInstall();
+      }
     }
     /* Taking turns: the next kept add-on in the list, from flash. Not while a print has the bar, unless add-ons show then too. */
     {
@@ -5307,6 +5342,7 @@ static void onlineToJson(JsonDocument &doc) {
   upd["message"] = updMessage;
   upd["page"] = updPageUrl;
   upd["auto"] = updAuto;
+  upd["self"] = updSelf;
   upd["repo"] = UPDATE_REPO;
   if (updCheckedAt) upd["checkedAgo"] = (millis() - updCheckedAt) / 1000;
   else upd["checkedAgo"] = nullptr;
@@ -5316,6 +5352,7 @@ static void handleUpdateApi() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   if (!doc["auto"].isNull()) { updAuto = doc["auto"].as<bool>(); prefs.putBool("updauto", updAuto); }
+  if (!doc["self"].isNull()) { updSelf = doc["self"].as<bool>(); prefs.putBool("updself", updSelf); }
   if (doc["check"].as<bool>()) updWant = 1;
   if (doc["install"].as<bool>()) {
     if (updPhase == UPD_DOWNLOADING) return sendResult(false, "Already installing");
@@ -5887,6 +5924,7 @@ void setup() {
   strlcpy(libActive, prefs.getString("falib", "").c_str(), sizeof libActive);
   cfgLock = xSemaphoreCreateMutex();
   updAuto = prefs.getBool("updauto", true);
+  updSelf = prefs.getBool("updself", false);
   if (prefs.isKey("filcol")) { filLast.tray = -2; filLast.colour = prefs.getUInt("filcol", 0); strlcpy(filLast.type, prefs.getString("filtype", "").c_str(), sizeof filLast.type); }
   if (prefs.getBool("pset", false)) {
     prIp = prefs.getString("pip", "");
@@ -5983,7 +6021,7 @@ void setup() {
   server.on("/api/bars", HTTP_GET, handleBars);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
   server.onNotFound([]() { sendResult(false, "Not found"); });
-  server.begin();
+  server.beginQueued(12);
   {
     const String saved = prefs.getString("host", "");
     if (saved.length() && hostNameValid(saved.c_str())) strlcpy(hostName, saved.c_str(), sizeof hostName);
