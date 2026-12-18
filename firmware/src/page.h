@@ -138,8 +138,9 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 /* 1.0: the page of the drawings. Flat panels on a near-black page, a glow behind the live bar in the colour of what it is showing, the state in large type, and each section a panel with an icon and one line of how it is. */
 body{position:relative;min-height:100vh}
 /* The bar's own picture behind the top of the page, as LEDs light a wall: its 25 colours drawn as a 25-pixel picture and stretched, which blends them as smoothly as a blur and costs next to nothing (a blur this size, redrawn as the colours fade, made the page lag). */
-.glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);padding:0 40px;opacity:.42;pointer-events:none;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)}
-.glow canvas{display:block;width:100%;height:100%}@media(max-width:560px){.glow{padding:0 10px}}
+.glow{position:absolute;left:50%;top:40px;width:min(1100px,100%);height:560px;transform:translateX(-50%);opacity:.42;pointer-events:none;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent)}
+/* The picture fills the whole area the fade covers: with a margin round it, its ends showed as straight edges where the fade had not yet reached nothing. */
+.glow canvas{display:block;width:100%;height:100%}
 /* On a light page the colours are multiplied into it, so they tint it as they light the dark page, rather than whiten it. */
 :root[data-theme=light] .glow{opacity:.5;mix-blend-mode:multiply}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.5;mix-blend-mode:multiply}}
@@ -1320,7 +1321,7 @@ async function tick(){
   {const r=s.rssi||-200,w=!s.wifiConnected?'Not connected':r>=-60?'Strong signal':r>=-70?'Good signal':r>=-80?'Weak signal':'Poor signal';
    $('st-wifi').textContent=w;$('st-wifis').textContent=s.wifiConnected?'On your home network':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
-   $('st-fw').textContent=nv?'Update ready':u.phase==='current'?'Up to date':'Version '+s.version;$('st-fws').textContent=nv?'Version '+v+' is out':'Version '+s.version;$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
+   $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':'Version '+s.version;$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to:'Off';
   $('ledsum').textContent=$('sl-led').textContent=(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
