@@ -60,57 +60,56 @@
    panda-<board>-custom-<version>.bin for each board and a SHA256SUMS.txt that lists them. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
 
-/* One source, three BIQU boards, all ESP32-C3. Each gets its own image
-   (pio run -e panda | status | rgb) because the wrong pins on the wrong board
-   is not something to decide at run time: on the RGB Controller, the P2's
-   microphone clock pins are its PWM outputs. Pins for the original Panda
-   Status and the RGB Controller were read out of BTT's own V1.0.3 and V1.0.2
-   images (the RMT channel table and the LEDC channel set-up), not guessed. */
-#if defined(BOARD_RGB)
-#define BOARD_ID "rgb"
-#define BOARD_NAME "Panda RGB Controller"
-#elif defined(BOARD_LUX)
-/* The Panda Lux RGB (PX and PX2): BTT's own image drives a WS2812 strip on GPIO 5 exactly as the original Panda Status does, so it is that board under its own name. */
-#define BOARD_STATUS 1
-#define BOARD_ID "lux"
-#define BOARD_NAME "Panda Lux RGB"
-#elif defined(BOARD_STATUS)
-#define BOARD_ID "status"
-#define BOARD_NAME "Panda Status"
-#else
-#define BOARD_P2 1
-#define BOARD_ID "p2"
-#define BOARD_NAME "Panda Status P2"
-#endif
-/* The P2 keeps the hotspot name it has always had, so its owners find it where the README says. */
-#if defined(BOARD_P2)
-#define AP_DEFAULT_SSID "PandaP2-Setup"
-#else
-#define AP_DEFAULT_SSID "PandaState-Setup"
-#endif
-/* The .local name each board's stock firmware answers to, read out of BTT's
-   own images (the string beside their _http._tcp record), so an owner who
-   bookmarked it, or was told it by BTT, still lands on the bar. "pandastatus"
-   is answered too: every Panda State before 0.7.6 used it. */
-#if defined(BOARD_RGB)
-#define STOCK_HOST "PandaRGBController"
-#elif defined(BOARD_LUX)
-#define STOCK_HOST "PandaLuxRGB"
-#elif defined(BOARD_STATUS)
-#define STOCK_HOST "PandaStatusV1"
-#else
-#define STOCK_HOST "PandaStatusP2"
-#endif
+/* One source and one image for four BIQU boards, all ESP32-C3. Which of them
+   it is running on is settled at start-up (boardBegin, further down) from
+   something on the bar that says so, never from a guess: the wrong pins on
+   the wrong board matter (on the RGB Controller, the P2's microphone clock
+   pins are its PWM outputs). Until the board is known no LED or microphone
+   pin is touched, and the page asks the owner which it is. Pins for the
+   original Panda Status and the RGB Controller were read out of BTT's own
+   V1.0.3 and V1.0.2 images (the RMT channel table and the LEDC channel
+   set-up), not guessed. */
+enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_COUNT };
+struct BoardInfo {
+  const char *id;      // in the API and the settings store, and in the tag of the per-board images of earlier versions
+  const char *name;
+  const char *stock;   // what BTT's own firmware for the board calls itself in its image description
+  /* The .local name the board's stock firmware answers to, read out of BTT's
+     own images (the string beside their _http._tcp record), so an owner who
+     bookmarked it, or was told it by BTT, still lands on the bar. "pandastatus"
+     is answered too: every Panda State before 0.7.6 used it. */
+  const char *host;
+  const char *apSsid;  // the setup network. The P2 keeps the name it has always had, so its owners find it where the README says
+};
+static const BoardInfo BOARDS[BD_COUNT] = {
+  {"", "Panda board, not yet known", "", "PandaState", "PandaState-Setup"},
+  {"p2", "Panda Status P2", "panda_status_p2", "PandaStatusP2", "PandaP2-Setup"},
+  {"status", "Panda Status", "panda_status", "PandaStatusV1", "PandaState-Setup"},
+  /* The Panda Lux RGB (PX and PX2): BTT's own image drives a strip on GPIO 5 exactly as the original Panda Status does, so it is that board with its own kind of strip and its own name. */
+  {"lux", "Panda Lux RGB", "panda_lux_rgb", "PandaLuxRGB", "PandaState-Setup"},
+  {"rgb", "Panda RGB Controller", "panda_rgb_controller", "PandaRGBController", "PandaState-Setup"},
+};
+static uint8_t myBoard = BD_NONE;
+static const char *boardHow = "";   // what said so: "stock", "panda" or "owner" (boardBegin); empty where it is not known
+static inline const char *boardId() { return BOARDS[myBoard].id; }
+static inline const char *boardName() { return BOARDS[myBoard].name; }
+static inline const char *boardHost() { return BOARDS[myBoard].host; }
+static inline bool isP2() { return myBoard == BD_P2; }
+static inline bool isRgb() { return myBoard == BD_RGB; }
+static inline bool isLux() { return myBoard == BD_LUX; }
+/* The two boards whose strip is whatever is plugged in. */
+static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
-/* Which board an image is for, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, the same for every board, so without this a Lux image installed on a P2 without a word (0.7.13). */
-static const size_t BOARD_TAG_PREFIX = 18;   // "PANDA-STATE-BOARD:"
+/* What an image is, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, so without a tag a Lux image installed on a P2 without a word (0.7.13). This image is for every board and says "all". The per-board images of earlier versions carry the older tag, with the one board each was built for; those versions do not know this tag, and take this image as they take any file without one. */
+static const size_t BOARD_TAG_PREFIX = 18;   // the length of either
+static const char OLD_BOARD_TAG[] = "PANDA-STATE-BOARD:";
 extern "C" const char PANDA_BOARD_TAG[] __attribute__((section(".rodata_custom_desc"), used, aligned(4))) =
-  "PANDA-STATE-BOARD:" BOARD_ID ";" FW_VERSION " " __DATE__ " " __TIME__;
+  "PANDA-STATE-IMAGE:all;" FW_VERSION " " __DATE__ " " __TIME__;
 
 /* The largest firmware image the bar takes: the last 64 KB block of each app slot holds the add-on library (0.7.23), and an update erases whole 64 KB blocks as it goes. */
 static const uint32_t LIB_IMAGE_LIMIT = 0x1F0000 - 0x10000;
 
-static char hostName[33] = STOCK_HOST;  // what the bar answers to on the network, without ".local"
+static char hostName[33] = "PandaState";  // what the bar answers to on the network, without ".local": the board's stock name once boardBegin knows the board, or the owner's own
 /* Whether a name ends in ".local", in any case: mDNS names are not case-sensitive, and "printer.LOCAL" was sent to ordinary DNS, which cannot answer it. */
 static bool endsWithLocal(const String &name) {
   return name.length() > 6 && name.substring(name.length() - 6).equalsIgnoreCase(".local");
@@ -128,21 +127,13 @@ static void handleHostName();
 static const uint8_t LED_PIN = 5;
 /* The bar everything is drawn on: 25 LEDs, the P2's own. Other boards show the same 25-LED picture, stretched over their strip or averaged onto their PWM channels. */
 static const uint8_t LED_COUNT = 25;
-#if defined(BOARD_STATUS)
-/* The original Panda Status drives whatever WS2812 strip is plugged in, so its length is a setting. */
+/* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
 static const uint16_t STRIP_MAX = 300;
-#if defined(BOARD_LUX)
-/* The Panda Lux RGB's own strip: 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED. Sent three bytes a LED it comes out as garbage. */
-static uint16_t stripLength = 16;
-#else
 static uint16_t stripLength = 25;
-#endif
-#elif defined(BOARD_RGB)
-/* Two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
+/* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
 static const uint8_t RGB_ENABLE_PINS[2] = {7, 8};
 static bool rgbSplit = false;   // false: both channels show the whole bar; true: channel 1 the first half, channel 2 the second
-#endif
 /* The ES8311 audio chip (the microphone) and the button, as the stock firmware's board file sets them. */
 static const uint8_t PIN_SDA = 2, PIN_SCL = 3;
 static const uint8_t PIN_MCLK = 0, PIN_BCK = 1, PIN_WS = 4, PIN_DIN = 10;   // stock also names DOUT 7; nothing audible is on it
@@ -150,14 +141,8 @@ static const uint8_t PIN_BUTTON = 9;   // to ground when pressed; stock reads it
 
 /* Sent as raw bytes in wire order; the colour order is a setting because it
    has not been confirmed on the real LEDs yet (GRB is only the usual one). */
-#if !defined(BOARD_RGB)
-#if defined(BOARD_LUX)
-/* Four bytes a LED, sent as given: the colour order setting picks which of the three colours goes where, and the white channel (last on the wire) stays off. */
-static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGBW + NEO_KHZ800);
-#else
+/* Three bytes a LED as built; outBegin makes it four for the Lux, where the colour order setting still picks which of the three colours goes where and the white channel (last on the wire) stays off. Building this touches no pin: that waits for outBegin, and only for a board that has a strip. */
 static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
-#endif
-#endif
 /* The library hands any POST that is not a form upload to the same upload function, with no upload behind it; this is how that function can tell (0.7.11 fell over on one). */
 struct PandaServer : WebServer {
   using WebServer::WebServer;
@@ -393,11 +378,8 @@ static Look looks[ST_COUNT] = {
 };
 
 static uint8_t brightness = 100;     // 0-100, the same scale the stock bar uses
-#if defined(BOARD_RGB)
-static char order[4] = "RGB";   // the PWM channels are wired R, G, B (RGB_PINS); GRB is the WS2812 strips' order, and as the default here it swapped red and green
-#else
+/* GRB is the WS2812 strips' usual order. The RGB Controller's PWM channels are wired R, G, B (RGB_PINS), and GRB as the default there swapped red and green: boardBegin makes it RGB on that board. */
 static char order[4] = "GRB";
-#endif
 static bool reversed = false;
 /* Whether the LEDs an effect leaves unlit (past a fill's edge, a breath's low point, a flash's off half) keep a faint glow, or go fully dark. */
 static bool glow = false;
@@ -513,11 +495,8 @@ static void configToJson(JsonDocument &doc) {
   doc["glow"] = glow;
   doc["doorEndsFinish"] = doorEndsFinish;
   doc["pauseError"] = pauseError;
-#if defined(BOARD_STATUS)
-  doc["stripLength"] = stripLength;
-#elif defined(BOARD_RGB)
-  doc["split"] = rgbSplit;
-#endif
+  if (stripSettable()) doc["stripLength"] = stripLength;
+  else if (isRgb()) doc["split"] = rgbSplit;
   doc["cool"]["minutes"] = coolMinutes;
   doc["cool"]["target"] = coolTarget;
   doc["mode"] = MODE_NAMES[mode];
@@ -556,15 +535,12 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["glow"].isNull()) glow = doc["glow"].as<bool>();
   if (!doc["doorEndsFinish"].isNull()) doorEndsFinish = doc["doorEndsFinish"].as<bool>();
   if (!doc["pauseError"].isNull()) pauseError = doc["pauseError"].as<bool>();
-#if defined(BOARD_STATUS)
-  if (!doc["stripLength"].isNull()) {
+  if (stripSettable() && !doc["stripLength"].isNull()) {
     int value;
     if (!intIn(doc["stripLength"], 1, STRIP_MAX, value)) return "The strip is 1-300 LEDs";
     stripLength = value;
   }
-#elif defined(BOARD_RGB)
-  if (!doc["split"].isNull()) rgbSplit = doc["split"].as<bool>();
-#endif
+  if (isRgb() && !doc["split"].isNull()) rgbSplit = doc["split"].as<bool>();
   if (!doc["cool"]["minutes"].isNull()) {
     int value;
     if (!intIn(doc["cool"]["minutes"], 0, 120, value)) return "Cool-down is 0-120 minutes";
@@ -584,9 +560,7 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["mode"].isNull()) {
     int at = findName(MODE_NAMES, MODE_COUNT, doc["mode"].as<const char *>());
     if (at < 0) return "Mode is status or music";
-#if !defined(BOARD_P2)
-    if (at == MODE_MUSIC) return "Music mode needs the P2's microphone, which this board does not have";
-#endif
+    if (at == MODE_MUSIC && !isP2()) return "Music mode needs the P2's microphone, which this board does not have";
     mode = at;
   }
   if (!doc["music"]["sensitivity"].isNull()) {
@@ -2102,63 +2076,55 @@ static void wireOrder(uint8_t r, uint8_t g, uint8_t b, uint8_t wire[3]) {
   for (int c = 0; c < 3; c++) wire[c] = order[c] == 'R' ? r : order[c] == 'G' ? g : b;
 }
 
-#if defined(BOARD_RGB)
 static void outBegin() {
-  for (int s = 0; s < 2; s++) {
-    pinMode(RGB_ENABLE_PINS[s], OUTPUT);
-    digitalWrite(RGB_ENABLE_PINS[s], HIGH);
-    for (int c = 0; c < 3; c++) {
-      /* 5 kHz, 8 bits: above anything a camera or an eye picks up as flicker, and 8 bits is all the picture carries. */
-      ledcSetup(s * 3 + c, 5000, 8);
-      ledcAttachPin(RGB_PINS[s][c], s * 3 + c);
-      ledcWrite(s * 3 + c, 0);
+  if (myBoard == BD_NONE) return;   // which pins are the lights is not known yet, so none is touched
+  if (isRgb()) {
+    for (int s = 0; s < 2; s++) {
+      pinMode(RGB_ENABLE_PINS[s], OUTPUT);
+      digitalWrite(RGB_ENABLE_PINS[s], HIGH);
+      for (int c = 0; c < 3; c++) {
+        /* 5 kHz, 8 bits: above anything a camera or an eye picks up as flicker, and 8 bits is all the picture carries. */
+        ledcSetup(s * 3 + c, 5000, 8);
+        ledcAttachPin(RGB_PINS[s][c], s * 3 + c);
+        ledcWrite(s * 3 + c, 0);
+      }
     }
+    return;
   }
-}
-static void outShow() {
-  for (int s = 0; s < 2; s++) {
-    /* An average, so a half-full progress bar is half as bright rather than a guess at one LED. */
-    int from = 0, to = LED_COUNT;
-    if (rgbSplit) { from = s == 0 ? 0 : LED_COUNT / 2; to = s == 0 ? (LED_COUNT + 1) / 2 : LED_COUNT; }
-    if (reversed && rgbSplit) { const int f = LED_COUNT - to, t = LED_COUNT - from; from = f; to = t; }
-    uint32_t sum[3] = {0, 0, 0};
-    for (int i = from; i < to; i++) for (int c = 0; c < 3; c++) sum[c] += frame[i][c];
-    const int n = max(1, to - from);
-    uint8_t wire[3];
-    wireOrder(sum[0] / n, sum[1] / n, sum[2] / n, wire);
-    for (int c = 0; c < 3; c++) ledcWrite(s * 3 + c, wire[c]);
-  }
-}
-#else
-static void outBegin() {
-#if defined(BOARD_STATUS)
-  strip.updateLength(stripLength);
-#endif
+  if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
+  if (stripSettable()) strip.updateLength(stripLength);
   strip.begin();
   strip.clear();
   strip.show();
 }
 static void outShow() {
-#if defined(BOARD_STATUS)
-  if (strip.numPixels() != stripLength) { strip.clear(); strip.show(); strip.updateLength(stripLength); }
-  const int n = strip.numPixels();
-#else
-  const int n = LED_COUNT;
-#endif
+  if (myBoard == BD_NONE) return;
+  if (isRgb()) {
+    for (int s = 0; s < 2; s++) {
+      /* An average, so a half-full progress bar is half as bright rather than a guess at one LED. */
+      int from = 0, to = LED_COUNT;
+      if (rgbSplit) { from = s == 0 ? 0 : LED_COUNT / 2; to = s == 0 ? (LED_COUNT + 1) / 2 : LED_COUNT; }
+      if (reversed && rgbSplit) { const int f = LED_COUNT - to, t = LED_COUNT - from; from = f; to = t; }
+      uint32_t sum[3] = {0, 0, 0};
+      for (int i = from; i < to; i++) for (int c = 0; c < 3; c++) sum[c] += frame[i][c];
+      const int n = max(1, to - from);
+      uint8_t wire[3];
+      wireOrder(sum[0] / n, sum[1] / n, sum[2] / n, wire);
+      for (int c = 0; c < 3; c++) ledcWrite(s * 3 + c, wire[c]);
+    }
+    return;
+  }
+  if (stripSettable() && strip.numPixels() != stripLength) { strip.clear(); strip.show(); strip.updateLength(stripLength); }
+  const int n = strip.numPixels();   // the P2's own 25, or the length set for a strip that is plugged in
   for (int j = 0; j < n; j++) {
     /* Nearest of the 25: a longer strip shows the same picture, stretched. */
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
     wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
-    #if defined(BOARD_LUX)
-    strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2], 0);
-#else
-    strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);
-#endif
+    strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
   }
   strip.show();
 }
-#endif
 
 static void renderProgress() {
   const float lit = barProgress / 100.0f * LED_COUNT;
@@ -2326,7 +2292,7 @@ static String apSsid, apPass;
 static bool apAlways = false;
 
 static void loadAp() {
-  apSsid = prefs.getString("apssid", AP_DEFAULT_SSID);
+  apSsid = prefs.getString("apssid", BOARDS[myBoard].apSsid);
   apPass = prefs.getString("appass", "");
   if (apPass.length() < 8) apPass = apPassword();
   apAlways = prefs.getBool("apalways", false);
@@ -2346,7 +2312,7 @@ static void stopAp() {
 
 static void startWifi() {
   WiFi.persistent(false);   // our settings live in our own namespace, not the driver's
-  WiFi.setHostname(STOCK_HOST);   // the name stock used, so the router sees the same device. Before mode(): the name is only taken up when the mode changes
+  WiFi.setHostname(boardHost());   // the name stock used, so the router sees the same device. Before mode(): the name is only taken up when the mode changes
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   loadAp();
@@ -2373,12 +2339,12 @@ static bool otherSlot(const esp_partition_t *&part, esp_app_desc_t &desc) {
   return part && esp_ota_get_partition_description(part, &desc) == ESP_OK;
 }
 
-/* The board and build an image was made for, from its tag; both empty for an image without one (stock, or Panda State before 0.7.14). The tag sits a few hundred bytes in, so the first part of an image is enough. */
+/* The board and build an image was made for, from its tag; the board is "all" for an image for every board, and both are empty for an image without a tag (stock, or Panda State before 0.7.14). The tag sits a few hundred bytes in, so the first part of an image is enough. */
 static void imageTag(const uint8_t *data, size_t length, char *board, size_t boardSize, char *build, size_t buildSize) {
   board[0] = build[0] = 0;
   const size_t look = min(length, (size_t)640);
   for (size_t at = 0; at + BOARD_TAG_PREFIX < look; at++) {
-    if (memcmp(data + at, PANDA_BOARD_TAG, BOARD_TAG_PREFIX)) continue;
+    if (memcmp(data + at, PANDA_BOARD_TAG, BOARD_TAG_PREFIX) && memcmp(data + at, OLD_BOARD_TAG, BOARD_TAG_PREFIX)) continue;
     size_t i = 0, j = at + BOARD_TAG_PREFIX;
     for (; j < look && data[j] != ';'; j++) {
       if ((!islower(data[j]) && !isdigit(data[j])) || i + 1 >= boardSize) { board[0] = 0; return; }   // not a tag after all
@@ -2397,6 +2363,64 @@ static void otherSlotTag(const esp_partition_t *part, char *board, size_t boardS
   static uint8_t head[640];
   board[0] = build[0] = 0;
   if (part && esp_partition_read(part, 0, head, sizeof head) == ESP_OK) imageTag(head, sizeof head, board, boardSize, build, buildSize);
+}
+
+static int boardFind(const char *id) {
+  for (int i = BD_NONE + 1; i < BD_COUNT; i++) if (!strcmp(id, BOARDS[i].id)) return i;
+  return BD_NONE;
+}
+
+/* Whether an image with this tag belongs on this bar: one for every board, one with no tag (nothing to go by), or an earlier per-board image for this board. */
+static bool imageFits(const char *id) {
+  return !id[0] || !strcmp(id, "all") || !strcmp(id, boardId());
+}
+
+static const char *boardHowText() {
+  if (!strcmp(boardHow, "stock")) return "named by the stock firmware in the other slot";
+  if (!strcmp(boardHow, "panda")) return "carried over from the Panda State this was installed over";
+  if (!strcmp(boardHow, "owner")) return "chosen by the owner";
+  return myBoard == BD_NONE ? "nothing on the bar says which, so the lights are off until the owner does" : "known from an earlier start";
+}
+
+/* Which board this is. Settled once and kept in the settings store, where a reset of the settings leaves it:
+ *   - the other slot holds BTT's own firmware, which names its board: so on the first start after an install from stock;
+ *   - or it holds an earlier Panda State, built for one board and tagged with it: so on the first start after an
+ *     update from one. That can be wrong, where such an image had been put on the wrong board: it says what it was
+ *     built for, not what it ran on;
+ *   - or the owner says, on the page (handleBoard), which is also how a wrong answer is put right.
+ * With none of those it stays unknown and no LED or microphone pin is touched: Wi-Fi, the page and the button's hold
+ * for the setup network (GPIO 9 on every board) are all that run. Nothing is probed for: what is on the other pins
+ * of a board that is not the one assumed is exactly what is not known.
+ */
+static void boardBegin() {
+  static char how[8];
+  int found = boardFind(prefs.getString("board", "").c_str());
+  if (found != BD_NONE) {
+    strlcpy(how, prefs.getString("boardhow", "").c_str(), sizeof how);
+  } else {
+    const esp_partition_t *part;
+    esp_app_desc_t desc;
+    if (otherSlot(part, desc)) {
+      char id[16], build[48];
+      otherSlotTag(part, id, sizeof id, build, sizeof build);
+      if (id[0]) {
+        found = boardFind(id);   // "all", an image like this one, says nothing
+        strcpy(how, "panda");
+      } else {
+        for (int i = BD_NONE + 1; i < BD_COUNT; i++) {
+          if (!strncmp(desc.project_name, BOARDS[i].stock, sizeof desc.project_name)) { found = i; strcpy(how, "stock"); }
+        }
+      }
+    }
+    if (found == BD_NONE) how[0] = 0;
+    else { prefs.putString("board", BOARDS[found].id); prefs.putString("boardhow", how); }
+  }
+  myBoard = found;
+  boardHow = how;
+  if (isRgb()) strcpy(order, "RGB");
+  if (isLux()) stripLength = 16;
+  strlcpy(hostName, boardHost(), sizeof hostName);
+  logLine("Board: %s, %s", boardName(), boardHowText());
 }
 
 /* Hand the bar to the firmware in the other slot. Returns only if there is nothing bootable there. */
@@ -2493,10 +2517,8 @@ static void watchTrial() {
  * Each is answered on the LEDs for a moment so the press is seen to land.
  */
 static void buttonAction(uint8_t kind) {
-#if !defined(BOARD_P2)
   /* Without the P2's microphone, presses have nothing to do; only the hold for the hotspot means anything. */
-  if (kind != 3) return;
-#endif
+  if (!isP2() && kind != 3) return;
   if (kind == 1) {
     sensitivity = (sensitivity + 1) % SENS_COUNT;
     saveConfig();
@@ -2594,7 +2616,7 @@ static void handleStatus() {
   doc["heapBlock"] = ESP.getMaxAllocHeap();
   doc["ip"] = WiFi.localIP().toString();
   doc["hostname"] = hostName;
-  doc["hostnameDefault"] = STOCK_HOST;
+  doc["hostnameDefault"] = boardHost();
   doc["rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
   doc["setupNetwork"] = apUp;
   doc["wifiName"] = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : wifiSsid;
@@ -2610,8 +2632,9 @@ static void handleStatus() {
   else ap["defaultPassword"] = nullptr;
   doc["onTrial"] = onTrial;
   doc["leds"] = LED_COUNT;
-  doc["board"] = BOARD_ID;
-  doc["boardName"] = BOARD_NAME;
+  doc["board"] = boardId();   // empty while the board is not known
+  doc["boardName"] = boardName();
+  doc["boardHow"] = boardHow;
 
   float fill;
   Source source;
@@ -2914,6 +2937,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page; it never installs by itself. Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
+{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all four"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -3089,7 +3113,7 @@ static void handleSlot() {
   {
     char board[16], build[48];
     otherSlotTag(part, board, sizeof board, build, sizeof build);
-    if (board[0] && strcmp(board, BOARD_ID)) return sendResult(false, "The other slot holds Panda State for another board, so the bar stays on this one");
+    if (!imageFits(board)) return sendResult(false, "The other slot holds Panda State for another board, so the bar stays on this one");
   }
   /* Checked in full before promising anything: a slot left half-written by a failed update still has a readable header. */
   if (esp_ota_set_boot_partition(part) != ESP_OK) { logLine("Switch slot refused: the other slot's firmware does not check out"); return sendResult(false, "The firmware in the other slot does not check out, so the bar stays on this one"); }
@@ -3108,9 +3132,37 @@ static void handleFactory() {
   logLine("Settings reset by the owner");
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
+  /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
+  const String is = prefs.getString("board", ""), how = prefs.getString("boardhow", "");
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
+  if (is.length()) { prefs.putString("board", is); prefs.putString("boardhow", how); }
   sendResult(true, "Settings cleared. Restarting.");
+  delay(500);
+  ESP.restart();
+}
+
+/* {"board":"p2|status|lux|rgb"}: the owner says which board this is. For a bar with nothing on it that says, and
+   for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
+   the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
+static void handleBoard() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const int to = boardFind(doc["board"] | "");
+  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux or rgb");
+  if (to == myBoard) return sendResult(true, "That is what it is set as already");
+  if (prefs.putString("board", BOARDS[to].id) != strlen(BOARDS[to].id)) return sendResult(false, "That could not be saved: the settings store is full");
+  prefs.putString("boardhow", "owner");
+  logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, boardName());
+  memset(frame, 0, sizeof frame);
+  outShow();   // dark on the pins it has been using, before they stop being the lights
+  /* The two settings whose starting value depends on the board follow it, unless the owner has moved them. */
+  const bool orderAsBuilt = !strcmp(order, isRgb() ? "RGB" : "GRB"), lengthAsBuilt = stripLength == (isLux() ? 16 : 25);
+  myBoard = to;   // nothing draws between here and the restart: this is the loop's own task
+  if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
+  if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
+  saveConfig();
+  sendResult(true, "Saved. Restarting.");
   delay(500);
   ESP.restart();
 }
@@ -3132,7 +3184,7 @@ static void handleUpdateDone() {
   uploadOk = false;
   if (!ok && uploadOnTrial) { uploadOnTrial = false; logLine("Firmware upload refused: this version is on trial"); return sendResult(false, TRIAL_NO_UPDATE); }
   if (!ok && uploadBoard[0]) {
-    const String why = String("That file is Panda State for another board (") + uploadBoard + "); this is a " BOARD_NAME ", whose files are named panda-" BOARD_ID "-custom-<version>.bin. Nothing was written.";
+    const String why = String("That file is Panda State for another board (") + uploadBoard + (myBoard == BD_NONE ? String("), and which board this is has not been set yet.") : String("); this is a ") + boardName() + ".") + " Nothing was written.";
     logLine("Firmware upload refused: made for the %s board", uploadBoard);
     uploadBoard[0] = 0;
     return sendResult(false, why.c_str());
@@ -3165,8 +3217,8 @@ static void handleUpdateChunk() {
       uploadFirst = false;
       char board[16], build[48];
       imageTag(upload.buf, upload.currentSize, board, sizeof board, build, sizeof build);
-      if (board[0] && strcmp(board, BOARD_ID) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, BOARD_ID);
-      else if (board[0] && strcmp(board, BOARD_ID)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
+      if (!imageFits(board) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, boardName());
+      else if (!imageFits(board)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
     }
     if (uploadOk && Update.progress() + upload.currentSize > LIB_IMAGE_LIMIT) { Update.abort(); uploadOk = false; barProgress = -1; }   // would reach the add-on library
     if (uploadOk && !Update.hasError()) Update.write(upload.buf, upload.currentSize);
@@ -3381,7 +3433,7 @@ static bool updCheck() {
   updAssetName = updAssetUrl = updSumsUrl = "";
   for (JsonVariantConst a : doc["assets"].as<JsonArrayConst>()) {
     String name = a["name"] | "";
-    if (name.startsWith("panda-" BOARD_ID "-custom-") && name.endsWith(".bin")) { updAssetName = name; updAssetUrl = a["browser_download_url"] | ""; }
+    if (name.startsWith("panda-state-") && name.endsWith(".bin")) { updAssetName = name; updAssetUrl = a["browser_download_url"] | ""; }
     if (name == "SHA256SUMS.txt") updSumsUrl = a["browser_download_url"] | "";
   }
   updCheckedAt = millis();
@@ -4596,9 +4648,9 @@ static void haAnnounce(PubSubClient &mq, const char *component, const char *obje
   config["avty_t"] = haBase + "/status";
   JsonObject dev = config["dev"].to<JsonObject>();
   dev["ids"].to<JsonArray>().add(haId);
-  dev["name"] = BOARD_NAME;
+  dev["name"] = boardName();
   dev["mf"] = "BIQU hardware, custom firmware";
-  dev["mdl"] = BOARD_NAME;
+  dev["mdl"] = boardName();
   dev["sw"] = FW_VERSION;
   dev["cu"] = "http://" + WiFi.localIP().toString() + "/";
   String text;
@@ -4650,8 +4702,7 @@ static void haDiscovery(PubSubClient &mq) {
     c["ent_cat"] = "diagnostic";
     haAnnounce(mq, "sensor", "rssi", c);
   }
-#if defined(BOARD_P2)
-  {
+  if (isP2()) {
     JsonDocument c;
     c["name"] = "Mode";
     c["cmd_t"] = haBase + "/mode/set";
@@ -4661,7 +4712,6 @@ static void haDiscovery(PubSubClient &mq) {
     for (int i = 0; i < MODE_COUNT; i++) options.add(MODE_NAMES[i]);
     haAnnounce(mq, "select", "mode", c);
   }
-#endif
 }
 
 static String haLightState() {
@@ -4844,11 +4894,12 @@ void setup() {
   logBegin();
   {
     const esp_partition_t *running = esp_ota_get_running_partition();
-    logLine("---- Start %lu: Panda State %s (%s), %s, slot %s, free memory %u", (unsigned long)logStore.starts, BUILD_ID, BOARD_ID,
+    logLine("---- Start %lu: Panda State %s, %s, slot %s, free memory %u", (unsigned long)logStore.starts, BUILD_ID,
             resetText(esp_reset_reason()), running ? running->label : "?", (unsigned)ESP.getFreeHeap());
   }
   crashBegin();
   prefs.begin("panda", false);
+  boardBegin();
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
   loadConfig();
   saveConfig();   // rewritten in the shorter form the first time a build that writes it starts (0.7.23); after that it matches and nothing is written
@@ -4865,14 +4916,10 @@ void setup() {
     const esp_reset_reason_t why = esp_reset_reason();
     if (why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) {
       logLine("Crashed while on trial");
-#if defined(BOARD_P2)
       /* Except once, where the microphone's start on this build was still unconfirmed: that is what its guard, further down, is for. It leaves the microphone off this time, and the build goes on with its trial. A second fall is the build's own. The excuse is written down before it is used, and only used if the note took, so it cannot be had twice. */
-      const bool blameMic = prefs.getString("audiotry", "") == BUILD_ID && prefs.getString("micblame", "") != BUILD_ID;
+      const bool blameMic = isP2() && prefs.getString("audiotry", "") == BUILD_ID && prefs.getString("micblame", "") != BUILD_ID;
       if (blameMic) prefs.putString("micblame", BUILD_ID);
       if (!blameMic || prefs.getString("micblame", "") != BUILD_ID) failTrial();
-#else
-      failTrial();
-#endif
     }
   }
   startWifi();
@@ -4900,18 +4947,18 @@ void setup() {
   /* Its own task: a TLS handshake blocks for seconds, and the LEDs and the page must not freeze while it does. */
   xTaskCreate(printerTask, "printer", 12288, nullptr, 1, nullptr);
   /* The microphone runs all the time, not only in Music mode: it is a few percent of the processor, and the page can then show the level for setting the sensitivity. */
-#if defined(BOARD_P2)
-  /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
-  const esp_reset_reason_t why = esp_reset_reason();
-  const bool fellOver = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
-  const bool tried = prefs.getString("audiotry", "") == BUILD_ID;
-  if (tried && fellOver) {
-    audioBlocked = true;
-  } else {
-    if (!tried) prefs.putString("audiotry", BUILD_ID);
-    xTaskCreate(audioTask, "audio", 6144, nullptr, 1, nullptr);
+  if (isP2()) {
+    /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
+    const esp_reset_reason_t why = esp_reset_reason();
+    const bool fellOver = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
+    const bool tried = prefs.getString("audiotry", "") == BUILD_ID;
+    if (tried && fellOver) {
+      audioBlocked = true;
+    } else {
+      if (!tried) prefs.putString("audiotry", BUILD_ID);
+      xTaskCreate(audioTask, "audio", 6144, nullptr, 1, nullptr);
+    }
   }
-#endif
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
   xTaskCreate(onlineTask, "online", 14336, nullptr, 1, nullptr);
@@ -4932,6 +4979,7 @@ void setup() {
   server.on("/api/otherslot.bin", HTTP_GET, handleOtherSlotDownload);
   server.on("/api/reboot", HTTP_POST, handleReboot);
   server.on("/api/factory", HTTP_POST, handleFactory);
+  server.on("/api/board", HTTP_POST, handleBoard);
   /* Just the 25 colours, for the page's live picture: a few hundred bytes, so it can be asked five times a second where the full status is asked once. */
   server.on("/api/frame", HTTP_GET, []() {
     char hex[LED_COUNT * 6 + 1];
@@ -4940,6 +4988,16 @@ void setup() {
     server.send(200, "text/plain", hex);
   });
   server.on("/api/log", HTTP_GET, handleLog);
+#ifdef BOARD_TEST
+  /* Only in a build made with -DBOARD_TEST, never in a release: forgets which board this is, so the next start works it out afresh. */
+  server.on("/api/boardtest", HTTP_POST, []() {
+    prefs.remove("board");
+    prefs.remove("boardhow");
+    sendResult(true, "Forgotten. Restarting.");
+    delay(500);
+    ESP.restart();
+  });
+#endif
 #ifdef CRASH_TEST
   /* Only in a build made with -DCRASH_TEST, never in a release: falls over on purpose, to check the crash record. */
   server.on("/api/crashtest", HTTP_POST, []() {
@@ -4987,7 +5045,7 @@ static void keepOtherNames(bool force = false) {
   addr.addr.type = ESP_IPADDR_TYPE_V4;
   addr.addr.u_addr.ip4.addr = had;
   addr.next = nullptr;
-  const char *others[2] = {STOCK_HOST, "pandastatus"};
+  const char *others[2] = {boardHost(), "pandastatus"};
   for (int i = 0; i < 2; i++) {
     // mDNS names ignore case, so the owner's own name standing in for one of these is not added twice.
     if (strcasecmp(others[i], hostName) == 0) continue;
@@ -5009,7 +5067,7 @@ static void handleHostName() {
   bool saved;
   if (name.length()) saved = prefs.putString("host", name) == name.length();
   else { prefs.remove("host"); saved = !prefs.isKey("host"); }
-  strlcpy(hostName, name.length() ? name.c_str() : STOCK_HOST, sizeof hostName);
+  strlcpy(hostName, name.length() ? name.c_str() : boardHost(), sizeof hostName);
   mdns_hostname_set(hostName);
   mdns_instance_name_set(hostName);
   keepOtherNames(true);
@@ -5079,7 +5137,8 @@ static void handleLog() {
   String out;
   out.reserve(LOG_SIZE + 3072);
   out += "Panda State report\n";
-  out += String("Firmware: ") + BUILD_ID + " for the " BOARD_NAME " (" BOARD_ID ")\n";
+  out += String("Firmware: ") + BUILD_ID + " on a " + boardName() + (myBoard == BD_NONE ? "" : " (") + boardId() + (myBoard == BD_NONE ? "" : ")") + "\n";
+  out += String("Board: ") + boardHowText() + "\n";
   const esp_partition_t *running = esp_ota_get_running_partition();
   out += String("Slot: ") + (running ? running->label : "?") + (onTrial ? ", on trial" : "") + "\n";
   const uint32_t up = millis() / 1000;

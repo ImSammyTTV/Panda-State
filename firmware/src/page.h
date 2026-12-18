@@ -145,6 +145,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
   <div class="kick">On the bar now</div>
   <div class="big" id="state">…</div>
   <div class="sub" id="said"></div>
+  <div class="line" id="boardask" hidden><span class="grow">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" data-go="fold-fw">Choose the board</button></div>
   <div class="bar" id="bar"></div>
   <div class="line"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><label>Mode</label><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button>
@@ -239,6 +240,8 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
   <div class="prog" id="updprog" hidden><i></i></div>
   <div class="line"><label class="tog"><input type="checkbox" id="updauto"> Look for a new release once a day (it is never installed without you)</label></div>
   <div class="sub" id="slots" style="margin-top:12px"></div>
+  <div class="line"><label for="boardsel">This board is a</label><select id="boardsel" style="width:210px"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select><button id="boardsave">Set</button></div>
+  <div class="sub" id="boardhint"></div>
   <div class="line"><input class="grow" id="bin" type="file" accept=".bin"><button id="up">Install file</button></div>
   <div class="line"><button id="other">Switch to the stock firmware</button><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button><button id="reboot">Restart</button><button id="factory">Reset settings</button></div>
   <div class="msg" id="fwmsg"></div>
@@ -256,6 +259,7 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 <script>
 const $=(id)=>document.getElementById(id);
 const post=(path,body)=>fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json()).catch(()=>({ok:false,message:'The bar did not answer'}));
+let boardShown=null;   // the board last put in the Firmware section's chooser, so a refresh does not undo a choice being made
 const STATES=['idle','preparing','printing','paused','finished','cooling','ready','error','offline'];
 /* What a state that is switched off gives way to (the firmware's ST_INSTEAD). */
 const INSTEAD={idle:'dark',preparing:'printing',printing:'idle',paused:'printing',finished:'ready',cooling:'finished',ready:'idle',error:'idle',offline:'dark'};
@@ -306,7 +310,9 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=(s.board||'p2')==='p2'; $('moderow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
+  const p2=s.board==='p2'; $('moderow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
+  $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
+  $('boardhint').textContent=s.board?({stock:'The stock firmware in the other slot named it.',panda:'Carried over from the Panda State this was installed over.',owner:'Set here.'}[s.boardHow]||'')+' The same firmware file runs on every board, so this is what decides which pins are the lights. Change it only if the lights do not work.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
@@ -661,6 +667,9 @@ $('bri').oninput=()=>{$('briv').textContent=$('bri').value+'%';};
 $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').value});};
 $('wifi').onclick=async()=>{const r=await post('/api/wifi',{ssid:$('ssid').value,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
+$('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
+  ask({title:'Set this bar as a '+name+'?',sub:'It restarts and drives the pins a '+name+' has its lights on. If that is not what this is, the lights stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
+    act:async()=>{const r=await post('/api/board',{board:v});if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});};
 $('reboot').onclick=async()=>{const r=await post('/api/reboot');$('fwmsg').textContent=r.message||'';};
 $('other').onclick=()=>{const stock=last&&!last.otherSlot.ours;
   const act=async()=>{const r=await post('/api/slot');if(!r.ok)throw new Error(r.message||'The bar did not switch');$('fwmsg').textContent=r.message||'';};
@@ -671,8 +680,8 @@ function sendFirmware(file,anyBoard){
   const xhr=new XMLHttpRequest(); xhr.open('POST',anyBoard?'/update?anyboard=1':'/update');
   xhr.upload.onprogress=(e)=>{$('fwmsg').textContent='Sending '+Math.round(e.loaded*100/e.total)+'%';};
   xhr.onload=()=>{let r={};try{r=JSON.parse(xhr.responseText);}catch(e){} const msg=r.message||(xhr.status===200?'Installed':'The bar refused the file'); $('fwmsg').textContent=msg;
-    /* A file for another board is turned away, but a bar flashed with the wrong board's file cannot get out any other way (short of a cable): so it can be installed on purpose, after a warning. */
-    if(!anyBoard&&/^That file is Panda State for another board/.test(msg)) ask({title:'Install it anyway?',sub:msg.replace(' Nothing was written.','')+' Only do this if the bar is running the wrong board\'s firmware and this file is the right one for what it really is. A wrong file can leave the lights misbehaving until the right one is installed.',ok:'Install anyway',warn:true,act:async()=>{sendFirmware(file,true);}});};
+    /* An earlier version's file, made for one board, is turned away where that is not this bar's; it can still be installed on purpose, after a warning. */
+    if(!anyBoard&&/^That file is Panda State for another board/.test(msg)) ask({title:'Install it anyway?',sub:msg.replace(' Nothing was written.','')+' Only do this if that is what this bar really is (if so, set the board below to match as well). A file for the wrong board can leave the lights dark or misbehaving until another is installed.',ok:'Install anyway',warn:true,act:async()=>{sendFirmware(file,true);}});};
   xhr.onerror=()=>{$('fwmsg').textContent='The upload did not finish';};
   xhr.send(form);
 }
@@ -722,7 +731,7 @@ async function tick(){
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
   if(Date.now()-busy>3000){$('bri').value=s.config.brightness;} $('briv').textContent=$('bri').value+'%';
   const o=s.otherSlot;
-  $('slots').textContent='Running from '+s.slot+' ('+s.build+')'+(s.onTrial?' · on trial until it has been on Wi-Fi for 20 s':'')+'. Other slot ('+o.label+'): '+(o.panda?'Panda State '+o.panda+(o.board!==s.board?' for another board ('+o.board+')':''):o.project?o.project+' '+o.version+', built '+o.built:'empty')+'.';
+  $('slots').textContent='Running from '+s.slot+' ('+s.build+')'+(s.onTrial?' · on trial until it has been on Wi-Fi for 20 s':'')+'. Other slot ('+o.label+'): '+(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):o.project?o.project+' '+o.version+', built '+o.built:'empty')+'.';
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
   // A build on trial takes no new firmware: the other slot is its way back. Said on the buttons, rather than after a whole file has been sent.
   const waitTrial=s.onTrial?'This version is still on trial. It takes new firmware once it has been on Wi-Fi for 20 seconds.':'';
