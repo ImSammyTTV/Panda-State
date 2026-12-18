@@ -138,8 +138,9 @@ background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14p
 /* 1.0: the page of the drawings. Flat panels on a near-black page, a glow behind the live bar in the colour of what it is showing, the state in large type, and each section a panel with an icon and one line of how it is. */
 body{position:relative;min-height:100vh}
 .glow{position:absolute;left:0;right:0;top:40px;height:560px;background:radial-gradient(closest-side,var(--c),transparent);opacity:.3;pointer-events:none;transition:background .6s}
-:root[data-theme=light] .glow{opacity:.16}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.16}}
+/* On a light page a faint colour only whitens: stronger, held fuller further out, and multiplied into the page so it tints it as the dark page's glow does. */
+:root[data-theme=light] .glow{opacity:.42;mix-blend-mode:multiply;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 35%,transparent) 55%,transparent)}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .glow{opacity:.42;mix-blend-mode:multiply;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 35%,transparent) 55%,transparent)}}
 main{position:relative;padding:30px 20px 60px}
 .card#now{background:none;border:0;border-radius:0;padding:0;overflow:visible}
 .head{gap:10px}.head b{font-size:16px;font-weight:650}
