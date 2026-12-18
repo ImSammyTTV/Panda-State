@@ -4889,6 +4889,75 @@ static void handleHa() {
 
 /* ------------------------------------------------------------ main -- */
 
+#ifdef SIM_LIGHTS
+/* Only in a build made for the emulator (tools/sim), never in a release. With -DSIM_LIGHTS and the linker's --wrap
+   for each call below, everything the firmware asks of the LED drivers is printed on the serial port, and a known
+   picture is drawn through outShow under a few settings. tools/sim compares what comes out, board by board. */
+extern "C" {
+/* The strip: the bytes as they would go down the wire. Not sent on: the emulator has no such hardware. */
+void __wrap_espShow(uint16_t pin, uint8_t *pixels, uint32_t numBytes, uint8_t is800KHz) {
+  Serial.printf("SIM strip pin=%u 800kHz=%u bytes=%u ", pin, is800KHz, (unsigned)numBytes);
+  for (uint32_t i = 0; i < numBytes; i++) Serial.printf("%02x", pixels[i]);
+  Serial.println();
+}
+uint32_t __real_ledcSetup(uint8_t channel, uint32_t freq, uint8_t bits);
+uint32_t __wrap_ledcSetup(uint8_t channel, uint32_t freq, uint8_t bits) {
+  Serial.printf("SIM pwm setup channel=%u hz=%u bits=%u\n", channel, (unsigned)freq, bits);
+  return __real_ledcSetup(channel, freq, bits);
+}
+void __real_ledcAttachPin(uint8_t pin, uint8_t channel);
+void __wrap_ledcAttachPin(uint8_t pin, uint8_t channel) {
+  Serial.printf("SIM pwm pin=%u channel=%u\n", pin, channel);
+  __real_ledcAttachPin(pin, channel);
+}
+void __real_ledcWrite(uint8_t channel, uint32_t duty);
+void __wrap_ledcWrite(uint8_t channel, uint32_t duty) {
+  Serial.printf("SIM pwm write channel=%u duty=%u\n", channel, (unsigned)duty);
+  __real_ledcWrite(channel, duty);
+}
+void __real_pinMode(uint8_t pin, uint8_t mode);
+void __wrap_pinMode(uint8_t pin, uint8_t mode) {
+  Serial.printf("SIM pin %u mode=%u\n", pin, mode);
+  __real_pinMode(pin, mode);
+}
+void __real_digitalWrite(uint8_t pin, uint8_t value);
+void __wrap_digitalWrite(uint8_t pin, uint8_t value) {
+  Serial.printf("SIM pin %u write=%u\n", pin, value);
+  __real_digitalWrite(pin, value);
+}
+}
+static void simShow(const char *what) {
+  Serial.printf("SIM case: %s\n", what);
+  outShow();
+}
+static void simLights() {
+  Serial.printf("SIM board: %s, %s\n", boardName(), boardHowText());
+  /* Every LED and every colour its own value, so a swapped colour, a reversed strip or a LED out of place shows. */
+  for (int i = 0; i < LED_COUNT; i++) { frame[i][0] = 10 + i; frame[i][1] = 100 + i; frame[i][2] = 200 + i; }
+  char was[4];
+  strcpy(was, order);
+  simShow("as built");
+  reversed = true; simShow("reversed"); reversed = false;
+  strcpy(order, "BRG"); simShow("colour order BRG"); strcpy(order, was);
+  if (stripSettable()) {
+    const uint16_t length = stripLength;
+    stripLength = 40; simShow("strip of 40");
+    reversed = true; simShow("strip of 40, reversed"); reversed = false;
+    stripLength = 8; simShow("strip of 8");
+    stripLength = length; simShow("strip back to its own length");
+  }
+  if (isRgb()) {
+    rgbSplit = true; simShow("split in two");
+    reversed = true; simShow("split in two, reversed"); reversed = false;
+    rgbSplit = false;
+  }
+  memset(frame, 0, sizeof frame);
+  simShow("dark");
+  Serial.println("SIM done");
+  for (;;) delay(1000);
+}
+#endif
+
 void setup() {
   Serial.begin(115200);
   logBegin();
@@ -4903,7 +4972,13 @@ void setup() {
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
   loadConfig();
   saveConfig();   // rewritten in the shorter form the first time a build that writes it starts (0.7.23); after that it matches and nothing is written
+#ifdef SIM_LIGHTS
+  Serial.println("SIM outBegin");
+#endif
   outBegin();
+#ifdef SIM_LIGHTS
+  simLights();
+#endif
 
   printSeconds = printSecondsSaved = prefs.getUInt("printsec", 0);
   maintFrom = prefs.getUInt("maintfrom", 0);

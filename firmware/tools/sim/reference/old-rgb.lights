@@ -1,0 +1,66 @@
+SIM outBegin
+SIM pin 7 mode=3
+SIM pin 7 write=1
+SIM pwm setup channel=0 hz=5000 bits=8
+SIM pwm pin=10 channel=0
+SIM pwm write channel=0 duty=0
+SIM pwm setup channel=1 hz=5000 bits=8
+SIM pwm pin=1 channel=1
+SIM pwm write channel=1 duty=0
+SIM pwm setup channel=2 hz=5000 bits=8
+SIM pwm pin=4 channel=2
+SIM pwm write channel=2 duty=0
+SIM pin 8 mode=3
+SIM pin 8 write=1
+SIM pwm setup channel=3 hz=5000 bits=8
+SIM pwm pin=6 channel=3
+SIM pwm write channel=3 duty=0
+SIM pwm setup channel=4 hz=5000 bits=8
+SIM pwm pin=0 channel=4
+SIM pwm write channel=4 duty=0
+SIM pwm setup channel=5 hz=5000 bits=8
+SIM pwm pin=5 channel=5
+SIM pwm write channel=5 duty=0
+SIM case: as built
+SIM pwm write channel=0 duty=22
+SIM pwm write channel=1 duty=112
+SIM pwm write channel=2 duty=212
+SIM pwm write channel=3 duty=22
+SIM pwm write channel=4 duty=112
+SIM pwm write channel=5 duty=212
+SIM case: reversed
+SIM pwm write channel=0 duty=22
+SIM pwm write channel=1 duty=112
+SIM pwm write channel=2 duty=212
+SIM pwm write channel=3 duty=22
+SIM pwm write channel=4 duty=112
+SIM pwm write channel=5 duty=212
+SIM case: colour order BRG
+SIM pwm write channel=0 duty=212
+SIM pwm write channel=1 duty=22
+SIM pwm write channel=2 duty=112
+SIM pwm write channel=3 duty=212
+SIM pwm write channel=4 duty=22
+SIM pwm write channel=5 duty=112
+SIM case: split in two
+SIM pwm write channel=0 duty=16
+SIM pwm write channel=1 duty=106
+SIM pwm write channel=2 duty=206
+SIM pwm write channel=3 duty=28
+SIM pwm write channel=4 duty=118
+SIM pwm write channel=5 duty=218
+SIM case: split in two, reversed
+SIM pwm write channel=0 duty=28
+SIM pwm write channel=1 duty=118
+SIM pwm write channel=2 duty=218
+SIM pwm write channel=3 duty=16
+SIM pwm write channel=4 duty=106
+SIM pwm write channel=5 duty=206
+SIM case: dark
+SIM pwm write channel=0 duty=0
+SIM pwm write channel=1 duty=0
+SIM pwm write channel=2 duty=0
+SIM pwm write channel=3 duty=0
+SIM pwm write channel=4 duty=0
+SIM pwm write channel=5 duty=0
+SIM done
