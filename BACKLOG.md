@@ -86,3 +86,40 @@ ChatGPT is having an outage, read from their public status pages. Those pages
 report words ("major outage"), and the bar's live meters read only numbers, so
 it needs a firmware change: a `source` that maps text values to colours or
 effects.
+
+## Usage count
+
+**What:** let owners choose to have their bar counted, so the project knows
+how many bars are in use and on which boards. Since 1.0 there is one firmware
+for every board, so the downloads no longer say which boards people have.
+
+**Why it is parked:** there is no place to send the counts that sits right
+with an open-source project. Every option weighed meant either a large company
+in the middle, the owner's personal site, a separate domain and server to keep,
+or a plain IP address that breaks if the server moves. 1.0 ships without it,
+and the set-up guide has four steps.
+
+**What was decided, for when it comes back:**
+
+- Off until the owner chooses. Two equal buttons, "No thanks" and "Count my
+  bar", nothing pre-chosen. Asked as the last set-up step, and once after
+  updating, with a switch in Settings to change it later.
+- Worded "Help make Panda State better", with "See exactly what is sent"
+  showing the real values from the bar.
+- Once a day, six fields only: a random ID made on the bar (not from the MAC,
+  new after a factory reset), the board, the version, how the board was worked
+  out, whether the last restart was a crash (and where), and the printer model
+  (from the first three characters of the serial; the serial is never sent).
+- Nothing about the owner or their network. The receiver keeps no addresses,
+  and the totals are private.
+- Turning it off sends one last "forget this bar", so the record is deleted.
+- If the receiver is down, the bar skips that day. Nothing else depends on it.
+
+**Where the work is:** branch `backlog/usage-count`. The bar remembers the
+choice (`count`, `cid`) and `GET /api/count` shows exactly what would be sent;
+`tools/count-receiver/receiver.js` keeps one record per random ID. No page
+for it and no sending yet.
+
+**Partly instead:** name each release's firmware copy by board and have the
+updater download its own board's copy. GitHub's download counts then show,
+per release, how many bars of each board updated, with nothing new sent.
