@@ -349,14 +349,14 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 #fold-fw .prcard button{flex:none;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
 .fwst{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}.fwst .pst b{white-space:normal;font-size:14px;line-height:1.35}.fwst .pst em{font-style:normal;font-weight:500;color:var(--t2);font-size:12.5px}
 .fwb{grid-template-columns:minmax(0,320px) auto;justify-content:start}
-.fzrow{display:flex;gap:10px;margin-top:12px;align-items:stretch}.fzrow>button{flex:none;height:auto;padding:0 20px;border-radius:14px;font-weight:600}
+.fzrow{display:flex;gap:10px;margin-top:12px;align-items:center}.fzrow>button{flex:none;height:38px;padding:0 16px;border-radius:12px;font-weight:600}
 .fzone{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--bg);cursor:pointer}
 .fzone:hover,.fzone.over{border-color:var(--t2)}.fzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .fzic{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--t2)}.fzic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fwact .srow2{cursor:default}.btns{flex:none;display:flex;gap:8px;margin-left:auto}.btns button{height:38px;padding:0 16px;border-radius:12px;font-weight:600;white-space:nowrap}
 .warnb{color:#FF6B6B}
 @media(max-width:560px){.fwst{grid-template-columns:minmax(0,1fr)}.fwb{grid-template-columns:minmax(0,1fr) auto}#fold-fw .prcard{flex-wrap:wrap}#fold-fw .prcard .nm{flex-basis:calc(100% - 60px)}#fold-fw .prcard button{flex:1}
-.fzrow{flex-direction:column}.fzrow>button{height:44px}.fwact .srow2{flex-wrap:wrap;gap:10px}.btns{width:100%;flex-wrap:wrap}.btns button{flex:1 1 140px}}
+.fzrow{flex-direction:column;align-items:stretch}.fzrow>button{height:44px}.fwact .srow2{flex-wrap:wrap;gap:10px}.btns{width:100%;flex-wrap:wrap}.btns button{flex:1 1 140px}}
 /* The Wi-Fi section. */
 #fold-wifi .prcard{margin-top:12px}#fold-wifi .prcard:first-child{margin-top:0}#fold-wifi .prcard button{flex:none;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
 .wfj{grid-template-columns:repeat(2,minmax(0,1fr))}#fold-wifi .sfoot{margin-top:14px;margin-bottom:22px}#fold-wifi .msg:empty{display:none}
@@ -602,7 +602,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="fields prf fwb"><label class="f"><span class="fl">This board is a</span><select id="boardsel"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option></select></label><div class="f"><span class="fl">&nbsp;</span><button id="boardsave">Set</button></div></div>
   <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
-  <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button class="go" id="up">Install file</button></div>
+  <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
   <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b><span>None of these are needed day to day.</span></div>
   <div class="klist prsw fwact">
     <div class="srow2"><span class="nm"><b>The firmware in the other slot</b><span class="ds">Restart into it, or save a copy of it to this device.</span></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
@@ -1203,7 +1203,8 @@ function sendFirmware(file,anyBoard){
   xhr.onerror=()=>{$('fwmsg').textContent='The upload did not finish';};
   xhr.send(form);
 }
-function showBin(){const f=$('bin').files[0];$('binname').textContent=f?f.name:'Choose a .bin file';$('binsize').textContent=f?Math.round(f.size/1024)+' KB':'or drop it here';}
+/* Install file is the plain button of the rows below until there is a file to install, then the white one. */
+function showBin(){const f=$('bin').files[0];$('up').classList.toggle('go',!!f);$('binname').textContent=f?f.name:'Choose a .bin file';$('binsize').textContent=f?Math.round(f.size/1024)+' KB':'or drop it here';}
 $('bin').onchange=showBin;
 {const z=$('bin').parentNode;['dragenter','dragover'].forEach(e=>z.addEventListener(e,()=>z.classList.add('over')));['dragleave','drop'].forEach(e=>z.addEventListener(e,()=>z.classList.remove('over')));z.addEventListener('drop',()=>setTimeout(showBin,0));}
 $('up').onclick=()=>{
