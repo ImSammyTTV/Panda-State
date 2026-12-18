@@ -453,9 +453,11 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .stat{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:820px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.sensgrp{flex:1 1 100%}body:not(.music) #moderow .sensgrp{display:none}}
+/* Until the bar has answered once, nothing is shown: the empty tiles and strip of the first second read as a broken page. The page then fades in, already filled. */
+main{transition:opacity .25s}body.wait main{opacity:0}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
-</head><body data-tab="bar"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
+</head><body data-tab="bar" class="wait"><div class="glow" aria-hidden="true"></div><div class="pin" id="pin" hidden><b id="pinst"></b><span id="pinpct"></span><span class="pbar" id="pinbar" aria-hidden="true"></span><button id="pintop">Top</button></div><main>
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
@@ -1313,7 +1315,9 @@ $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',n
   if(next==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=next;
   try{if(next==='auto')localStorage.removeItem('theme');else localStorage.setItem('theme',next);}catch(e){}paintTheme();};
 paintTheme();
-tick(); setInterval(tick,1000);
+/* Shown after the first answer, or after four seconds without one, so a bar that is slow to answer still shows its page and the "not answering" in its header. */
+const shown=()=>document.body.classList.remove('wait');
+tick().finally(shown); setTimeout(shown,4000); setInterval(tick,1000);
 /* The live picture: its own small request five times a second, each LED fading to the next reading (CSS transition) so effects move smoothly instead of jumping once a second. One request at a time, so a slow bar is never queued up. */
 /* On a computer the tiles open the section they name and bring it into view. On a phone each tab is a screen of its own: Looks and Add-ons are their sections, and Settings is a list that opens one section at a time, with a way back. */
 const phone=matchMedia('(max-width:560px)');phone.addEventListener('change',()=>pinShow());
