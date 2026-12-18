@@ -1275,6 +1275,8 @@ $('up').onclick=()=>{
   sendFirmware(file,false);
 };
 
+/* How long the bar has been running since it last started, in the largest two units that matter. */
+function upFor(u){u=u||0;const d=Math.floor(u/86400),h=Math.floor(u/3600)%24,m=Math.floor(u/60)%60;return d?d+' d '+h+' h':h?h+' h '+m+' min':m?m+' min':'under a minute';}
 let loadedVersion='';
 async function tick(){
   let s; try{s=await fetch('/api/status').then(r=>r.json());}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
@@ -1355,9 +1357,10 @@ async function tick(){
   {const p=s.printer||{},on=p.paired&&p.ip;$('st-pr').textContent=on?(p.model||(p.type==='klipper'?'Klipper':'Bambu Lab')):'Not paired';
    $('st-prs').textContent=!on?'Pair it to follow its prints':p.connected?'Paired and talking':'Paired, not linked';$('sl-pr').textContent=!on?'Not paired':p.connected?'Paired':'Not linked';}
   {const r=s.rssi||-200,w=!s.wifiConnected?'Not connected':r>=-60?'Strong signal':r>=-70?'Good signal':r>=-80?'Weak signal':'Poor signal';
-   $('st-wifi').textContent=w;$('st-wifis').textContent=s.wifiConnected?'On your home network':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
+   /* The header shows the signal, so the tile names the network, and under it the name the page opens at. */
+   $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?(s.hostname?s.hostname.toLowerCase()+'.local':'On your home network'):s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
-   $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':'Version '+s.version;$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
+   $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to:'Off';
   $('ledsum').textContent=$('sl-led').textContent=(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
