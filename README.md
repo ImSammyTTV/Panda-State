@@ -86,6 +86,9 @@ which board it is from the firmware it replaces, and remembers it.
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
 
+**On a PopStatus,** if its stock updater turns the file down, it has less room
+than the other boards and stays on its stock firmware: please open an issue.
+
 **On the Panda Status, Lux and RGB Controller:** Music mode needs a microphone, the button
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
