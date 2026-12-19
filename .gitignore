@@ -12,3 +12,4 @@ backup*.bin
 tools/virtual-bar/vbar-*.json
 CLAUDE.local.md
 BACKLOG.local.md
+HARDWARE.local.md

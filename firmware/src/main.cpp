@@ -18,7 +18,7 @@
  * A controller that is speaking wins; when nothing is, the bar's own printer
  * link decides; with neither it says so.
  *
- * Hardware facts are in ../../HARDWARE.md, each with how it was measured.
+ * Hardware facts were read from the stock firmware and measured on a working bar.
  *
  * Getting home again is the first design constraint, ahead of any feature:
  *  - The image is installed over the air into the slot that is not running,
@@ -169,7 +169,7 @@ static bool hostNameValid(const char *name) {
 static void handleHostName();
 static void handleBarName();
 
-/* Measured, not assumed: see HARDWARE.md. GPIO 5 is the strip on both the P2 and the original Panda Status. */
+/* Measured, not assumed. GPIO 5 is the strip on both the P2 and the original Panda Status. */
 static const uint8_t LED_PIN = 5;
 /* The bar everything is drawn on: 25 LEDs, the P2's own. Other boards show the same 25-LED picture, stretched over their strip or averaged onto their PWM channels. */
 static const uint8_t LED_COUNT = 25;
@@ -1824,7 +1824,7 @@ static State printerState(float &fill) {
  * Music mode: the bar as a sound-level meter, as the stock firmware had it.
  *
  * The microphone is an ES8311 codec: settings over I2C (address 0x18), sound
- * over I2S. The pins are the ones the stock board file names (HARDWARE.md).
+ * over I2S. The pins are the ones the stock board file names.
  * The register values are the standard ES8311 start-up for a 16 kHz, 16-bit
  * microphone with the chip clocked from our MCLK at 256 x the sample rate.
  *
@@ -1881,7 +1881,7 @@ static bool codecInit() {
 /* No sound output. 0.5.0 drove the chip's DAC for a test tone and nothing
    was heard at any volume, so the P2 appears to have no speaker fitted, and
    the tone was taken out again in 0.5.2. The audio port went back to
-   input only. HARDWARE.md has the measurements. */
+   input only (measured). */
 
 static void audioTask(void *) {
   i2s_config_t config = {};
