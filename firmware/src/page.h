@@ -203,7 +203,7 @@ main{position:relative;padding:30px 20px 60px}
 .seg button{height:40px;padding:0 18px;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}
 .seg button:hover{background:rgba(var(--ink),.06)}
 .seg button.go,.seg button[aria-checked=true]{background:var(--text);color:var(--bg)}
-#mic{padding:0 4px;margin-top:10px}body:not(.music) #mic{display:none}
+#mic{padding:0 4px;margin-top:10px}body:not(.music) #mic{display:none}#idlerow{margin-top:14px}body.musicmode #idlerow{display:none}
 #btnhelp{padding:0 4px 14px;font-size:13px;color:var(--t2)}
 .stat{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .st{min-height:86px;gap:5px;padding:16px 18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
@@ -585,6 +585,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="bar" id="bar"></div>
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
+  <div class="klist prsw" id="idlerow"><label class="srow2"><span class="nm"><b>Music between prints</b><span class="ds">The bar dances to music while the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label></div>
   <div class="sub" id="mic"></div>
   <div class="sub" id="btnhelp" style="margin-top:10px">Button on the bar: press once for the next Music sensitivity, twice to switch mode, hold five seconds for the setup Wi-Fi network.</div>
 </section>
@@ -920,7 +921,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'; $('moderow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
+  const p2=s.board==='p2'||s.board==='popstatus'; $('moderow').hidden=!p2; $('idlerow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1304,6 +1305,7 @@ for(const id of ['updfrom','updto'])$(id).onchange=()=>{busy=Date.now();post('/a
 $('adwhen').onchange=()=>{busy=Date.now();post('/api/config',{addon:{when:$('adwhen').value}});};
 $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
+$('musicidle').onchange=()=>{busy=Date.now();post('/api/config',{music:{idle:$('musicidle').checked}});};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
 /* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
 function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===$('sens').value?'true':'false'));}
@@ -1653,12 +1655,14 @@ async function tick(){
   const look=s.config.states[s.state]; document.documentElement.style.setProperty('--c',look?look.colour:'#64748b');
   const pct=(s.state==='printing'||s.state==='cooling'||s.state==='paused'||s.state==='preparing')?' · '+Math.round(s.progress)+'%':'';
   $('pct').textContent=pct?Math.round(s.progress)+'%':'';
-  const music=s.mode==='music'; document.body.classList.toggle('music',music);
-  $('mstatus').className=music?'':'go'; $('mmusic').className=music?'go':'';
+  const musicMode=s.mode==='music',idleOn=!!(s.config.music&&s.config.music.idle),music=s.musicNow!==undefined?s.musicNow:musicMode;
+  document.body.classList.toggle('music',musicMode||idleOn); document.body.classList.toggle('musicmode',musicMode);
+  $('mstatus').className=musicMode?'':'go'; $('mmusic').className=musicMode?'go':'';
+  if(Date.now()-busy>3000) $('musicidle').checked=idleOn;
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
-  $('said').textContent=music&&s.source!=='preview'?'Music mode: the bar follows the sound in the room'
+  $('said').textContent=music&&s.source!=='preview'?(musicMode?'Music mode: the bar follows the sound in the room':'Music between prints: the bar follows the sound until the next print')
     :s.lightOff?'Switched off from Home Assistant'
     :s.source==='homeassistant'?'Set from Home Assistant; pick &ldquo;Follow the printer&rdquo; there to hand it back'.replace(/&ldquo;|&rdquo;/g,'"')
     :s.source==='preview'?'Trying a look for a few seconds'

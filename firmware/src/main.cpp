@@ -481,6 +481,10 @@ static uint8_t mode = MODE_STATUS;
 enum Sensitivity : uint8_t { SENS_LOW, SENS_MEDIUM, SENS_HIGH, SENS_AUTO, SENS_COUNT };
 static const char *SENS_NAMES[SENS_COUNT] = {"low", "medium", "high", "auto"};
 static uint8_t sensitivity = SENS_MEDIUM;
+/* Music between prints (1.1): in the mode that follows the printer, the bar dances to music while the printer is not
+   busy with a print (idle, ready, finished or offline) and follows it again when a print starts. Boards with a
+   microphone only; off unless the owner turns it on. */
+static bool musicIdle = false;
 
 /* What a controller last said, and when. */
 static State current = ST_OFFLINE;
@@ -617,6 +621,7 @@ static void configToJson(JsonDocument &doc) {
   doc["cool"]["target"] = coolTarget;
   doc["mode"] = MODE_NAMES[mode];
   doc["music"]["sensitivity"] = SENS_NAMES[sensitivity];
+  doc["music"]["idle"] = musicIdle;
   JsonObject states = doc["states"].to<JsonObject>();
   for (int i = 0; i < ST_OFF; i++) {
     JsonObject one = states[ST_NAMES[i]].to<JsonObject>();
@@ -697,6 +702,7 @@ static const char *applyConfig(JsonVariantConst doc) {
     if (at < 0) return "Sensitivity is low, medium, high or auto";
     sensitivity = at;
   }
+  if (!doc["music"]["idle"].isNull()) musicIdle = doc["music"]["idle"].as<bool>();
   JsonObjectConst states = doc["states"].as<JsonObjectConst>();
   for (JsonPairConst pair : states) {
     int at = findName(ST_NAMES, ST_OFF, pair.key().c_str());
@@ -2534,6 +2540,14 @@ static void renderProgress() {
   outShow();
 }
 
+/* Whether the bar is dancing to music now: Music mode, or Music between prints while the printer is not busy with a
+   print. A colour from Home Assistant and a look being tried from the page go over both. */
+static bool musicShowing(State state, Source source) {
+  if (source == SRC_PREVIEW || haManual) return false;
+  if (mode == MODE_MUSIC) return true;
+  return musicIdle && hasMic() && (state == ST_IDLE || state == ST_READY || state == ST_FINISHED || state == ST_OFFLINE);
+}
+
 static void render() {
   if (barProgress >= 0) return renderProgress();
   /* Another bar's lights, when this one mirrors it; the button's own notice still shows over them. */
@@ -2549,7 +2563,7 @@ static void render() {
   /* Music mode takes the bar over, except while a look is being tried from the page. */
   /* A colour or effect chosen in Home Assistant holds the bar until it is handed back ("Follow the printer"); only a look being tried from the page goes over it. */
   const bool manual = haManual && source != SRC_PREVIEW;
-  const bool music = !manual && mode == MODE_MUSIC && source != SRC_PREVIEW;
+  const bool music = musicShowing(state, source);
   const bool notice = noticeUntil && millis() < noticeUntil;
   if (!notice) noticeUntil = 0;
   /* Dark with the printer's light: everything but an error, a look being tried and the button's notices. */
@@ -3326,7 +3340,8 @@ static void handleStatus() {
     one["age"] = (millis() - addons[i].at) / 1000;
     one["fresh"] = addonFresh(addons[i]);
   }
-  const Addon *onBar = mode == MODE_MUSIC || source == SRC_PREVIEW ? nullptr : addonNow(state);
+  const Addon *onBar = musicShowing(state, source) || source == SRC_PREVIEW ? nullptr : addonNow(state);
+  doc["musicNow"] = musicShowing(state, source);
   if (onBar) doc["addonShowing"] = onBar->id;
   else doc["addonShowing"] = nullptr;
 
@@ -4239,7 +4254,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -6183,7 +6198,7 @@ static String haInfo() {
   Source source;
   const State state = shown(fill, source);
   JsonDocument d;
-  d["state"] = haOff ? "light off" : haManual && source != SRC_PREVIEW ? "set by Home Assistant" : mode == MODE_MUSIC && source != SRC_PREVIEW ? "music" : ST_NAMES[state];
+  d["state"] = haOff ? "light off" : haManual && source != SRC_PREVIEW ? "set by Home Assistant" : musicShowing(state, source) ? "music" : ST_NAMES[state];
   d["progress"] = (int)lroundf(fill);
   /* Rounded to 5 dB, so a signal that wobbles by one does not send a message every second. */
   d["rssi"] = (int)(lroundf(WiFi.RSSI() / 5.0f) * 5);
@@ -6816,7 +6831,8 @@ static void handleLog() {
     if (haOff) out += "; switched off from Home Assistant";
     if (schedActive()) out += "; dark spell on";
     if (lightFollow) out += lightDarkNow() ? "; dark with the printer's light" : "; follows the printer's light";
-    const Addon *onBar = mode == MODE_MUSIC || source == SRC_PREVIEW ? nullptr : addonNow(state);
+    if (musicIdle) out += mode == MODE_STATUS && musicShowing(state, source) ? "; music between prints, dancing" : "; music between prints";
+    const Addon *onBar = musicShowing(state, source) || source == SRC_PREVIEW ? nullptr : addonNow(state);
     if (onBar) out += String("; add-on ") + onBar->id + " showing";
     out += "\n";
   }

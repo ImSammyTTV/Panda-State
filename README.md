@@ -139,7 +139,8 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
   look different. With Klipper, only printer faults.
 - **Over 30 effects**, from breathe and rainbow to fire, aurora and fireworks.
   *Try* shows any of them on the bar.
-- **Music mode**: a sound meter from the built-in microphone.
+- **Music mode**: a sound meter from the built-in microphone, all the time or
+  only between prints.
 - **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
   printer's chamber light is off, if you turn that on.
 - **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning
