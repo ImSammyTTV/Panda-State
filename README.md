@@ -88,10 +88,9 @@ than the other boards and stays on its stock firmware: please open an issue.
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
 
-**The 1.0 release also has four copies of that file**, under the names bars
-on 0.7.32 and earlier look for when they update. Later releases have only the
-one file: a bar still on 0.7.32 or earlier then installs it with *Firmware →
-Install file*.
+**A bar still on 0.7.32 or earlier** can't update itself: it says the release
+has no firmware file. Download the `.bin` from the latest release and install
+it with *Firmware → Install file*.
 
 </details>
 
