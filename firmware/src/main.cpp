@@ -445,6 +445,8 @@ static bool controllers = true;
 /* After a print, back to idle as soon as the printer's door is opened (printers with a door sensor): the print has been seen to, whatever the cool-down says. */
 static bool doorEndsFinish = false;
 static bool pauseError = false;   // a print the printer paused for a problem shows as "error", not "paused" (off unless the owner ticks it)
+/* A Bambu Lab printer given a new address by the router is followed there (printerFollow). On unless the owner turns it off. */
+static bool followPrinter = true;
 /* The cool-down the bar works out for itself when paired: "ready" only once this many minutes have passed AND the bed is at or below the target. A controller that pushes states makes its own decision and ignores these. */
 static uint8_t coolMinutes = 10;
 static uint8_t coolTarget = 35;
@@ -585,6 +587,7 @@ static void configToJson(JsonDocument &doc) {
   doc["controllers"] = controllers;
   doc["doorEndsFinish"] = doorEndsFinish;
   doc["pauseError"] = pauseError;
+  doc["followPrinter"] = followPrinter;
   if (stripSettable()) doc["stripLength"] = stripLength;
   else if (isRgb()) doc["split"] = rgbSplit;
   doc["cool"]["minutes"] = coolMinutes;
@@ -634,6 +637,7 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["controllers"].isNull()) { controllers = doc["controllers"].as<bool>(); if (!controllers) everPushed = false; }   // switched off, whatever one last said stops at once
   if (!doc["doorEndsFinish"].isNull()) doorEndsFinish = doc["doorEndsFinish"].as<bool>();
   if (!doc["pauseError"].isNull()) pauseError = doc["pauseError"].as<bool>();
+  if (!doc["followPrinter"].isNull()) followPrinter = doc["followPrinter"].as<bool>();
   /* Taken on any board, and used by the ones that have such a thing (outShow). Only those turn a bad one away:
      the others have always let the field pass. */
   if (!doc["stripLength"].isNull()) {
@@ -930,6 +934,7 @@ static volatile bool prPaused = false;
 static volatile bool prHold = false;
 static volatile bool prHoldAck = false;      // the printer task has dropped its secure session and is waiting: the memory is free now
 static volatile bool prConnected = false;
+static volatile uint32_t prDownSince = 0;   // when the saved address stopped answering at all (no connection, or no answer to the sign-in); 0 while it answers
 static char prError[48] = "";
 static char prGcode[12] = "";                 // RUNNING, PAUSE, FINISH, IDLE, FAILED, PREPARE ...
 /* A Bambu print stopped by hand also ends FAILED; only print_error says it was cancelled. */
@@ -1389,6 +1394,48 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   prWait(2000);
 }
 
+/**
+ * A printer the router gave a new address (after a new router, a power cut,
+ * or its lease running out): the bar used to say "Printer not reachable" until
+ * it was paired again by hand. Bambu Lab printers announce their serial and
+ * address every few seconds (listenForPrinters), so the bar follows its own
+ * printer to the new one. To keep this from ever making things worse:
+ *  - only once the saved address has not answered at all for two minutes:
+ *    a link that works, or a printer that answers but turns the sign-in down,
+ *    is never moved;
+ *  - only to an announcement with the paired printer's own serial, heard in
+ *    the last 30 seconds;
+ *  - at most once every five minutes, so two announcements cannot bounce it;
+ *  - the printer must still take the saved access code at the new address;
+ *  - and the owner can turn it off (followPrinter).
+ * The log says that it moved, without the address or serial.
+ */
+static void printerFollow() {
+  static uint32_t movedAt = 0, checkedAt = 0;
+  if (!followPrinter || prKind != PR_BAMBU) return;
+  const uint32_t down = prDownSince;
+  if (!down || millis() - down < 120000) return;
+  if (millis() - checkedAt < 5000) return;
+  checkedAt = millis();
+  if (movedAt && millis() - movedAt < 300000) return;
+  xSemaphoreTake(prLock, portMAX_DELAY);
+  const String serial = prSerial, ip = prIp;
+  xSemaphoreGive(prLock);
+  if (!serial.length()) return;
+  const FoundPrinter *f = foundSerial(serial);
+  if (!f) return;
+  const String now = IPAddress(f->ip).toString();
+  if (now == ip || f->ip == 0) return;
+  xSemaphoreTake(prLock, portMAX_DELAY);
+  prIp = now;
+  xSemaphoreGive(prLock);
+  prefs.putString("pip", now);
+  movedAt = millis() | 1;
+  prDownSince = 0;
+  prRestart = true;
+  logLine("Printer: not answering at its saved address for two minutes, and announcing itself at a new one: following it there");
+}
+
 static void printerTask(void *) {
   static uint8_t buf[512];
   static uint8_t packet[200];
@@ -1409,6 +1456,7 @@ static void printerTask(void *) {
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
       amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false; prFault = 0; klFault = false;
+      prDownSince = 0;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
@@ -1422,7 +1470,7 @@ static void printerTask(void *) {
     WiFiClientSecure net;
     net.setInsecure();
     net.setHandshakeTimeout(10);
-    if (!net.connect(ip.c_str(), 8883)) { prSetError("Printer not reachable"); net.stop(); prWait(15000); continue; }
+    if (!net.connect(ip.c_str(), 8883)) { prSetError("Printer not reachable"); if (!prDownSince) prDownSince = millis() | 1; net.stop(); prWait(15000); continue; }
 
     /* CONNECT: MQTT 3.1.1, clean session, user name and password, 60 s keep-alive. */
     String clientId = "panda-" + String((uint32_t)(ESP.getEfuseMac() >> 24), HEX);
@@ -1436,7 +1484,8 @@ static void printerTask(void *) {
     packet[0] = 0x10; packet[1] = n;   // every field is short, so the length fits in one byte
     memcpy(packet + 2, body, n);
     net.write(packet, n + 2);
-    if (!netRead(net, buf, 4, 10000) || buf[0] != 0x20) { prSetError("Printer did not answer the sign-in"); net.stop(); prWait(15000); continue; }
+    if (!netRead(net, buf, 4, 10000) || buf[0] != 0x20) { prSetError("Printer did not answer the sign-in"); if (!prDownSince) prDownSince = millis() | 1; net.stop(); prWait(15000); continue; }
+    prDownSince = 0;   // something at the address answers as a printer: it has not moved, whatever it says next
     if (buf[3] != 0) {
       prSetError(buf[3] == 4 || buf[3] == 5 ? "Wrong access code" : "Printer refused the sign-in");   // the serial is not part of the sign-in, so it cannot be what was refused
       net.stop(); prWait(30000); continue;
@@ -4004,7 +4053,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -6628,6 +6677,7 @@ void loop() {
   }
   pollButton();
   listenForPrinters();
+  printerFollow();
   mirrorLoop();
   static uint32_t lastWatchAt = 0;
   if (millis() - lastWatchAt >= 1000) {

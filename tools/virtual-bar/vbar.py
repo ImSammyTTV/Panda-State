@@ -63,7 +63,7 @@ def default_config():
         'time': {'tz': 'UTC0', 'zone': 'UTC'},
         'addon': {'show': '', 'when': 'always', 'rotate': [], 'every': 10},
         'brightness': 80, 'order': 'GRB', 'reversed': False, 'glow': True, 'controllers': True,
-        'doorEndsFinish': True, 'pauseError': False, 'cool': {'minutes': 10, 'target': 35},
+        'doorEndsFinish': True, 'pauseError': False, 'followPrinter': True, 'cool': {'minutes': 10, 'target': 35},
         'mode': 'status', 'music': {'sensitivity': 'medium'},
         'states': {
             'idle': look('#4060FF', '#000000', 'breathe'), 'printing': look('#FFFFFF', '#202020', 'fill'),
