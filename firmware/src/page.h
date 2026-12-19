@@ -33,7 +33,7 @@ background:linear-gradient(160deg,color-mix(in srgb,var(--c) var(--tint),var(--c
 .big{font-size:54px;font-weight:250;letter-spacing:-.04em;margin:18px 0 2px;text-transform:capitalize}
 .sub{font-size:13px;color:var(--t3)}
 .bar{display:grid;grid-template-columns:repeat(25,1fr);gap:4px;margin-top:20px;padding:12px;border-radius:20px;background:rgba(var(--ink),.05);border:1px solid var(--line)}
-.bar i{height:22px;border-radius:6px;background:var(--off);transition:background-color .2s linear}
+.bar i{height:22px;border-radius:6px;background:var(--off);transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
 h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);margin:0 0 12px;font-weight:600}
 .row{display:grid;grid-template-columns:88px 44px 44px minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}.row span{text-transform:capitalize}
@@ -451,7 +451,7 @@ body.insu{overflow:hidden}
 .suseg button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}.suseg button.on{background:var(--text);color:var(--bg)}
 .sugood{padding:14px 16px;border-radius:18px;background:rgba(53,208,127,.08);border:1px solid rgba(53,208,127,.45);display:flex;align-items:center;gap:14px}.sugood .suic{width:36px;height:36px}
 .sugood.bad{background:rgba(255,90,90,.08);border-color:rgba(255,90,90,.45)}.sugood.bad .suic{background:rgba(255,90,90,.14);color:#FF6B6B}
-.sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor;transition:background-color .2s linear,color .2s linear}
+.sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor;transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
 .sulooks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
@@ -537,7 +537,7 @@ body.insu{overflow:hidden}
 .setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
 @media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
-.bar i,.pbar i{transition:background-color .22s linear,color .22s linear}
+.bar i,.pbar i{transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
 /* Until the bar has answered once, nothing is shown: the empty tiles and strip of the first second read as a broken page. The page then fades in, already filled. */
 main{transition:opacity .25s}body.wait main{opacity:0}
 </style>
@@ -763,7 +763,7 @@ const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.crea
 /* The glow's colours glide to each new reading over the time until the next, drawn only while they are moving. */
 const WALL=(()=>{const cv=document.querySelector('.glow').appendChild(document.createElement('canvas'));cv.width=25;cv.height=1;
   const cx=cv.getContext('2d'),img=cx.createImageData(25,1),now=new Float32Array(100),want=new Float32Array(100);let from=null,at=0,run=false;
-  function step(t){const k=Math.min(1,(t-at)/220);for(let j=0;j<100;j++)img.data[j]=from[j]+(want[j]-from[j])*k;cx.putImageData(img,0,0);if(k<1)requestAnimationFrame(step);else{now.set(want);run=false;}}
+  function step(t){const k=Math.min(1,(t-at)/FD);for(let j=0;j<100;j++)img.data[j]=from[j]+(want[j]-from[j])*k;cx.putImageData(img,0,0);if(k<1)requestAnimationFrame(step);else{now.set(want);run=false;}}
   return hex=>{for(let i=0;i<25;i++){const v=parseInt(hex.substr(i*6,6),16);want.set(v?[v>>16,v>>8&255,v&255,255]:[0,0,0,0],i*4);}
     for(let j=0;j<100;j++)now[j]=img.data[j];from=Float32Array.from(now);at=performance.now();if(!run){run=true;requestAnimationFrame(step);}};})();
 let pinPast=false;
@@ -1724,16 +1724,24 @@ $('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go,t=$(g);if(!t)return;
   if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}
   if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}));
-let framing=false;
+/* The picture of the lights: about ten a second, each asked for once the last has come (so a slow answer never piles
+   requests up on the bar), and each fade lasting as long as the gap between pictures, so the lights glide from one to
+   the next instead of stepping and waiting. FD follows the gaps as they really are. */
+let FD=100,frameAt=0;
 async function frameTick(){
-  if(framing||document.hidden)return; framing=true;
+  const began=performance.now();
+  if(!document.hidden)await frameGet();
+  if(frameAt){const gap=performance.now()-frameAt;FD=Math.max(80,Math.min(400,FD*0.8+gap*0.2));document.documentElement.style.setProperty('--fd',Math.round(FD)+'ms');}
+  frameAt=document.hidden?0:performance.now();
+  setTimeout(frameTick,Math.max(0,100-(performance.now()-began)));
+}
+async function frameGet(){
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
   try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150){WALL(hex);if(SU.open)SUSTRIP(hex);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
   clearTimeout(giveUp);
-  framing=false;
 }
-setInterval(frameTick,200);
+frameTick();
 /* The page's own colour picker, in place of the browser's, which cannot be made to look like the page. The colour fields stay
    <input type="color">: they keep the value, and get the same events as before, input while it moves and change once it is closed. */
 const CP=(()=>{
