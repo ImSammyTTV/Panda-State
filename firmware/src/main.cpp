@@ -2482,6 +2482,39 @@ static bool apByButton = false;       // asked for by hand, so it is not taken d
 static uint32_t connectedSince = 0;   // 0 while not connected
 static uint32_t lastTryAt = 0;
 
+/* New Wi-Fi details given while the bar is on a working network are tried before they are kept (after 1.0.0). If the bar cannot
+   join within TRY_MS it goes back to the network it was on and the page says why, so a typo or a name typed into the wrong
+   box no longer takes the bar off the network. */
+static String trySsid, tryPass;       // being tried; empty when nothing is
+static uint32_t tryFrom = 0;
+static const uint32_t TRY_MS = 30000;
+static String triedSsid;              // the last one tried, for the page
+static int8_t triedState = 0;         // 0 none, 1 trying, 2 joined, -1 not joined
+static uint8_t triedReason = 0;
+static uint32_t triedAt = 0;
+
+static const char *tryWhy(uint8_t reason) {
+  switch (reason) {
+    case 201: return "the bar could not find that network";
+    case 2: case 15: case 202: case 204: return "the password looks wrong";
+    case 200: return "its signal was too weak";
+    default: return "it did not let the bar join";
+  }
+}
+
+/* Read back rather than trusting the write: a full settings store refuses it without a word, and half of a new network
+   (its name with the old password) would leave the bar on neither. What was there is put back. */
+static bool saveWifi(const char *ssid, const char *pass) {
+  const bool had = prefs.isKey("ssid");
+  const String oldSsid = prefs.getString("ssid", ""), oldPass = prefs.getString("pass", "");
+  prefs.putString("ssid", ssid);
+  prefs.putString("pass", pass);
+  if (prefs.getString("ssid", "") == ssid && prefs.getString("pass", "") == pass) return true;
+  if (had) { prefs.putString("ssid", oldSsid); prefs.putString("pass", oldPass); }
+  else { prefs.remove("ssid"); prefs.remove("pass"); }
+  return false;
+}
+
 /**
  * The Wi-Fi the bar was already on, read from stock's own settings.
  *
@@ -2506,13 +2539,12 @@ static bool readStockWifi(String &ssid, String &pass) {
   return ssid.length() > 0;
 }
 
-static String apPassword() {
-  uint8_t mac[6];
-  WiFi.macAddress(mac);
-  char text[16];
-  snprintf(text, sizeof text, "panda%02x%02x%02x", mac[3], mac[4], mac[5]);
-  return String(text);
-}
+/* The hotspot's default password: the same on every bar and written in the README, as a router's default is, so an owner
+   locked out of a bar inside a case or behind a big printer needs no label, button or plug to get back in (up to 1.0.0
+   it was made from the MAC address). The hotspot is only up while the bar is off its Wi-Fi, unless the owner keeps it on,
+   and the page asks those owners to set their own. */
+static const char AP_DEFAULT_PASS[] = "pandastate";
+static String apPassword() { return String(AP_DEFAULT_PASS); }
 
 /**
  * The bar's own Wi-Fi network (access point), as stock had: the way in when
@@ -2749,6 +2781,27 @@ static void watchTrial() {
   if (!connected && (connectedSince || !lostAt)) lostAt = millis();
   if (!connected) connectedSince = 0;
 
+  if (trySsid.length()) {
+    /* Joined: the radio is on the new network, not still on the old one for a moment after leaving it. */
+    if (connected && millis() - tryFrom > 3000 && WiFi.SSID() == trySsid) {
+      const bool kept = saveWifi(trySsid.c_str(), tryPass.c_str());
+      wifiSsid = trySsid;
+      wifiPass = tryPass;
+      triedState = 2;
+      logLine(kept ? "Wi-Fi: joined the new network, kept" : "Wi-Fi: joined the new network, but the settings store is full: back to the old one at a restart");
+      trySsid = ""; tryPass = "";
+    } else if (millis() - tryFrom > TRY_MS) {
+      triedState = -1;
+      triedReason = wifiLastReason;
+      logLine("Wi-Fi: could not join the new network (%s); back to the old one", tryWhy(triedReason));
+      trySsid = ""; tryPass = "";
+      WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+      lastTryAt = millis();
+    }
+    triedAt = millis();
+    return;   // no retries of the old network and no hotspot changes while the new one is being tried
+  }
+
   if (onTrial) {
     if (connectedSince && millis() - connectedSince > TRIAL_PROVEN_MS) {
       if (runningIsBootSlot()) esp_ota_mark_app_valid_cancel_rollback();
@@ -2903,7 +2956,15 @@ static void handleStatus() {
   doc["setupNetwork"] = apUp;
   doc["wifiName"] = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : wifiSsid;
   doc["wifiConnected"] = WiFi.status() == WL_CONNECTED;
-  /* The hotspot. Its password is sent only while it is still the printed default (which anyone can work out from the MAC address on a label); one the owner chose is never sent back. */
+  /* The last network given while the bar was on another: being tried, kept, or not joined and why. */
+  if (triedState) {
+    JsonObject t = doc["wifiTry"].to<JsonObject>();
+    t["ssid"] = triedSsid;
+    t["state"] = triedState == 1 ? "trying" : triedState == 2 ? "joined" : "failed";
+    if (triedState == -1) t["why"] = tryWhy(triedReason);
+    t["ago"] = (millis() - triedAt) / 1000;
+  }
+  /* The hotspot. Its password is sent only while it is still the default (written in the README); one the owner chose is never sent back. */
   JsonObject ap = doc["ap"].to<JsonObject>();
   ap["up"] = apUp;
   ap["always"] = apAlways;
@@ -3788,14 +3849,25 @@ static void handleWifi() {
   const char *pass = doc["password"].as<const char *>();
   if (!ssid || !*ssid || strlen(ssid) > 32) return sendResult(false, "Network name is 1-32 characters");
   if (pass && strlen(pass) > 63) return sendResult(false, "Password is at most 63 characters");
-  const bool had = prefs.isKey("ssid");
-  const String oldSsid = prefs.getString("ssid", ""), oldPass = prefs.getString("pass", "");
-  prefs.putString("ssid", ssid);
-  prefs.putString("pass", pass ? pass : "");
-  /* Read back rather than trusting the write: a full settings store refuses it without a word, and half of a new network (its name with the old password) would leave the bar on neither. What was there is put back. */
-  if (prefs.getString("ssid", "") != ssid || prefs.getString("pass", "") != (pass ? pass : "")) {
-    if (had) { prefs.putString("ssid", oldSsid); prefs.putString("pass", oldPass); }
-    else { prefs.remove("ssid"); prefs.remove("pass"); }
+  if (trySsid.length()) return sendResult(false, "The bar is still trying the last network it was given. Wait half a minute.");
+  /* On a working network, and past its trial: try the new one first and keep it only if the bar gets on. */
+  if (!onTrial && WiFi.status() == WL_CONNECTED) {
+    trySsid = ssid;
+    tryPass = pass ? pass : "";
+    tryFrom = millis();
+    triedSsid = ssid;
+    triedState = 1;
+    triedReason = 0;
+    triedAt = millis();
+    logLine("Wi-Fi details given: trying the new network before keeping it");
+    const String old = WiFi.SSID();
+    sendResult(true, (String("Trying \"") + ssid + "\" now. If the bar gets on within 30 seconds it keeps it, and is then at http://" + hostName
+                      + ".local on that network. If it can't, it goes back to \"" + old + "\" and says why here.").c_str());
+    delay(300);   // the answer leaves before the radio moves
+    WiFi.begin(trySsid.c_str(), tryPass.c_str());
+    return;
+  }
+  if (!saveWifi(ssid, pass ? pass : "")) {
     logLine("Wi-Fi details not saved: the settings store is full");
     return sendResult(false, "The bar could not save that: its settings store is full. Removing an add-on file makes room.");
   }

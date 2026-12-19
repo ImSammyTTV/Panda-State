@@ -1211,7 +1211,12 @@ function renderUpdate(s){
   const stock=s.otherSlot&&s.otherSlot.ours===false;
   $('updselfds').textContent=!u.auto?'Needs the daily look above.':stock?'Not the first update: install that one yourself, after saving the stock firmware, as it writes over it.':'At the time below, and only when nothing is printing. A release that will not start is undone.';
 }
+let tryAt=0,tryKey='';
 function renderWifi(s){
+  /* How the last network given went, said once: not joined (the bar is back on the old one), or joined, to the page that gave it. */
+  const t=s.wifiTry,k=t?t.ssid+t.state:'';
+  if(t&&k!==tryKey&&t.ago<600&&(t.state==='failed'||(t.state==='joined'&&tryAt))){tryKey=k;
+    $('wifimsg').textContent=t.state==='failed'?'Couldn\u2019t join "'+t.ssid+'": '+t.why+'. The bar went back to "'+s.wifiName+'".':'Joined "'+t.ssid+'" and kept it.';}
   $('wifititle').textContent=s.wifiConnected?'Connected to '+s.wifiName:s.wifiName?'Not connected to '+s.wifiName:'No Wi-Fi network saved';
   $('wifisub').textContent=s.wifiConnected?s.ip+' · signal '+s.rssi+' dBm':'Trying again every 30 seconds. Its own hotspot comes up after a minute without Wi-Fi.';
   const a=s.ap;
@@ -1248,7 +1253,9 @@ async function scanNets(again){
 $('netscan').onclick=()=>scanNets(true);
 $('scan').onclick=()=>scanNets(true);
 $('apsave').onclick=async()=>{busy=Date.now();const body={always:$('apmode').value==='always',ssid:$('apssid').value.trim()};if($('appass').value)body.password=$('appass').value;
-  const r=await post('/api/ap',body);$('apmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('appass').value='';};
+  /* Always on with the default password, which is in the README: suggest one of their own. */
+  const dflt=body.always&&!body.password&&last&&last.ap&&last.ap.defaultPassword;
+  const r=await post('/api/ap',body);$('apmsg').textContent=(r.message||(r.ok?'Saved':'Not saved'))+(r.ok&&dflt?' It still has the default password, so anyone nearby can join it: set your own under New password.':'');if(r.ok)$('appass').value='';};
 $('apmode').onchange=$('apsave').onclick;
 $('updcheck').onclick=()=>post('/api/update',{check:true});
 /* Firmware questions are asked in the page's own pop-up, in plain words: what happens, and how to undo it. */
@@ -1548,7 +1555,12 @@ $('rev').onchange=()=>post('/api/config',{reversed:$('rev').checked});
 $('glow').onchange=()=>{GLOW=$('glow').checked;document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(sw.repaint)sw.repaint();});post('/api/config',{glow:$('glow').checked});};
 $('bri').oninput=()=>{$('briv').textContent=$('bri').value+'%';};
 $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').value});};
-$('wifi').onclick=async()=>{const r=await post('/api/wifi',{ssid:$('ssid').value,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
+/* A name the last scan did not see is asked about once before it is used: it may be a hidden network, or a name typed into the wrong box. */
+let wifiWarned='';
+$('wifi').onclick=async()=>{const v=$('ssid').value;
+  if(Array.isArray(nets)&&v&&!nets.some(n=>n.ssid===v)&&wifiWarned!==v){wifiWarned=v;const like=nets.find(n=>n.ssid.toLowerCase()===v.toLowerCase());
+    $('wifimsg').textContent='The bar can\u2019t see a network called "'+v+'".'+(like?' Did you mean "'+like.ssid+'"?':' Network names must match exactly.')+' Press Save and join again to use it anyway.';return;}
+  wifiWarned='';const r=await post('/api/wifi',{ssid:v,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)tryAt=Date.now();};
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
 $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
   const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.'};
