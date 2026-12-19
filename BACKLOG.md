@@ -87,6 +87,32 @@ report words ("major outage"), and the bar's live meters read only numbers, so
 it needs a firmware change: a `source` that maps text values to colours or
 effects.
 
+## A hotspot password that cannot be worked out
+
+**What:** the bar's own Wi-Fi (`PandaP2-Setup`, `PandaState-Setup` on the other
+boards) has a default password made from the bar's MAC address: "panda" and
+the last three bytes of it (`apPassword()` in `main.cpp`). The hotspot
+broadcasts its own MAC, which is the same but one higher in the last byte, so
+anyone in Wi-Fi range while it is on can work the password out and reach the
+bar's page. An owner who set their own password under *Wi-Fi* (8 or more
+characters) is not affected.
+
+**Why it came up:** an owner who typed a new name into the Wi-Fi network box
+lost the bar off their network and needed the hotspot. Working out how to tell
+them the password showed how easy it is for anyone else too (2026-12-19).
+
+**Not decided yet. What has to stay true:** an owner who is locked out must
+still be able to get in, with no USB. Ideas so far:
+
+- A random password made on the bar at its first start and kept in its
+  settings, shown on the page under *Wi-Fi* and in the first set-up, with a
+  note to keep it. A bar updated from an earlier version keeps the MAC one
+  until its owner changes it, or is told about it once.
+- Let the 5-second button hold (every board has the button) start the hotspot
+  with a password the page has shown, or open for a few minutes only.
+- Say on the page, beside the hotspot, that the default can be guessed, and
+  offer to set one.
+
 ## Usage count
 
 **What:** let owners choose to have their bar counted, so the project knows
