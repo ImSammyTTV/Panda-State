@@ -3288,6 +3288,13 @@ static bool barScanDone = false;
 struct FoundBar { char id[14]; char name[33]; char ip[16]; char version[24]; };
 static FoundBar foundBars[12];
 static int foundCount = 0;
+/* Bars this one has found, kept across restarts for the menu under the board's name at the top of the page: one found
+   once stays listed, marked as not here when the latest look missed it and it did not answer at its last address,
+   until the owner forgets it. */
+static const int KNOWN_MAX = 12;
+struct KnownBar { char id[14]; char name[33]; char ip[16]; bool here; };
+static KnownBar knownBars[KNOWN_MAX];
+static int knownCount = 0;
 
 static const char *barId() {
   static char id[14] = "";
@@ -3297,6 +3304,7 @@ static const char *barId() {
 static void groupLockTake() { xSemaphoreTake(groupLock, portMAX_DELAY); }
 static void groupLockGive() { xSemaphoreGive(groupLock); }
 
+static void knownLoad();
 static void groupSave() {
   JsonDocument doc;
   JsonArray list = doc.to<JsonArray>();
@@ -3316,8 +3324,28 @@ static void groupLoad() {
     memset(&n, 0, sizeof n);
     strlcpy(n.id, p["id"] | "", sizeof n.id); strlcpy(n.name, p["name"] | "", sizeof n.name); strlcpy(n.ip, p["ip"] | "", sizeof n.ip);
   }
+  knownLoad();
 }
 static int peerAt(const char *id) { for (int i = 0; i < peerCount; i++) if (!strcmp(peers[i].id, id)) return i; return -1; }
+static int knownAt(const char *id) { for (int i = 0; i < knownCount; i++) if (!strcmp(knownBars[i].id, id)) return i; return -1; }
+static void knownSave() {
+  JsonDocument doc;
+  JsonArray list = doc.to<JsonArray>();
+  for (int i = 0; i < knownCount; i++) { JsonObject b = list.add<JsonObject>(); b["id"] = knownBars[i].id; b["name"] = knownBars[i].name; b["ip"] = knownBars[i].ip; }
+  String text; serializeJson(doc, text);
+  prefs.putString("bars", text);
+}
+static void knownLoad() {
+  JsonDocument doc;
+  if (deserializeJson(doc, prefs.getString("bars", "[]"))) return;
+  for (JsonObject b : doc.as<JsonArray>()) {
+    if (knownCount >= KNOWN_MAX) break;
+    KnownBar &k = knownBars[knownCount];
+    memset(&k, 0, sizeof k);
+    strlcpy(k.id, b["id"] | "", sizeof k.id); strlcpy(k.name, b["name"] | "", sizeof k.name); strlcpy(k.ip, b["ip"] | "", sizeof k.ip);
+    if (k.id[0]) knownCount++;
+  }
+}
 static uint32_t nextRev(uint32_t atLeast = 0) {
   const time_t now = time(nullptr);
   uint32_t r = now > 1700000000 ? (uint32_t)now : 0;
@@ -3477,8 +3505,44 @@ static void handleBars() {
   groupLockGive();
   sendJson(200, doc);
 }
+/* The bars this one knows, for the menu at the top of the page: those it has found, then any linked one it has not. */
+static void knownJson(JsonDocument &doc) {
+  JsonArray list = doc["known"].to<JsonArray>();
+  groupLockTake();
+  for (int i = 0; i < knownCount; i++) {
+    JsonObject b = list.add<JsonObject>();
+    b["id"] = knownBars[i].id; b["name"] = knownBars[i].name; b["ip"] = knownBars[i].ip; b["here"] = knownBars[i].here;
+  }
+  for (int i = 0; i < peerCount; i++) {
+    if (knownAt(peers[i].id) >= 0) continue;
+    JsonObject b = list.add<JsonObject>();
+    b["id"] = peers[i].id; b["name"] = peers[i].name; b["ip"] = peers[i].ip; b["here"] = peers[i].seenAt && !peers[i].fails;
+  }
+  groupLockGive();
+}
+/* GET /api/bars/known: that list; ?again looks afresh first ({scanning:true} until it has). POST {forget:id} takes one off it. */
+static void handleKnown() {
+  JsonDocument doc;
+  if (server.method() == HTTP_POST) {
+    if (!readBody(doc)) return;
+    const char *id = doc["forget"] | "";
+    groupLockTake();
+    const int at = knownAt(id);
+    const bool linked = peerAt(id) >= 0;
+    if (at >= 0 && !linked) { for (int j = at; j < knownCount - 1; j++) knownBars[j] = knownBars[j + 1]; knownCount--; knownSave(); }
+    groupLockGive();
+    if (linked) return sendResult(false, "That bar is linked with this one: take it out of the group first");
+    if (at < 0) return sendResult(false, "This bar does not know that one");
+    return sendResult(true, "Forgotten");
+  }
+  if (server.hasArg("again") && !barScanning) { barScanDone = false; barScanWanted = true; }
+  if (barScanWanted || barScanning) doc["scanning"] = true;
+  knownJson(doc);
+  sendJson(200, doc);
+}
 static void groupStatusJson(JsonDocument &doc) {
   doc["id"] = barId();
+  doc["barsKnown"] = knownCount;
   JsonObject g = doc["group"].to<JsonObject>();
   g["rev"] = groupRev;
   g["busy"] = groupJob != GJ_NONE;
@@ -3628,8 +3692,44 @@ static int groupFind() {
   memcpy(foundBars, seen, sizeof(FoundBar) * kept);
   foundCount = kept;
   for (int i = 0; i < kept; i++) { const int at = peerAt(seen[i].id); if (at >= 0) strlcpy(peers[at].ip, seen[i].ip, sizeof peers[at].ip); }
+  bool changed = false;
+  for (int k = 0; k < knownCount; k++) knownBars[k].here = false;
+  for (int i = 0; i < kept; i++) {
+    int k = knownAt(seen[i].id);
+    if (k < 0) {
+      if (knownCount < KNOWN_MAX) k = knownCount++;
+      else for (int j = 0; j < knownCount && k < 0; j++) if (!knownBars[j].here) k = j;   // full: in place of one not here
+      if (k < 0) continue;
+      memset(&knownBars[k], 0, sizeof knownBars[k]);
+      strlcpy(knownBars[k].id, seen[i].id, sizeof knownBars[k].id);
+      changed = true;
+    }
+    KnownBar &b = knownBars[k];
+    if (strcmp(b.name, seen[i].name) || strcmp(b.ip, seen[i].ip)) { strlcpy(b.name, seen[i].name, sizeof b.name); strlcpy(b.ip, seen[i].ip, sizeof b.ip); changed = true; }
+    b.here = true;
+  }
+  if (changed) knownSave();
   groupLockGive();
   return kept;
+}
+/* A look on the network can miss a bar that is there: one it missed is asked at its last address, and is shown as
+   gone only if it does not answer there as itself. */
+static void knownCheck() {
+  KnownBar copy[KNOWN_MAX];
+  groupLockTake();
+  const int count = knownCount;
+  memcpy(copy, knownBars, sizeof(KnownBar) * count);
+  groupLockGive();
+  for (int i = 0; i < count; i++) {
+    if (copy[i].here || !copy[i].ip[0]) continue;
+    String reply;
+    const bool itself = groupHttp(copy[i].ip, "/api/group", nullptr, reply) == 200 && reply.indexOf(String("\"id\":\"") + copy[i].id + "\"") >= 0;
+    if (!itself) continue;
+    groupLockTake();
+    const int at = knownAt(copy[i].id);
+    if (at >= 0) knownBars[at].here = true;
+    groupLockGive();
+  }
 }
 static String groupListBody(const char *leaving = nullptr, bool empty = false) {
   JsonDocument doc;
@@ -3699,11 +3799,14 @@ static void groupDoRemove(bool leave) {
   logLine("Group: removed %s", gone.name);
 }
 static void groupTask(void *) {
-  uint32_t pulledAt = 0;
+  uint32_t pulledAt = 0, onlineAt = 0;
+  bool lookedOnce = false;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(300));
-    if (WiFi.status() != WL_CONNECTED) continue;
-    if (barScanWanted) { barScanWanted = false; barScanning = true; groupFind(); barScanning = false; barScanDone = true; }
+    if (WiFi.status() != WL_CONNECTED) { onlineAt = 0; continue; }
+    if (!onlineAt) onlineAt = millis() | 1;
+    if (!lookedOnce && millis() - onlineAt > 15000) { lookedOnce = true; if (!barScanning) barScanWanted = true; }
+    if (barScanWanted) { barScanWanted = false; barScanning = true; groupFind(); knownCheck(); barScanning = false; barScanDone = true; }
     switch (groupJob) {
       case GJ_ADD: groupDoAdd(); groupJob = GJ_NONE; break;
       case GJ_REMOVE: groupDoRemove(false); groupJob = GJ_NONE; break;
@@ -3908,6 +4011,8 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
 {"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
+{"call":"GET /api/bars/known","does":"The bars this one has found, kept across restarts, and any linked one: {known:[{id,name,ip,here}]}; here is false when the latest look missed it and it did not answer at its last address. ?again looks afresh, with scanning:true until done"},
+{"call":"POST /api/bars/known","body":{"forget":"a bar's id"},"does":"Take a bar off that list (a linked one stays until it leaves the group)"},
 {"call":"POST /api/setup","body":{"step":"1-9","done":"true or false","again":"true"},"does":"Where the first set-up guide has got to, or that it is finished; again starts it over"},
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
@@ -6189,6 +6294,8 @@ void setup() {
   server.on("/api/mirror", HTTP_POST, handleMirror);
   server.on("/api/setup", HTTP_POST, handleSetup);
   server.on("/api/bars", HTTP_GET, handleBars);
+  server.on("/api/bars/known", HTTP_GET, handleKnown);
+  server.on("/api/bars/known", HTTP_POST, handleKnown);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
   server.onNotFound([]() { sendResult(false, "Not found"); });
   server.beginQueued(12);
