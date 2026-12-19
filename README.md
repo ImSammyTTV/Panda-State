@@ -117,7 +117,7 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
 
 <p align="center"><img src="docs/looks.webp" alt="The states, with Printing opened: colour, effect, speed, brightness, and the bar pinned at the top" width="100%"></p>
 
-**Kinds of error** (Bambu Lab). Give a problem on the build plate, a filament or AMS problem, or a fault in the printer itself a look of its own. Any other error uses the Error look. Klipper tells filament and printer faults apart, not build plate ones.
+**Kinds of error** (Bambu Lab). Give a problem on the build plate, a filament or AMS problem, or a fault in the printer itself a look of its own. Any other error uses the Error look. Klipper only says when the printer itself has a fault.
 
 <p align="center"><img src="docs/errors.png" alt="The Error state opened, with three kinds of error and a look for each" width="100%"></p>
 
@@ -138,7 +138,7 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
 - **Nine states**, each with two colours, an effect, a speed, a brightness and
   a time limit. Switch one off to skip it, or start from a ready-made look.
 - **Kinds of error.** Build plate, filament or AMS, and printer faults can each
-  look different. Klipper tells filament and printer faults apart.
+  look different. With Klipper, only printer faults.
 - **Over 30 effects**, from breathe and rainbow to fire, aurora and fireworks.
   *Try* shows any of them on the bar.
 - **Music mode**: a sound meter from the built-in microphone.
