@@ -109,7 +109,7 @@ select.pill:hover{background-color:rgba(var(--ink),.17)}
 .sheet h3{margin:0 0 4px;font-size:18px;font-weight:600}.sheet .prog{margin-top:16px}.sheet .msg{min-height:18px}
 .field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.field label{font-size:13px;color:var(--t2)}.field .sub{font-size:12px}
 .field input{width:100%;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 12px;font:inherit;font-size:14px;color-scheme:var(--scheme)}
-.mbtns{justify-content:flex-end;margin-top:14px}.sheet .sub{line-height:1.5}
+.mbtns{justify-content:flex-end;margin-top:14px}.sheet .sub{line-height:1.5}.sheet.wide{width:min(620px,100%)}.modal.reading{place-items:start center;overflow-y:auto}.modal.reading .sheet{margin:auto 0}#mbody.notes{margin-top:14px;font-size:14px;line-height:1.55;color:var(--t2)}#mbody.notes h4{margin:18px 0 6px;font-size:15px;color:var(--text);display:flex;gap:10px;align-items:baseline}#mbody.notes h4:first-child{margin-top:4px}#mbody.notes h4 span{font-size:12px;font-weight:400;color:var(--t3)}#mbody.notes h5{margin:12px 0 4px;font-size:13px;color:var(--text)}#mbody.notes ul{margin:0;padding-left:18px}#mbody.notes li{margin:6px 0}#mbody.notes b{color:var(--text)}#mbody.notes p{margin:6px 0}#mbody.notes code{font-size:12.5px;padding:1px 5px;border-radius:6px;background:rgba(var(--ink),.08)}#mbody.notes a{color:var(--c)}
 button.go.warn{background:#ef4444;color:#fff}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .tog{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--t2)}
@@ -1206,6 +1206,7 @@ requestAnimationFrame(simTick);
 openStore();
 /* Adding from the store. Every add-on that needs an answer (a town, a stock, a time) asks in one pop-up over the page, with proper inputs (a real date and time picker for a countdown), and the pop-up stays open with a progress bar until the bar says the add-on is running, so nothing is left wondering whether the click worked. */
 function ask(o){
+  wnSeq++;$('modal').classList.remove('reading');$('modal').querySelector('.sheet').classList.remove('wide');$('mbody').className='';$('mok').hidden=false;$('mcancel').textContent='Cancel';
   $('mtitle').textContent=o.title;$('msub').textContent=o.sub||'';$('mmsg').textContent='';$('mprog').hidden=true;$('mok').textContent=o.ok||'Add';$('mok').disabled=false;$('mok').className=o.warn?'go warn':'go';
   $('mbody').innerHTML=(o.fields||[]).map(f=>'<div class="field"><label for="mf-'+f.id+'">'+esc(f.label)+'</label><input id="mf-'+f.id+'" type="'+(f.type||'text')+'"'+(f.min?' min="'+f.min+'"':'')+' placeholder="'+esc(f.placeholder||'')+'" value="'+esc(f.value||'')+'" autocomplete="off" spellcheck="false">'+(f.hint?'<div class="sub">'+esc(f.hint)+'</div>':'')+'</div>').join('');
   $('modal').hidden=false;const first=$('mbody').querySelector('input');if(first)setTimeout(()=>first.focus(),50);
@@ -1215,7 +1216,9 @@ function ask(o){
     try{await o.act(v,(pct,text)=>{$('mprog').hidden=false;$('mprog').firstChild.style.width=pct+'%';$('mmsg').textContent=text;});close();}
     catch(err){$('mmsg').textContent=err.message||'That did not work';$('mprog').hidden=true;$('mok').disabled=false;}};
   $('mok').onclick=go;$('mcancel').onclick=close;
-  $('modal').onclick=(e)=>{if(e.target===$('modal'))close();};
+  /* Only a press that starts and ends on the backdrop closes it, so selecting text and letting go outside does not. */
+  let downOut=false;$('modal').onmousedown=(e)=>{downOut=e.target===$('modal');};
+  $('modal').onclick=(e)=>{if(e.target===$('modal')&&downOut)close();};
   document.onkeydown=(e)=>{if(e.key==='Escape')close();else if(e.key==='Enter'&&!$('mok').disabled)go();};
 }
 /* Hands the bar a file, then follows it until it is running: loaded, and for a live meter its first reading in. */
@@ -1271,6 +1274,58 @@ $('storelist').onclick=(e)=>{const b=e.target.closest('button');if(b&&b.dataset.
   ask({title:name,sub:'Put this on the bar?',ok:'Add',act:async(v,step)=>{step(10,'Reading it from the store…');let file=null;try{file=JSON.parse(await storeText(url));}catch(e){}
     await sendAddon(file?{url,file}:{url},step);$('admsg').textContent='';}});
 };
+/* What's new: the release notes, in a box on this page instead of a trip to GitHub. This browser asks GitHub for them
+   (as the add-on store does), so the bar spends nothing on it; without internet here the box says so and links there.
+   With an update waiting, every release between this version and it, newest first; otherwise this version's own. */
+const baseVersion=v=>String(v||'').replace(/^v/,'').replace(/-.*$/,'');
+const verNum=v=>baseVersion(v).split('.').map(n=>parseInt(n,10)||0);
+const verCmp=(a,b)=>{const x=verNum(a),y=verNum(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)-(y[i]||0);return 0;};
+/* Release notes are written in a little Markdown: headings, bullets, bold, italics, code and links. Everything is
+   escaped first, so nothing in a release's text can become markup on this page; links only to https addresses. */
+function mdInline(t){
+  return esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,'$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');}
+function mdLite(text){
+  let out='',list=false;const end=()=>{if(list){out+='</ul>';list=false;}};
+  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){const line=raw.trim();
+    if(!line||line.startsWith('<!--')){end();continue;}
+    if(/^#{1,6} /.test(line)){end();out+='<h5>'+mdInline(line.replace(/^#+ /,''))+'</h5>';continue;}
+    if(/^[-*] /.test(line)){if(!list){out+='<ul>';list=true;}out+='<li>'+mdInline(line.slice(2))+'</li>';continue;}
+    end();out+='<p>'+mdInline(line)+'</p>';}
+  end();return out;}
+/* The part of a release's notes worth showing here: from its first heading on, without "Fixes and changes since ..."
+   (the version heading says as much) and without the lines on how to install it, which this page already does. */
+function notesBody(body){
+  const b=String(body||'').replace(/\r/g,''),at=b.search(/^## /m);
+  return mdLite((at<0?b:b.slice(at)).replace(/^## Fixes and changes since.*$/m,''));}
+let relCache=null,wnSeq=0;
+async function whatsNew(which){
+  const u=(last&&last.update)||{},repo=/^[\w.-]+\/[\w.-]+$/.test(u.repo||'')?u.repo:'ImSammyTTV/Panda-State',mine=last?last.version:'';
+  const all='https://github.com/'+repo+'/releases';
+  ask({title:which==='next'?'What\u2019s new in '+baseVersion(u.latest):'What\u2019s new in '+baseVersion(mine),sub:'',ok:'',act:async()=>{}});
+  $('modal').classList.add('reading');$('modal').scrollTop=0;$('modal').querySelector('.sheet').classList.add('wide');$('mbody').className='notes';$('mok').hidden=true;$('mcancel').textContent='Close';
+  document.onkeydown=e=>{if(e.key==='Escape')$('mcancel').click();};
+  /* Keys go to the box, not the page behind it: arrows and Space scroll the notes, Enter closes. */
+  $('mcancel').focus({preventScroll:true});const me=wnSeq,mine2=()=>me===wnSeq&&!$('modal').hidden;
+  const more='<p><a href="'+esc(all)+'" target="_blank" rel="noopener">Every release on GitHub</a></p>';
+  $('mbody').innerHTML='<p>Getting the notes from GitHub\u2026</p>';
+  try{
+    const stale=!relCache||relCache.repo!==repo||Date.now()-relCache.at>600000||(which==='next'&&!relCache.list.some(r=>r&&verCmp(r.tag_name,u.latest)===0));
+    if(stale){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);
+      try{const r=await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=30',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});
+        if(!r.ok)throw new Error(r.status===403||r.status===429?'busy':'http');const list=await r.json();relCache={repo,at:Date.now(),list:Array.isArray(list)?list:[]};}finally{clearTimeout(t);}}
+    if(!mine2())return;
+    const rels=relCache.list.filter(r=>r&&!r.draft&&!r.prerelease&&/^v?\d+\.\d+\.\d+$/.test(r.tag_name||''))
+      .filter(r=>which==='next'?verCmp(r.tag_name,mine)>0&&verCmp(r.tag_name,u.latest)<=0:verCmp(r.tag_name,mine)===0)
+      .sort((a,b)=>verCmp(b.tag_name,a.tag_name));
+    if(!rels.length){$('mbody').innerHTML='<p>GitHub has no notes for this version.</p>'+more;return;}
+    if(which==='next'&&rels.length>1){$('mtitle').textContent='What\u2019s new since '+baseVersion(mine);$('msub').textContent=rels.length+' releases since the version on this bar, newest first.';}
+    $('mbody').innerHTML=rels.map(r=>{const d=r.published_at?new Date(r.published_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+      return '<h4>Version '+esc(baseVersion(r.tag_name))+(d?'<span>'+esc(d)+'</span>':'')+'</h4>'+notesBody(r.body);}).join('')+more;
+  }catch(e){if(!mine2())return;
+    $('mbody').innerHTML='<p>'+(e.message==='busy'?'GitHub is not answering this device just now. Try again in a few minutes, or read them there.':'The notes come from GitHub, which this device could not reach. It needs internet: on the bar\u2019s own hotspot it has none.')+'</p>'+more;}
+}
+$('updsub').addEventListener('click',e=>{const a=e.target.closest('[data-wn]');if(!a)return;e.preventDefault();whatsNew(a.dataset.wn);});
 function renderUpdate(s){
   const u=s.update,v=(t)=>String(t).replace(/^v/,'');
   /* Up top too, beside the version: a new release is easy to miss folded away under Firmware. */
@@ -1280,10 +1335,11 @@ function renderUpdate(s){
     :u.phase==='available'?'Version '+v(u.latest)+' is available':u.phase==='checking'?'Looking on GitHub…'
     :u.phase==='current'?'Up to date · '+s.version:'Version '+s.version;
   const sub=u.phase==='failed'?esc(u.message)
-    :u.phase==='available'?'It goes into the other slot (replacing what is there) and starts on trial. <a href="'+esc(u.page)+'" target="_blank" rel="noopener">What is new</a>'
+    :u.phase==='available'?'It goes into the other slot (replacing what is there) and starts on trial. <a href="#" data-wn="next">What\'s new</a>'
     :u.phase==='downloading'?'Downloading from GitHub and checking it against the release\'s checksum. The bar restarts when it is done.'
-    :u.checkedAgo!==null?'Checked GitHub '+ago(u.checkedAgo)+' ago':'Releases come from github.com/'+esc(u.repo);
+    :'<span id="updago"></span> · <a href="#" data-wn="this">What\'s new in '+esc(baseVersion(s.version))+'</a>';
   if(sub!==window.updSub){window.updSub=sub;$('updsub').innerHTML=sub;}
+  if($('updago'))$('updago').textContent=u.checkedAgo!==null?'Checked GitHub '+ago(u.checkedAgo)+' ago':'Releases come from github.com/'+u.repo;
   $('updinstall').hidden=u.phase!=='available';$('updinstall').textContent='Install '+v(u.latest);
   $('updcheck').disabled=u.phase==='checking'||u.phase==='downloading';
   $('updprog').hidden=u.phase!=='downloading';$('updprog').firstChild.style.width=u.percent+'%';
