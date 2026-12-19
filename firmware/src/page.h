@@ -52,6 +52,14 @@ input[type=time][hidden]{display:none}
 .tpop button{flex:none;height:34px;min-width:50px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--text);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.tpop button:hover{background:rgba(var(--ink),.07)}.tpop button.on{background:var(--c);color:#fff}
 code{font:12px ui-monospace,Consolas,monospace;color:var(--t2);word-break:break-all}a{color:var(--text)}
 select option{background:var(--card);color:var(--text)}
+.dd{position:fixed;z-index:95;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);outline:0}
+.dd input{flex:none;height:34px}.dd input:focus{outline:0;border-color:var(--t3)}
+.ddl{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:1px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.ddo{flex:none;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border-radius:10px;font-size:13.5px;color:var(--text);cursor:pointer;user-select:none}
+.ddo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddo.hi{background:rgba(var(--ink),.07)}.ddo[aria-selected=true]{font-weight:650}.ddo[aria-disabled=true]{color:var(--t3);cursor:default}
+.ddo svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ddn{padding:10px;font-size:13px;color:var(--t3)}
 input[type=file]{padding:6px 10px;height:auto}
 input[type=range]{width:100%;accent-color:var(--c)}
 button{height:34px;padding:0 14px;border-radius:999px;border:0;background:rgba(var(--ink),.09);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -837,7 +845,7 @@ function errorKinds(s,row,q,speed){
     +KINDS.map(([k,t,d,ic])=>'<div class="krow" data-k="'+k+'"><label class="swt"><input type="checkbox" role="switch" aria-label="Own look for '+t.toLowerCase()+'"><i></i></label><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24">'+ic+'</svg></span><span class="nm"><b>'+t+'</b><span class="ds">'+d+'</span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><label class="kc" title="Colour"><input type="color" aria-label="'+t+' colour"><i></i></label><select class="kfx" aria-label="'+t+' effect">'+s.effects.map(e=>'<option value="'+e+'">'+fxName(e,'error')+'</option>').join('')+'</select><span class="kuse">Uses the error look above</span></div>').join('')
     +'</div><div class="knote">Any other error uses the look above. Klipper only says when the printer itself has a fault.</div>';
   q('.sfoot').before(wrap);
-  q('.sfoot .copy').insertAdjacentHTML('beforebegin','<select class="trykind" aria-label="Try a kind of error on the bar"><option value="">Try a kind</option>'+KINDS.map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>');
+  q('.sfoot .copy').insertAdjacentHTML('beforebegin','<select class="trykind" aria-label="Try a kind of error on the bar"><option value="" hidden>Try a kind</option>'+KINDS.map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>');
   const tk=q('.trykind');tk.onchange=()=>{const k=tk.value;tk.value='';if(k)post('/api/preview',{state:'error',kind:k,progress:60,seconds:8});};
   const rows=[...wrap.querySelectorAll('.krow')];
   const paintK=()=>rows.forEach(r=>{const [on,col]=r.querySelectorAll('input'),fx=r.querySelector('.kfx'),sw=r.querySelector('.sw');
@@ -862,7 +870,7 @@ function stateRow(s,name){
     +'<div class="f"><span class="fl">Speed</span><span class="rng"><input type="range" min="1" max="100" aria-label="'+name+' speed"><b></b></span></div>'
     +'<div class="f"><span class="fl">Brightness</span><span class="rng"><input type="range" min="0" max="100" step="5" aria-label="'+name+' brightness"><b></b></span></div>'
     +'<div class="f"><span class="fl">Show it for</span><select class="lim" aria-label="How long '+name+' is shown">'+lims.sort((a,b)=>a-b).map(m=>'<option value="'+m+'">'+(m?(m>=60&&m%60===0?m/60+(m===60?' hour':' hours'):m+(m===1?' minute':' minutes'))+', then '+then:'As long as it lasts')+'</option>').join('')+'</select></div>'
-    +'</div><div class="lrows"><label class="lrow"><span>Brightness</span><b class="lvv"></b><select class="lvsel" aria-label="'+name+' brightness">'+[0,100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,5].map(v=>'<option value="'+v+'">'+(v?v+'%':'The bar\u2019s own')+'</option>').join('')+'</select></label><label class="lrow"><span>Show it for</span><b class="limv"></b><select class="limsel" aria-label="How long '+name+' is shown"></select></label></div><div class="sfoot"><span class="stnote">'+NOTES[name]+'</span><select class="copy" aria-label="Copy this look to another state"><option value="">Copy to another state</option>'+STATES.filter(n=>n!==name).map(n=>'<option value="'+n+'">'+cap(n)+'</option>').join('')+'</select><button class="go try">Try on the bar</button></div></div>';
+    +'</div><div class="lrows"><label class="lrow"><span>Brightness</span><b class="lvv"></b><select class="lvsel" aria-label="'+name+' brightness">'+[0,100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,5].map(v=>'<option value="'+v+'">'+(v?v+'%':'The bar\u2019s own')+'</option>').join('')+'</select></label><label class="lrow"><span>Show it for</span><b class="limv"></b><select class="limsel" aria-label="How long '+name+' is shown"></select></label></div><div class="sfoot"><span class="stnote">'+NOTES[name]+'</span><select class="copy" aria-label="Copy this look to another state"><option value="" hidden>Copy to another state</option>'+STATES.filter(n=>n!==name).map(n=>'<option value="'+n+'">'+cap(n)+'</option>').join('')+'</select><button class="go try">Try on the bar</button></div></div>';
   const q=c=>row.querySelector(c),lvsel=q('.lvsel'),limsel=q('.limsel'),on=q('.swt input'),nmb=q('.nmb'),sw=q('.sw'),ds=q('.ds'),dots=q('.dots').children,body=q('.strb'),cfs=row.querySelectorAll('.cf');
   const [colour,colour2]=[...row.querySelectorAll('.cf input')],fx=q('.fx select'),chips=q('.chips'),[speed,level]=[...row.querySelectorAll('.rng input')],limit=q('.lim'),copy=q('.copy');
   if(name==='error'&&s.config.errorKinds)errorKinds(s,row,q,speed);
@@ -1748,6 +1756,54 @@ function bmOpen(v){BM.open=v;const P=$('barpop');P.hidden=!v;$('barbtn').setAttr
 $('barbtn').onclick=()=>{if($('barbtn').classList.contains('can'))bmOpen(!BM.open);};
 document.addEventListener('click',e=>{if(BM.open&&!$('barm').contains(e.target))bmOpen(false);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&BM.open)bmOpen(false);});
+/* Drop-downs. On a computer a list opens in the page's own style in place of the browser's, which cannot be styled. The
+   <select> stays the real control: its value, its change handler and the code that fills it are as they were. Long
+   lists (the time zones) get a search box. A first row that only names the control is left out of the list. On a phone the phone's own picker is kept: it is made for fingers. */
+const DD={el:null,sel:null,list:[],hi:-1,q:'',ta:'',taAt:0},ddFine=matchMedia('(pointer:fine)');
+const DDTICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+function ddClose(back){if(!DD.el)return;const s=DD.sel;DD.el.remove();DD.el=null;DD.sel=null;s.removeAttribute('aria-expanded');if(back&&s.isConnected)s.focus();}
+function ddPick(i){const s=DD.sel,o=DD.list[i];if(!o||o.disabled)return;ddClose(true);
+  if(s.isConnected&&s.selectedIndex!==o.index){s.selectedIndex=o.index;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));}}
+function ddDraw(){const q=DD.q.trim().toLowerCase(),L=DD.el.querySelector('.ddl');
+  DD.list=[...DD.sel.options].filter(o=>!o.hidden&&!(o.disabled&&!o.value)&&(!q||o.text.toLowerCase().includes(q)));
+  DD.hi=Math.min(DD.hi,DD.list.length-1);
+  L.innerHTML=DD.list.length?DD.list.map((o,i)=>'<div class="ddo'+(i===DD.hi?' hi':'')+'" role="option" id="ddo'+i+'" data-i="'+i+'" aria-selected="'+o.selected+'"'+(o.disabled?' aria-disabled="true"':'')+'><span>'+esc(o.text)+'</span>'+(o.selected?DDTICK:'')+'</div>').join(''):'<div class="ddn">No matches</div>';}
+/* Marks one row and keeps it in view inside the list, never by scrolling the page. */
+function ddHi(i,centre){const L=DD.el.querySelector('.ddl');L.querySelectorAll('.hi').forEach(x=>x.classList.remove('hi'));DD.hi=i;const r=L.querySelector('[data-i="'+i+'"]');
+  const f=DD.el.querySelector('input');if(f)f.setAttribute('aria-activedescendant',r?r.id:'');if(!r)return;r.classList.add('hi');
+  if(centre)L.scrollTop=r.offsetTop-(L.clientHeight-r.offsetHeight)/2;else if(r.offsetTop<L.scrollTop)L.scrollTop=r.offsetTop;else if(r.offsetTop+r.offsetHeight>L.scrollTop+L.clientHeight)L.scrollTop=r.offsetTop+r.offsetHeight-L.clientHeight;}
+function ddMove(step){const n=DD.list.length;if(!n)return;let i=DD.hi<0?(step>0?-1:n):DD.hi;
+  for(let k=0;k<n;k++){i=Math.max(0,Math.min(n-1,i+step));if(!DD.list[i].disabled)break;if(i===0||i===n-1)break;}ddHi(i);}
+/* Under the control, or above it when there is more room there; never past the window's edges. */
+function ddPlace(){const P=DD.el,r=DD.sel.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=innerHeight;
+  P.style.minWidth=Math.min(Math.max(r.width,200),360,vw-24)+'px';P.style.maxWidth=Math.min(Math.max(r.width,360),vw-24)+'px';
+  const below=vh-r.bottom-18,above=r.top-18,down=below>=260||below>=above;P.style.maxHeight=Math.max(120,Math.min(380,down?below:above))+'px';
+  P.style.left=Math.max(12,Math.min(r.left,vw-12-P.offsetWidth))+'px';P.style.top=(down?r.bottom+6:r.top-6-P.offsetHeight)+'px';}
+function ddOpen(s){ddClose();DD.sel=s;DD.q='';DD.ta='';const big=s.options.length>20,P=document.createElement('div');
+  P.className='dd';P.setAttribute('role','listbox');P.tabIndex=-1;if(s.getAttribute('aria-label'))P.setAttribute('aria-label',s.getAttribute('aria-label'));
+  P.innerHTML=(big?'<input type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" spellcheck="false">':'')+'<div class="ddl"></div>';
+  document.body.appendChild(P);DD.el=P;s.setAttribute('aria-expanded','true');DD.hi=-1;ddDraw();ddPlace();ddHi(DD.list.findIndex(o=>o.selected),true);
+  P.addEventListener('mousedown',e=>{if(e.target.tagName!=='INPUT')e.preventDefault();});
+  P.addEventListener('click',e=>{const o=e.target.closest('.ddo');if(o)ddPick(+o.dataset.i);});
+  P.addEventListener('mousemove',e=>{const o=e.target.closest('.ddo');if(o&&+o.dataset.i!==DD.hi&&o.getAttribute('aria-disabled')!=='true')ddHi(+o.dataset.i);});
+  const f=P.querySelector('input');if(f){f.focus();f.addEventListener('input',()=>{DD.q=f.value;DD.hi=0;ddDraw();ddPlace();ddHi(DD.list.findIndex(o=>!o.disabled));});}}
+document.addEventListener('mousedown',e=>{const s=e.target.closest?e.target.closest('select'):null;
+  if(DD.el&&!DD.el.contains(e.target)){const same=s===DD.sel;ddClose();if(same){e.preventDefault();return;}}
+  if(!s||e.button||!ddFine.matches||s.disabled||s.multiple||s.size>1)return;e.preventDefault();s.focus();ddOpen(s);},true);
+document.addEventListener('keydown',e=>{const k=e.key;
+  if(!DD.el){const s=e.target;if(s.tagName==='SELECT'&&ddFine.matches&&!s.disabled&&!s.multiple&&(k===' '||k==='F4'||(e.altKey&&(k==='ArrowDown'||k==='ArrowUp')))){e.preventDefault();ddOpen(s);}return;}
+  const inField=e.target.tagName==='INPUT';
+  if(k==='Escape'){e.preventDefault();e.stopPropagation();ddClose(true);}
+  else if(k==='Tab'){ddClose();}
+  else if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();ddMove(k==='ArrowDown'?1:-1);}
+  else if(k==='PageDown'||k==='PageUp'){e.preventDefault();ddMove(k==='PageDown'?8:-8);}
+  else if((k==='Home'||k==='End')&&!inField){e.preventDefault();ddMove(k==='Home'?-1e4:1e4);}
+  else if(k==='Enter'||(k===' '&&!inField)){e.preventDefault();ddPick(DD.hi);}
+  else if(k.length===1&&!inField&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();
+    /* Typing jumps to the first row that starts with what was typed, as the browser's own list does. */
+    DD.ta=(Date.now()-DD.taAt<800?DD.ta:'')+k.toLowerCase();DD.taAt=Date.now();const i=DD.list.findIndex(o=>!o.disabled&&o.text.toLowerCase().startsWith(DD.ta));if(i>=0)ddHi(i,true);}},true);
+addEventListener('resize',()=>ddClose());
+document.addEventListener('scroll',e=>{if(DD.el&&!DD.el.contains(e.target))ddClose();},true);
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$('thm').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+THEME_ICONS[t]+'</svg>';$('thm').setAttribute('aria-label','Page theme: '+THEME_NAMES[t]);$('thm').title='Page theme: '+(t==='auto'?'following this device':THEME_NAMES[t].toLowerCase())+'. Click to change.';}
 $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',next=THEMES[(THEMES.indexOf(now)+1)%3];
   if(next==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=next;
