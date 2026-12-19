@@ -2718,9 +2718,23 @@ static const char *boardHowText() {
 }
 
 /* The board and what said so, as one byte under one key: a single entry in a settings store that some bars have had
-   full. The numbers are the enums' own, so those keep their order. */
+   full. The numbers are the enums' own, so those keep their order. Half a byte holds boards 1 to 14; from 15 on the
+   board's own half says 15, "in bdx", and its number goes under a second key. Every board before 15 is kept exactly as
+   earlier versions kept it, so going back to one of them leaves the board known; a board one of those does not
+   know reads to it as out of range, and it works the board out as it always has. */
+static const uint8_t BOARD_IN_BDX = 15;
+static_assert(BD_COUNT <= 255, "a board number is one byte");
+static_assert(HOW_COUNT <= 16, "what said so is half a byte");
 static bool boardSave(uint8_t is, uint8_t how) {
-  return prefs.putUChar("bd", is | how << 4) == 1;
+  if (is < BOARD_IN_BDX) {
+    if (prefs.isKey("bdx")) prefs.remove("bdx");
+    return prefs.putUChar("bd", is | how << 4) == 1;
+  }
+  return prefs.putUChar("bdx", is) == 1 && prefs.putUChar("bd", BOARD_IN_BDX | how << 4) == 1;
+}
+static int boardKept(uint8_t kept) {
+  const int is = kept & 15;
+  return is == BOARD_IN_BDX ? prefs.getUChar("bdx", 0) : is;
 }
 
 /* Panda State before 0.7.14 said nothing in its image about the board it was built for. Every image of those
@@ -2761,7 +2775,7 @@ static const OldBuild OLD_BUILDS[] = {
  */
 static void boardBegin() {
   const uint8_t kept = prefs.getUChar("bd", 0);
-  int found = kept & 15, how = kept >> 4;
+  int found = boardKept(kept), how = kept >> 4;
   if (found > BD_NONE && found < BD_COUNT && how > HOW_NONE && how < HOW_COUNT) {
     boardSaved = true;
   } else {
@@ -4128,10 +4142,11 @@ static void handleFactory() {
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
   /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
-  const uint8_t is = prefs.getUChar("bd", 0);
+  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0);
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
   if (is) prefs.putUChar("bd", is);
+  if (isx) prefs.putUChar("bdx", isx);
   sendResult(true, "Settings cleared. Restarting.");
   delay(500);
   ESP.restart();
@@ -6137,6 +6152,7 @@ void setup() {
   /* Only in a build made with -DBOARD_TEST, never in a release: forgets which board this is, so the next start works it out afresh. */
   server.on("/api/boardtest", HTTP_POST, []() {
     prefs.remove("bd");
+    prefs.remove("bdx");
     prefs.remove("board");      // as the first test builds kept it
     prefs.remove("boardhow");
     sendResult(true, "Forgotten. Restarting.");
