@@ -339,6 +339,8 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 .prcard .kic{width:42px;height:42px;border-radius:12px;color:var(--text)}.prcard .kic svg{width:20px;height:20px}.prcard .nm b{font-size:17px}
 .prcard .capdot{flex:none}.prcard .capdot[data-s=""]{display:none}
 .prstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 22px}.prstats:empty{display:none}
+/* With no figures to show, the heading keeps the gap they would have left above it. */
+#fold-printer .prstats:empty~.lkhead{margin-top:22px}
 .pst{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
 .pst span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--t2)}
 .pst b{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14.5px;font-weight:600}
