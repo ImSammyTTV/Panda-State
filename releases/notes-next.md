@@ -18,3 +18,6 @@
   switch on the page.
 - **Icons on the home tiles.** Printer, Wi-Fi, Firmware and Home Assistant
   each show the same icon as the section they open.
+- **Smoother picture of the lights.** The page shows about ten pictures a
+  second instead of five, and the lights and their glow glide from one to the
+  next instead of stepping.
