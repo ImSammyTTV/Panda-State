@@ -10,3 +10,4 @@ backup*.bin
 # BIQU's firmware is never distributed from here.
 *stock*.bin
 tools/virtual-bar/vbar-*.json
+CLAUDE.local.md
