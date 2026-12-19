@@ -3912,7 +3912,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
-{"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}. ?again starts a fresh one"},
+{"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}, plus hidden: the strongest hidden network's rssi when one is heard (it sends no name). ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
@@ -3997,21 +3997,23 @@ static void handleAp() {
   sendResult(true, said);
 }
 
-/* Networks in range, for the Wi-Fi card. The first call starts a scan; the page asks again until it has finished. */
+/* Networks in range, for the Wi-Fi card and the set-up. The first call starts a scan; the page asks again until it has
+   finished. A hidden network is heard too, but it sends no name and none can be learned from it: the answer gives only
+   the strongest one's signal ("hidden"), and the page asks for the name. */
 static void handleWifiScan() {
   const int16_t found = WiFi.scanComplete();
   JsonDocument doc;
   if (found == WIFI_SCAN_RUNNING) { doc["scanning"] = true; return sendJson(200, doc); }
   if (found < 0 || server.hasArg("again")) {
     WiFi.scanDelete();
-    WiFi.scanNetworks(true);
+    WiFi.scanNetworks(true, true);
     doc["scanning"] = true;
     return sendJson(200, doc);
   }
   JsonArray list = doc["networks"].to<JsonArray>();
   for (int i = 0; i < found; i++) {
     const String ssid = WiFi.SSID(i);
-    if (!ssid.length()) continue;
+    if (!ssid.length()) { if (doc["hidden"].isNull()) doc["hidden"] = WiFi.RSSI(i); continue; }   // strongest first
     bool seen = false;
     for (JsonVariantConst one : list) if (ssid == one["ssid"].as<const char *>()) { seen = true; break; }
     if (seen) continue;   // the same network from several access points: the strongest comes first
