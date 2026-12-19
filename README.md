@@ -103,8 +103,6 @@ on 0.7.32 and earlier look for when they update. Later releases have only the
 one file: a bar still on 0.7.32 or earlier then installs it with *Firmware →
 Install file*.
 
-**Mounting on a P3C:** [bracket on MakerWorld](https://makerworld.com/en/models/3805311-p3c-panda-status-p2-bracket), by andk1987.
-
 </details>
 
 <details>
@@ -178,6 +176,8 @@ details.
 It works because nothing is locked, stock's own updater accepts another image
 (and keeps stock in the other slot), and the printer talks openly on your
 network.
+
+**Mounting on a P3C:** [bracket on MakerWorld](https://makerworld.com/en/models/3805311-p3c-panda-status-p2-bracket), by andk1987.
 
 </details>
 
