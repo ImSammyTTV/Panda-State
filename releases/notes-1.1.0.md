@@ -1,4 +1,6 @@
-<!-- Draft for the release after 1.0.0. Rename to notes-<version>.md when the version is chosen. -->
+**Panda State** 1.1.0
+
+Install it from the bar's own page: *Firmware → Check for updates → Install*. Your looks, Wi-Fi, printer pairing and add-ons are kept. A bar still on 0.7.32 or earlier installs `panda-state-1.1.0.bin` with *Firmware → Install file*.
 
 ## Fixes and changes since 1.0.0
 

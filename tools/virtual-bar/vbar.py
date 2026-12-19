@@ -30,7 +30,7 @@ ap.add_argument('--board', default='p2', choices=['p2', 'status', 'lux', 'rgb', 
 ap.add_argument('--pretend-bars', default=None, help='a JSON file of bars [{id,name,ip,version}] that a look on the network finds, read at each look (to try the menu of bars without avahi)')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
-VERSION = '1.0.0-virtual'
+VERSION = '1.1.0-virtual'
 STATE_FILE = args.state_file or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vbar-%s.json' % args.id)
 SHARED_KEYS = ['brightness', 'glow', 'mode', 'music', 'states', 'errorKinds', 'schedule', 'time', 'addon', 'cool']
 STATES = ['idle', 'printing', 'paused', 'finished', 'cooling', 'ready', 'error', 'offline', 'preparing', 'off']
@@ -682,7 +682,7 @@ def status():
         'addons': [], 'addonShowing': None,
         'addonFile': {'from': '', 'url': '', 'id': '', 'name': '', 'author': '', 'description': '', 'kind': 'none', 'loading': False, 'error': ''},
         'library': [], 'librarySlots': 6,
-        'update': {'phase': 'current', 'latest': 'v1.0.0', 'percent': 0, 'message': '', 'page': '', 'auto': upd['auto'],
+        'update': {'phase': 'current', 'latest': 'v1.1.0', 'percent': 0, 'message': '', 'page': '', 'auto': upd['auto'],
                    'self': upd['self'], 'from': upd['from'], 'to': upd['to'],
                    'repo': 'ImSammyTTV/Panda-State', 'checkedAgo': 60},
         'homeAssistant': {'on': False, 'host': '', 'port': 1883, 'user': '', 'hasPassword': False, 'prefix': 'homeassistant',
