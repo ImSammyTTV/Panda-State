@@ -2670,10 +2670,59 @@ static void loadAp() {
   apAlways = prefs.getBool("apalways", false);
 }
 
+/* The hotspot's address. 192.168.4.1 as stock had, and as the README says, whenever the bar is off its Wi-Fi: that is when
+   the hotspot is the way in. Some home routers hand out 192.168.4.x themselves, and a bar on such a network with its
+   hotspot up had the same addresses on both sides: answers meant for the home network could leave by the hotspot, and
+   the bar dropped off the home network while the hotspot was up. So while the bar is on a network that overlaps
+   192.168.4.0/24, the hotspot takes the first of the others that does not overlap it. */
+static const uint8_t AP_NETS[][4] = {{192, 168, 4, 1}, {10, 42, 0, 1}, {172, 16, 42, 1}};
+static const IPAddress AP_MASK(255, 255, 255, 0);
+
+static bool apOverlaps(const IPAddress &ap, const IPAddress &net, const IPAddress &mask) {
+  const uint32_t m = (uint32_t)mask & (uint32_t)AP_MASK;   // the wider of the two networks decides
+  return ((uint32_t)ap & m) == ((uint32_t)net & m);
+}
+
+/* The address the hotspot should have with the bar as it is now: the first one clear of the home network, if it is on one. */
+static IPAddress apAddressNow() {
+  const bool onWifi = WiFi.status() == WL_CONNECTED && (uint32_t)WiFi.localIP() != 0;
+  for (const auto &n : AP_NETS) {
+    const IPAddress ip(n[0], n[1], n[2], n[3]);
+    if (!onWifi || !apOverlaps(ip, WiFi.localIP(), WiFi.subnetMask())) return ip;
+  }
+  return IPAddress(AP_NETS[0][0], AP_NETS[0][1], AP_NETS[0][2], AP_NETS[0][3]);   // a home network wider than all three: nothing better to pick
+}
+
+/* Gives the hotspot this address, if it does not have it already. Setting it restarts the hotspot's address handout, so
+   it is only done when the address really changes. */
+static bool apSetAddress(const IPAddress &ip) {
+  if (WiFi.softAPIP() == ip) return false;
+  WiFi.softAPConfig(ip, ip, AP_MASK);
+  return true;
+}
+
 static void startAp() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(apSsid.c_str(), apPass.c_str());
+  apSetAddress(apAddressNow());
   apUp = true;
+}
+
+/* A hotspot that is up when the bar joins a network on its addresses moves out of the way. Not while someone is on the
+   hotspot, who would lose the page mid-step, unless that has gone on for two minutes: a device left on the hotspot must
+   not keep the bar off its home network for good. It does not move back when Wi-Fi drops: that would only move it again
+   when Wi-Fi returns. */
+static void apKeepClear() {
+  static uint32_t clashSince = 0;
+  if (!apUp || WiFi.status() != WL_CONNECTED || (uint32_t)WiFi.localIP() == 0
+      || !apOverlaps(WiFi.softAPIP(), WiFi.localIP(), WiFi.subnetMask())) { clashSince = 0; return; }
+  if (!clashSince) clashSince = millis() | 1;
+  if (WiFi.softAPgetStationNum() && millis() - clashSince < 120000) return;
+  const IPAddress was = WiFi.softAPIP();
+  if (!apSetAddress(apAddressNow())) return;
+  clashSince = 0;
+  logLine("Setup hotspot: the home network uses its addresses (%s), so it moved from %s to %s",
+          WiFi.localIP().toString().c_str(), was.toString().c_str(), WiFi.softAPIP().toString().c_str());
 }
 
 static void stopAp() {
@@ -3097,7 +3146,9 @@ static void handleStatus() {
   ap["up"] = apUp;
   ap["always"] = apAlways;
   ap["ssid"] = apSsid;
-  ap["ip"] = WiFi.softAPIP().toString();
+  /* Where it is, or, while it is down, where it will be when it comes up by itself (off Wi-Fi: always 192.168.4.1). */
+  ap["ip"] = apUp ? WiFi.softAPIP().toString() : IPAddress(AP_NETS[0][0], AP_NETS[0][1], AP_NETS[0][2], AP_NETS[0][3]).toString();
+  ap["moved"] = apUp && WiFi.softAPIP() != IPAddress(AP_NETS[0][0], AP_NETS[0][1], AP_NETS[0][2], AP_NETS[0][3]);   // away from 192.168.4.1 because the home network uses it
   ap["clients"] = apUp ? WiFi.softAPgetStationNum() : 0;
   if (apPass == apPassword()) ap["defaultPassword"] = apPass;
   else ap["defaultPassword"] = nullptr;
@@ -4067,7 +4118,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}, plus hidden: the strongest hidden network's rssi when one is heard (it sends no name). ?again starts a fresh one"},
-{"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1"},
+{"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1; while the bar is on a home network that uses 192.168.4.x it moves to 10.42.0.1 (or 172.16.42.1), and ap.ip in /api/status says where it is"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
@@ -6686,6 +6737,7 @@ void loop() {
     trackState();
     logWatch();
     watchTrial();
+    apKeepClear();
     keepOtherNames();
     trackPrinter();
     groupLoop();

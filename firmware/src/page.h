@@ -1241,7 +1241,7 @@ function renderWifi(s){
   $('wifisub').textContent=s.wifiConnected?s.ip+' · signal '+s.rssi+' dBm':'Trying again every 30 seconds. Its own hotspot comes up after a minute without Wi-Fi.';
   const a=s.ap;
   $('aptitle').textContent=a.up?'On: '+a.ssid:'Off until Wi-Fi fails';
-  const sub=a.up?'Join "'+a.ssid+'"'+(a.defaultPassword?' (password '+a.defaultPassword+')':'')+', then open http://'+a.ip+' · '+a.clients+' connected'
+  const sub=a.up?'Join "'+a.ssid+'"'+(a.defaultPassword?' (password '+a.defaultPassword+')':'')+', then open http://'+a.ip+' · '+a.clients+' connected'+(a.moved?'. Not at 192.168.4.1 because your home network uses those addresses':'')
     :'If the bar cannot reach Wi-Fi for a minute it starts "'+a.ssid+'"'+(a.defaultPassword?', password '+a.defaultPassword:'')+', at http://'+a.ip+'. Holding the button for five seconds starts it too.';
   $('apsub').textContent=sub;
   if(Date.now()-busy>3000&&document.activeElement!==$('apssid')){$('apmode').value=a.always?'always':'fallback';if(!$('apssid').value)$('apssid').value=a.ssid;}
