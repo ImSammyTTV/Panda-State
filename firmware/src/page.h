@@ -360,6 +360,7 @@ body:not([data-tab=bar]) .ptitle{position:relative}.ptitle .swt{position:absolut
 .krow.off .kuse{margin-left:52px}.sfoot select.trykind{width:100%;height:44px}}
 /* The Printer section: the paired printer first, then the connection, then what happens after a print. */
 .prcard{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.prhint{margin:10px 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--t2)}.prhint b{color:var(--text)}
 .prcard .kic{width:42px;height:42px;border-radius:12px;color:var(--text)}.prcard .kic svg{width:20px;height:20px}.prcard .nm b{font-size:17px}
 .prcard .capdot{flex:none}.prcard .capdot[data-s=""]{display:none}
 .prstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 22px}.prstats:empty{display:none}
@@ -558,7 +559,7 @@ body.insu{overflow:hidden}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
 /* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
 #fw{display:none}
-#schrows.off .dep,#coolrows.off .dep{opacity:.45}
+#schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
 .setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
@@ -635,6 +636,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 dep"><span class="nm"><b>Back on at</b></span><input id="schto" type="time" aria-label="Back on at"></div>
     <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b><span class="ds">0 is fully dark.</span></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
+    <div class="srow2"><span class="nm"><b>When Idle or Offline's time is up</b><span class="ds">Each look can have a time limit (under Looks). Idle and Offline then go dark, or dim to this. 0 is dark.</span></span><span class="unit"><input id="tuplvl" type="text" inputmode="numeric" aria-label="Brightness when Idle or Offline's time is up, in percent"><span>%</span></span></div>
     <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
     <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
@@ -658,6 +660,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="tt"><h2>Printer</h2><span class="sum" id="prsum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="nm"><b id="prname"></b><span class="ds" id="prline"></span></span><i class="capdot" id="prdot"></i><button id="unpair">Unpair</button></div>
   <div class="prstats" id="prstats"></div>
+  <div class="prhint" id="prhint" hidden></div>
   <div class="sub" id="prstate" hidden></div>
   <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
   <div class="klist prsw setrows">
@@ -737,6 +740,15 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Open the page at</b></span><span class="inb"><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Name on the network"><em>.local</em></span><button id="hostsave">Save</button></span></div>
   </div>
+  <div class="lkhead" style="margin-top:22px"><b>Address</b><span id="fixhint">Off, the router gives the bar its address.</span></div>
+  <div class="klist prsw setrows" id="fixrows">
+    <label class="srow2"><span class="nm"><b>Fixed address</b><span class="ds">The bar always uses the address below. It is tried first: if the page can't open the bar there, it goes back to the router's.</span></span><span class="swt"><input type="checkbox" id="fixon" role="switch"><i></i></span></label>
+    <div class="srow2 dep"><span class="nm"><b>Address</b></span><input aria-label="Fixed address" id="fixip" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.50"></div>
+    <div class="srow2 dep"><span class="nm"><b>Router</b><span class="ds">Also called the gateway.</span></span><input aria-label="Router address" id="fixgw" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"></div>
+    <div class="srow2 dep"><span class="nm"><b>Mask</b></span><input aria-label="Subnet mask" id="fixmask" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="255.255.255.0"></div>
+    <div class="srow2 dep stack"><span class="nm"><b>Name server</b><span class="ds">Leave it empty to use the router.</span></span><span class="inb"><input aria-label="Name server" id="fixdns" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"><button class="go" id="fixuse">Use this address</button></span></div>
+  </div>
+  <div class="msg" id="fixmsg"></div>
   <div class="lkhead" style="margin-top:26px"><b>The bar's own hotspot</b><span>For setting it up, or when Wi-Fi is down.</span></div>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><span class="nm"><b id="aptitle"></b><span class="ds" id="apsub"></span></span></div>
   <div class="klist prsw setrows">
@@ -745,6 +757,11 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 stack"><span class="nm"><b>New password</b><span class="ds">Leave it empty to keep the one it has.</span></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"><button id="apsave">Save</button></span></div>
   </div>
   <div class="msg" id="apmsg"></div>
+  <div class="lkhead" style="margin-top:26px"><b>Page password</b><span id="pwhint">Off, anyone on your network can open this page.</span></div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Password</b><span class="ds">Your browser asks for it, with any user name. Not asked on the bar's own hotspot, so that is the way back in if it is forgotten. Linked bars need the same one.</span></span><span class="inb"><input aria-label="Page password" id="pagepw" type="password" placeholder="4+ characters" autocomplete="new-password"><button id="pwsave">Save</button><button id="pwoff" hidden>Remove</button></span></div>
+  </div>
+  <div class="msg" id="pwmsg"></div>
 </details>
 
 <details class="card" id="fold-fw">
@@ -863,7 +880,7 @@ function errorKinds(s,row,q,speed){
 }
 function stateRow(s,name){
   const look=s.config.states[name],row=document.createElement('div');row.className='str';
-  const then=name==='idle'||name==='offline'?'dark':'idle',FIVE=['fill','solid','breathe','chase','rainbow'];
+  const then=name==='idle'||name==='offline'?(s.config.schedule&&s.config.schedule.timeUp?'dimmed':'dark'):'idle',FIVE=['fill','solid','breathe','chase','rainbow'];
   const lims=[0,5,10,15,30,60,120,240,480];if(look.limit&&!lims.includes(+look.limit))lims.push(+look.limit);
   row.innerHTML='<div class="strh"><label class="swt" title="Switched off, the bar skips this state"><input type="checkbox" role="switch" aria-label="Show the '+name+' state"><i></i><span class="swl">Show this state</span></label>'
     +'<button class="nmb" aria-expanded="false"><span class="sq"></span><span class="nm"><b>'+cap(name)+'</b><span class="ds"></span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><span class="dots" aria-hidden="true"><i></i><i></i></span><span class="exp" aria-hidden="true"></span></button></div>'
@@ -929,7 +946,7 @@ function build(s){
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the five boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
-  const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
+  const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
   const add=(label,tz,zone,pick)=>{const o=document.createElement('option');o.textContent=label;o.value=tz;o.dataset.zone=zone;$('zone').appendChild(o);if(pick)o.selected=true;};
   const saved=s.config.time; let picked=false;
@@ -953,6 +970,7 @@ function fixedZone(){const m=-new Date().getTimezoneOffset(),h=Math.trunc(Math.a
 let schedOn=false;
 function paintSched(){ $('schon').checked=schedOn; $('schrows').classList.toggle('off',!schedOn); }
 $('schon').onchange=()=>{schedOn=$('schon').checked;paintSched();saveSched();};
+$('tuplvl').onchange=async()=>{busy=Date.now();const v=Math.max(0,Math.min(100,parseInt($('tuplvl').value,10)||0));$('tuplvl').value=v;const r=await post('/api/config',{schedule:{timeUp:v}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('lighton').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{schedule:{light:$('lighton').checked}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 async function saveSched(){busy=Date.now();const o=$('zone').selectedOptions[0];const r=await post('/api/config',{schedule:{enabled:schedOn,from:$('schfrom').value,to:$('schto').value,level:+$('schlvl').value},time:{tz:o.value,zone:o.dataset.zone}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');}
 /* Each change is kept as it is made, as in the other settings rows. */
@@ -1021,6 +1039,18 @@ $('adtiles').onchange=(e)=>{const b=e.target;if(!b.dataset||!b.dataset.turn)retu
   post('/api/config',{addon:{rotate}}).then(r=>{$('admsg').textContent=r.ok?'':(r.message||'Not saved');});};
 $('turnevery').onchange=()=>{busy=Date.now();post('/api/config',{addon:{every:+$('turnevery').value}}).then(r=>{$('admsg').textContent=r.ok?'':(r.message||'Not saved');});};
 $('backup').onclick=()=>{location.href='/api/otherslot.bin';};
+/* The fixed address: tried, then the page opens the bar there, which is what keeps it. */
+let fixShown=null;
+function paintFix(){$('fixrows').classList.toggle('off',!$('fixon').checked);}
+$('fixon').onchange=async()=>{busy=Date.now();paintFix();
+  if(!$('fixon').checked&&fixShown&&fixShown.fixed){const r=await post('/api/address',{fixed:false});$('fixmsg').textContent=r.message||(r.ok?'Saved':'Not saved');}};
+$('fixuse').onclick=async()=>{busy=Date.now();
+  const ip=$('fixip').value.trim(),body={fixed:true,ip,gateway:$('fixgw').value.trim(),mask:$('fixmask').value.trim()||'255.255.255.0',dns:$('fixdns').value.trim()};
+  const r=await post('/api/address',body);$('fixmsg').textContent=r.message||(r.ok?'Saved':'Not saved');
+  if(r.ok){$('fixmsg').textContent+=' Opening http://'+ip+'/ in a few seconds. If it does not open, the bar goes back by itself: open '+location.origin+' again in two minutes.';setTimeout(()=>{location.href='http://'+ip+'/';},4000);}};
+$('pwsave').onclick=async()=>{const v=$('pagepw').value;if(v.length<4){$('pwmsg').textContent='The password is at least 4 characters';return;}
+  busy=Date.now();const r=await post('/api/password',{password:v});$('pwmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('pagepw').value='';};
+$('pwoff').onclick=async()=>{busy=Date.now();const r=await post('/api/password',{password:''});$('pwmsg').textContent=r.message||(r.ok?'Removed':'Not saved');};
 $('hostsave').onclick=async()=>{busy=Date.now();const r=await post('/api/hostname',{name:$('hostname').value.trim()});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('adup').onclick=()=>$('adfile').click();
 $('adfile').onchange=async()=>{const file=$('adfile').files[0];$('adfile').value='';if(!file)return;let obj;
@@ -1627,6 +1657,11 @@ function sendFirmware(file,anyBoard){
   xhr.send(form);
 }
 /* Install file is the plain button of the rows below until there is a file to install, then the white one. */
+/* Why a paired printer may not be reachable: said once, where the owner looks. */
+function reachHint(p){
+  if(!p.paired||p.connected||!/not reachable/i.test(p.error||''))return '';
+  return 'The bar cannot get through to '+esc(p.ip)+'. Check the printer is switched on and that the address is still its own'+(p.type==='klipper'?'':' (shown on the printer under Settings, then LAN Only or Network)')+'. If it is, the bar and the printer may be kept apart by the router: a <b>guest network</b>, or a setting often called <b>client isolation</b> or <b>AP isolation</b>, stops devices on Wi-Fi from seeing each other. Put both on your main network, or turn that setting off.';
+}
 function showBin(){const f=$('bin').files[0];$('up').classList.toggle('go',!!f);$('binname').textContent=f?f.name:'Choose a .bin file';$('binsize').textContent=f?Math.round(f.size/1024)+' KB':'or drop it here';}
 $('bin').onchange=showBin;
 {const z=$('bin').parentNode;['dragenter','dragover'].forEach(e=>z.addEventListener(e,()=>z.classList.add('over')));['dragleave','drop'].forEach(e=>z.addEventListener(e,()=>z.classList.remove('over')));z.addEventListener('drop',()=>setTimeout(showBin,0));}
@@ -1703,11 +1738,23 @@ async function tick(){
   {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
    showFound(s);suCheck(s);
    $('prname').textContent=p.paired?nm:'No printer paired';$('prdot').dataset.s=!p.paired?'':p.connected?'ok':'bad';
+   {const h=reachHint(p);$('prhint').hidden=!h;if(h!==$('prhint').dataset.h){$('prhint').dataset.h=h;$('prhint').innerHTML=h;}}
    $('prline').textContent=!p.paired?'Pair one below and the bar follows its prints.':p.connected?'Connected at '+p.ip:'Paired with '+p.ip+', not connected'+(p.error?': '+p.error:'');
    const f=p.filament,tiles=p.paired&&p.connected?[['Printer says',st||'\u2014'],['Bed',p.bed!==undefined?Math.round(p.bed)+'\u00b0C':'\u2014'],['Filament',f?'<i style="background:'+esc(f.colour)+'"></i>'+esc(f.type||'Filament')+(f.loaded?'':', last used'):'None loaded'],['Address',esc(p.ip)]]:[];
    const html=tiles.map(t=>'<div class="pst"><span>'+t[0]+'</span><b>'+t[1]+'</b></div>').join('');if(html!==$('prstats').dataset.h){$('prstats').dataset.h=html;$('prstats').innerHTML=html;}
    $('prsum').textContent=!p.paired?'Not paired':nm+(p.connected?(st?' \u00b7 '+st.toLowerCase():'')+(p.bed!==undefined?' \u00b7 bed '+Math.round(p.bed)+'\u00b0':''):' \u00b7 not connected');}
-  $('wifisum').textContent=$('wifititle').textContent+(s.ap.up?' · hotspot on':'');
+  $('wifisum').textContent=$('wifititle').textContent+(s.ap.up?' · hotspot on':'')+(s.address&&s.address.fixed?' · fixed address':'')+(s.pagePassword?' · password':'');
+  if(s.address){const a=s.address,was=fixShown,key=a.fixed+'|'+(a.ip||'')+'|'+(a.trying||'');a.key=key;fixShown=a;
+    /* Filled in from the bar only when what it uses changes, so typing is never written over. */
+    if(!was||key!==was.key){
+      $('fixon').checked=a.fixed||!!a.trying;paintFix();
+      $('fixip').value=a.fixed?a.ip:a.trying||(s.wifiConnected?s.ip:'');$('fixgw').value=a.fixed?a.fixedGateway:a.gateway;$('fixmask').value=a.fixed?a.fixedMask:a.mask;$('fixdns').value=a.fixed&&a.fixedDns!==a.fixedGateway?a.fixedDns:'';}
+    $('fixhint').textContent=a.trying?'Trying '+a.trying+': '+a.tryLeft+' s left for the page to open the bar there'
+      :a.gaveUp?'The fixed address '+a.ip+' did not work at start-up, so the bar took '+s.ip+' from the router until it restarts. Check the router\'s range.'
+      :a.result==='undone'?'Not kept: nothing opened the bar at the new address in time, so it uses the router\'s again.'
+      :a.fixed?'Fixed at '+a.ip+'.':'Off, the router gives the bar its address.';}
+  $('pwoff').hidden=!s.pagePassword;$('pwsave').textContent=s.pagePassword?'Change':'Save';
+  $('pwhint').textContent=s.pagePassword?'On: the page and its API ask for it.':'Off, anyone on your network can open this page.';
   if(s.hostname){if(document.activeElement!==$('hostname')&&Date.now()-busy>3000)$('hostname').value=s.hostname;
     const h='http://'+s.hostname+'.local';if(Date.now()-busy>5000)$('hosthint').innerHTML='<a href="'+h+'">'+h+'</a>'+(s.hostname!==s.hostnameDefault?' · empty and Save puts back '+s.hostnameDefault:'');}
   $('fwsum').textContent=$('updtitle').textContent;

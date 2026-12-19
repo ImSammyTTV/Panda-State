@@ -47,6 +47,7 @@
 #include <HTTPClient.h>
 #include <memory>
 #include <mbedtls/sha256.h>
+#include <mbedtls/base64.h>
 #include <StreamString.h>
 #include <esp_timer.h>
 #include <esp_partition.h>
@@ -1961,6 +1962,8 @@ static uint8_t schedLevel = 0;                           // brightness during th
    back when it is on. Off unless the owner turns it on. Errors still show, as do a look being tried on the page, the
    button's notices and an update's progress. Kept with the schedule, so linked bars share it. */
 static bool lightFollow = false;
+/* Dim, not dark, when time is up (1.2): Idle and Offline past their time limit (set on each look) dim to this brightness instead of going dark. 0, the default, is dark, as before. */
+static uint8_t timeUpLevel = 0;
 static char timeTz[48] = "UTC0";
 static char timeZone[40] = "UTC";                        // the zone's ordinary name, for the page only
 
@@ -2067,6 +2070,7 @@ static void extraConfigToJson(JsonDocument &doc) {
   schedule["to"] = clockText(schedTo);
   schedule["level"] = schedLevel;
   schedule["light"] = lightFollow;
+  schedule["timeUp"] = timeUpLevel;
   doc["time"]["tz"] = timeTz;
   doc["time"]["zone"] = timeZone;
   doc["addon"]["show"] = addonShow;
@@ -2080,6 +2084,11 @@ static const char *applyExtraConfig(JsonVariantConst doc) {
   JsonVariantConst schedule = doc["schedule"];
   if (!schedule["enabled"].isNull()) schedOn = schedule["enabled"].as<bool>();
   if (!schedule["light"].isNull()) lightFollow = schedule["light"].as<bool>();
+  if (!schedule["timeUp"].isNull()) {
+    int value;
+    if (!intIn(schedule["timeUp"], 0, 100, value)) return "Brightness is 0-100";
+    timeUpLevel = value;
+  }
   if (!schedule["from"].isNull() && !parseClock(schedule["from"].as<const char *>(), schedFrom)) return "Times are HH:MM, 24-hour";
   if (!schedule["to"].isNull() && !parseClock(schedule["to"].as<const char *>(), schedTo)) return "Times are HH:MM, 24-hour";
   if (!schedule["level"].isNull()) {
@@ -2191,7 +2200,8 @@ static State shown(float &fill, Source &source) {
   const State state = shownAsTold(fill, source);
   if (source == SRC_PREVIEW || state >= ST_OFF || !stateOverLimit(state)) return state;
   fill = 0;
-  return state == ST_IDLE || state == ST_OFFLINE ? ST_OFF : stateSwitchedOn(ST_IDLE);
+  /* Idle and Offline go dark, or stay and dim when the owner chose a brightness for that (render dims them). */
+  return state == ST_IDLE || state == ST_OFFLINE ? (timeUpLevel ? state : ST_OFF) : stateSwitchedOn(ST_IDLE);
 }
 
 static void hsv(float h, uint8_t &r, uint8_t &g, uint8_t &b) {
@@ -2636,7 +2646,10 @@ static void render() {
   const float rate = 0.1f + look.speed / 100.0f * 1.9f;
   /* The dark spell's level wins; otherwise the state's own brightness, where it has one. Only the bar's own looks have one: a look from Home Assistant or an add-on keeps the bar's. */
   const uint8_t ownLevel = manual || (addon && addon->kind == ADDON_LOOK) ? 0 : looks[state].level;
-  const float level = (schedActive() ? schedLevel : ownLevel ? ownLevel : brightness) / 100.0f;
+  uint8_t lit = schedActive() ? schedLevel : ownLevel ? ownLevel : brightness;
+  /* Idle or Offline past its time limit, with a dim level chosen: dimmed, never brightened. The dark spell's level already wins. */
+  if (!schedActive() && timeUpLevel && (state == ST_IDLE || state == ST_OFFLINE) && source != SRC_PREVIEW && stateOverLimit(state)) lit = min(lit, timeUpLevel);
+  const float level = lit / 100.0f;
   const uint8_t baseR = (look.colour >> 16) & 255, baseG = (look.colour >> 8) & 255, baseB = look.colour & 255;
   /* Meters share the bar equally, with one dark LED between neighbours so two full meters do not read as one. */
   const int meters = addon && addon->kind == ADDON_METERS ? addon->meterCount : 0;
@@ -2898,6 +2911,30 @@ static void stopAp() {
   apUp = false;
 }
 
+/* A fixed address (1.2), for owners who want the bar at one address without setting it up in the router. Off unless
+   the owner turns it on. A wrong one leaves the bar on Wi-Fi but out of everyone's reach, so it is tried before it is
+   kept: the page has to open the bar at the new address within FIXED_TRY_MS, or the bar goes back to an address from
+   the router. A kept one that stops working later (a new router, a different range) is caught at start-up: if, within
+   FIXED_CHECK_MS of joining, the bar has neither got the time from the internet, nor reached its printer, nor been
+   opened at that address, it takes an address from the router until the next restart, and the page says so. */
+static char pagePwHash[65] = "";   // the page password (see "page password" below): hex SHA-256 of "panda-state:" + it; empty: none
+static const uint32_t FIXED_TRY_MS = 90000, FIXED_CHECK_MS = 180000;
+static uint32_t fixedIp = 0, fixedGw = 0, fixedMask = 0, fixedDns = 0;   // kept; 0: from the router
+static uint32_t tryIp = 0, tryGw = 0, tryMask = 0, tryDns = 0, fixedTryAt = 0;   // being tried
+static bool fixedGaveUp = false;           // this start: the kept one did not work, so the router's is used
+static uint8_t fixedTryResult = 0;         // 1 kept, 2 undone: nothing opened the bar at it in time
+static uint32_t fixedJoinedAt = 0, lanSeenAt = 0;   // when Wi-Fi came up with the fixed address; the last page request over Wi-Fi at it
+
+static void applyAddress(uint32_t ip, uint32_t gw, uint32_t mask, uint32_t dns) {
+  if (ip) WiFi.config(IPAddress(ip), IPAddress(gw), IPAddress(mask), IPAddress(dns ? dns : gw));
+  else WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);   // back to the router's
+}
+
+static void loadFixed() {
+  fixedIp = prefs.getUInt("sip", 0); fixedGw = prefs.getUInt("sgw", 0); fixedMask = prefs.getUInt("smask", 0); fixedDns = prefs.getUInt("sdns", 0);
+  if (!fixedIp || !fixedGw || !fixedMask) fixedIp = 0;
+}
+
 static void startWifi() {
   WiFi.persistent(false);   // our settings live in our own namespace, not the driver's
   WiFi.setHostname(boardHost());   // the name stock used, so the router sees the same device. Before mode(): the name is only taken up when the mode changes
@@ -2919,8 +2956,37 @@ static void startWifi() {
   wifiSsid = prefs.getString("ssid", "");
   wifiPass = prefs.getString("pass", "");
   if (!wifiSsid.length()) readStockWifi(wifiSsid, wifiPass);
+  loadFixed();
+  if (fixedIp) applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
   if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
   lastTryAt = millis();
+}
+
+/* Once a second: the address on trial, and the start-up check of a kept one. */
+static void watchFixed() {
+  const bool onWifi = WiFi.status() == WL_CONNECTED;
+  if (tryIp) {
+    if (lanSeenAt && WiFi.localIP() == IPAddress(tryIp)) {
+      fixedIp = tryIp; fixedGw = tryGw; fixedMask = tryMask; fixedDns = tryDns;
+      prefs.putUInt("sip", fixedIp); prefs.putUInt("sgw", fixedGw); prefs.putUInt("smask", fixedMask); prefs.putUInt("sdns", fixedDns);
+      tryIp = 0; fixedTryResult = 1; fixedGaveUp = false; fixedJoinedAt = millis();
+      logLine("Fixed address kept: the page opened the bar at it");
+    } else if (millis() - fixedTryAt > FIXED_TRY_MS) {
+      tryIp = 0; fixedTryResult = 2;
+      applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
+      logLine("Fixed address undone: nothing opened the bar at it within %u s", (unsigned)(FIXED_TRY_MS / 1000));
+    }
+    return;
+  }
+  if (!fixedIp || fixedGaveUp) return;
+  if (!onWifi) { fixedJoinedAt = 0; return; }
+  if (!fixedJoinedAt) { fixedJoinedAt = millis(); lanSeenAt = 0; return; }
+  if (timeKnown() || prConnected || lanSeenAt) { fixedJoinedAt = millis(); return; }   // working: check again only after a fresh join
+  if (millis() - fixedJoinedAt > FIXED_CHECK_MS) {
+    fixedGaveUp = true;
+    applyAddress(0, 0, 0, 0);
+    logLine("Fixed address not working (no internet time, no printer, no page): using the router's until the next restart");
+  }
 }
 
 /* ------------------------------------------------- staying recoverable -- */
@@ -3298,6 +3364,8 @@ static bool readBody(JsonDocument &doc) {
 static void groupStatusJson(JsonDocument &doc);   // bars kept in step, below
 static void groupChanged(JsonVariantConst doc);
 static void handleStatus() {
+  /* Opened over Wi-Fi at the address it has: what keeps a fixed address being tried, and shows a kept one still works. */
+  if (WiFi.status() == WL_CONNECTED && server.client().localIP() == WiFi.localIP()) lanSeenAt = millis() | 1;
   JsonDocument doc;
   doc["firmware"] = FW_NAME;
   doc["version"] = FW_VERSION;
@@ -3323,7 +3391,19 @@ static void handleStatus() {
   /* The largest single piece: a TLS session needs one big block, so this, not the total, says whether HTTPS will start. */
   doc["heapBlock"] = ESP.getMaxAllocHeap();
   doc["ip"] = WiFi.localIP().toString();
+  {
+    JsonObject a = doc["address"].to<JsonObject>();
+    a["fixed"] = fixedIp != 0;
+    a["gateway"] = WiFi.gatewayIP().toString();
+    a["mask"] = WiFi.subnetMask().toString();
+    a["dns"] = WiFi.dnsIP().toString();
+    if (fixedIp) { a["ip"] = IPAddress(fixedIp).toString(); a["fixedGateway"] = IPAddress(fixedGw).toString(); a["fixedMask"] = IPAddress(fixedMask).toString(); a["fixedDns"] = IPAddress(fixedDns ? fixedDns : fixedGw).toString(); }
+    if (tryIp) { a["trying"] = IPAddress(tryIp).toString(); a["tryLeft"] = (FIXED_TRY_MS - min(FIXED_TRY_MS, millis() - fixedTryAt)) / 1000; }
+    if (fixedTryResult) a["result"] = fixedTryResult == 1 ? "kept" : "undone";
+    if (fixedGaveUp) a["gaveUp"] = true;
+  }
   doc["hostname"] = hostName;
+  doc["pagePassword"] = pagePwHash[0] != 0;
   doc["hostnameDefault"] = DEFAULT_HOST;
   doc["rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
   doc["setupNetwork"] = apUp;
@@ -3962,6 +4042,7 @@ static int groupHttp(const char *ip, const char *path, const String *body, Strin
   http.setTimeout(5000);
   if (!http.begin(net, String("http://") + ip + path)) return -1;
   int code;
+  if (pagePwHash[0]) http.addHeader("X-Bar-Key", pagePwHash);
   if (body) { http.addHeader("Content-Type", "application/json"); code = http.POST(*body); }
   else code = http.GET();
   if (code == 200) reply = http.getString();
@@ -3971,6 +4052,7 @@ static int groupHttp(const char *ip, const char *path, const String *body, Strin
 static void groupWhy(Peer &p, int code) {
   if (code < 0) strlcpy(p.why, "Not answering", sizeof p.why);
   else if (code == 404) strlcpy(p.why, "Needs Panda State 1.0", sizeof p.why);
+  else if (code == 401) strlcpy(p.why, "Its page password differs", sizeof p.why);
   else snprintf(p.why, sizeof p.why, "Answered %d", code);
 }
 /* The bars announce themselves as _panda-state._tcp; finding one by its id also mends an address DHCP has changed. */
@@ -4297,18 +4379,20 @@ static void handleAddon() {
 }
 
 /* What the bar can be asked to do, for anyone writing something to talk to it. */
-static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmware for BIQU Panda Status P2, Panda Status, Panda Lux RGB and Panda RGB Controller (board in /api/status). JSON in, JSON out, no sign-in; every POST answers {ok, message?}.",
+static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmware for BIQU Panda Status P2, Panda Status, Panda Lux RGB and Panda RGB Controller (board in /api/status). JSON in, JSON out; every POST answers {ok, message?}. No sign-in unless the owner set a page password (pagePassword in /api/status): then send it as HTTP Basic auth, any user name (curl -u x:PASSWORD).",
 "endpoints":[
 {"call":"GET /api/log","does":"A report for a bug report: version, chip, both slots, what the LEDs show and why, printer (by model), Wi-Fi drops, memory and stacks, settings, and a log of what the owner did and what went wrong, kept across restarts. Holds no Wi-Fi name or password, access code, serial or Home Assistant login"},
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
 {"call":"POST /api/ha","body":{"on":"true|false","host":"broker","port":"1883","user":"...","password":"...","prefix":"homeassistant"},"does":"Home Assistant over MQTT with discovery: a light, sensors and (P2) a Mode select appear by themselves. <topic>/state/set takes the same JSON as POST /api/state. Status in /api/status under homeAssistant"},
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
+{"call":"POST /api/address","body":{"fixed":"true|false","ip":"192.168.1.50","gateway":"192.168.1.1","mask":"255.255.255.0","dns":"optional"},"does":"A fixed address, or back to the router's. A new one is tried first: kept once something opens the bar at it within 90 s, otherwise undone. address in /api/status says which is in use"},
+{"call":"POST /api/password","body":{"password":"4-64 characters, or empty to remove it"},"does":"A password for the page and this API (HTTP Basic, any user name). Not asked on the bar's own hotspot, which is the way back in. Linked bars need the same one"},
 {"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
 {"call":"GET /api/bars/known","does":"The bars this one has found, kept across restarts, and any linked one: {known:[{id,name,ip,here}]}; here is false when the latest look missed it and it did not answer at its last address. ?again looks afresh, with scanning:true until done"},
 {"call":"POST /api/bars/known","body":{"forget":"a bar's id"},"does":"Take a bar off that list (a linked one stays until it leaves the group)"},
@@ -4372,6 +4456,47 @@ static void handleWifi() {
   sendResult(true, "Saved. Restarting to join it.");
   delay(500);
   ESP.restart();
+}
+
+static bool parseIp(JsonVariantConst v, uint32_t &out) {
+  IPAddress a;
+  const char *text = v.as<const char *>();
+  if (!text || !a.fromString(text)) return false;
+  out = (uint32_t)a;
+  return true;
+}
+
+/* The fixed address: {"fixed":true,"ip":"192.168.1.50","gateway":"192.168.1.1","mask":"255.255.255.0","dns":"..."} to try
+   one, {"fixed":false} to go back to the router's. */
+static void handleAddress() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (!doc["fixed"].as<bool>()) {
+    tryIp = 0; fixedIp = fixedGw = fixedMask = fixedDns = 0; fixedGaveUp = false; fixedTryResult = 0;
+    prefs.remove("sip"); prefs.remove("sgw"); prefs.remove("smask"); prefs.remove("sdns");
+    logLine("Fixed address off: the router gives the address");
+    sendResult(true, "The bar takes its address from the router again. It may change in a moment: the page finds it again at its .local name.");
+    delay(300);
+    applyAddress(0, 0, 0, 0);
+    return;
+  }
+  if (onTrial) return sendResult(false, "This version is still on trial. Try again in a couple of minutes.");
+  if (WiFi.status() != WL_CONNECTED || (apUp && server.client().localIP() == WiFi.softAPIP())) return sendResult(false, "Set this from your own network, with the bar on Wi-Fi, so the page can check the new address");
+  if (tryIp) return sendResult(false, "The bar is still trying the last address it was given");
+  uint32_t ip, gw, mask, dns = 0;
+  if (!parseIp(doc["ip"], ip) || !parseIp(doc["gateway"], gw) || !parseIp(doc["mask"], mask)) return sendResult(false, "Address, router and mask are each four numbers, like 192.168.1.50");
+  if (!doc["dns"].isNull() && strlen(doc["dns"] | "") && !parseIp(doc["dns"], dns)) return sendResult(false, "The name server is four numbers, like 192.168.1.1");
+  const uint32_t m = ntohl(mask), a = ntohl(ip), g = ntohl(gw);
+  if (!m || (~m & (~m + 1))) return sendResult(false, "That mask is not one a network uses (255.255.255.0 is the usual one)");
+  if ((a & m) != (g & m)) return sendResult(false, "The address and the router are not on the same network: with that mask they must start the same");
+  if (a == g) return sendResult(false, "That is the router's own address");
+  if ((a & ~m) == 0 || (a & ~m) == ~m) return sendResult(false, "That address is the network's own or its broadcast: pick another");
+  tryIp = ip; tryGw = gw; tryMask = mask; tryDns = dns; fixedTryAt = millis(); lanSeenAt = 0; fixedTryResult = 0;
+  logLine("Fixed address given: trying it before keeping it");
+  sendResult(true, (String("Moving to ") + IPAddress(ip).toString() + " now. Keep this page open: it opens the bar there, and the bar keeps the address once it has. If nothing opens it there within "
+                    + (FIXED_TRY_MS / 1000) + " seconds, it goes back to an address from the router.").c_str());
+  delay(300);   // the answer leaves before the address changes
+  applyAddress(tryIp, tryGw, tryMask, tryDns);
 }
 
 /* The bar's own network: {"always":bool, "ssid":"...", "password":"8-63 characters"}, any subset. */
@@ -4632,6 +4757,107 @@ static void handleBoard() {
   sendResult(true, "Saved. Restarting.");
   delay(500);
   ESP.restart();
+}
+
+/* ------------------------------------------------- page password -- */
+
+/* A password for the page and the API (1.2), off unless the owner sets one. The browser asks for it (any user name).
+   Not asked on the bar's own hotspot: joining that needs the bar in reach (or its button), so it is the way back in
+   for an owner who forgot it, along with a factory reset. Linked bars prove themselves to each other with the
+   password's hash in X-Bar-Key, so bars with the same password stay linked. The store keeps only the hash. */
+static uint8_t pwFails = 0;
+static uint32_t pwFailFrom = 0;
+
+static void pwHashOf(const char *password, char out[65]) {
+  uint8_t sum[32];
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts_ret(&sha, 0);
+  mbedtls_sha256_update_ret(&sha, (const uint8_t *)"panda-state:", 12);
+  mbedtls_sha256_update_ret(&sha, (const uint8_t *)password, strlen(password));
+  mbedtls_sha256_finish_ret(&sha, sum);
+  mbedtls_sha256_free(&sha);
+  for (int i = 0; i < 32; i++) snprintf(out + i * 2, 3, "%02x", sum[i]);
+}
+
+static bool sameHash(const char *a, const char *b) {
+  if (strlen(a) != 64 || strlen(b) != 64) return false;
+  uint8_t diff = 0;
+  for (int i = 0; i < 64; i++) diff |= a[i] ^ b[i];
+  return !diff;
+}
+
+/* Whether this request may go on: no password, the hotspot, a linked bar's key, or the right password. */
+static bool pageAllowed() {
+  if (!pagePwHash[0]) return true;
+  if (apUp && server.client().localIP() == WiFi.softAPIP()) return true;
+  const String key = server.header("X-Bar-Key");
+  if (key.length() && sameHash(key.c_str(), pagePwHash)) return true;
+  const String auth = server.header("Authorization");
+  if (!auth.startsWith("Basic ")) return false;
+  uint8_t plain[160];
+  size_t n = 0;
+  const String b64 = auth.substring(6);
+  if (mbedtls_base64_decode(plain, sizeof plain - 1, &n, (const uint8_t *)b64.c_str(), b64.length()) != 0) return false;
+  plain[n] = 0;
+  const char *colon = strchr((const char *)plain, ':');
+  char given[65];
+  pwHashOf(colon ? colon + 1 : (const char *)plain, given);
+  return sameHash(given, pagePwHash);
+}
+
+static void pageRefuse() {
+  const bool tried = server.header("Authorization").length() > 0;
+  if (tried) {
+    if (millis() - pwFailFrom > 60000) { pwFailFrom = millis(); pwFails = 0; }
+    if (pwFails < 255) pwFails++;
+  }
+  if (pwFails > 5 && millis() - pwFailFrom < 60000) { server.send(429, "application/json", "{\"ok\":false,\"message\":\"Too many wrong passwords: wait a minute\"}"); return; }
+  server.sendHeader("WWW-Authenticate", "Basic realm=\"Panda State\", charset=\"UTF-8\"");
+  server.send(401, "application/json", "{\"ok\":false,\"message\":\"This bar's page has a password\"}");
+}
+
+/* First in line for every request while a password is set: checks it, then hands the request to the route it is for. */
+class PasswordGate : public RequestHandler {
+  bool uploadAllowed = false;
+  RequestHandler *routeFor(HTTPMethod method, const String &uri) {
+    for (RequestHandler *h = next(); h; h = h->next()) if (h->canHandle(method, uri)) return h;
+    return nullptr;
+  }
+public:
+  bool canHandle(HTTPMethod, String) override { return pagePwHash[0] != 0; }
+  bool canUpload(String) override { return pagePwHash[0] != 0; }
+  bool handle(WebServer &s, HTTPMethod method, String uri) override {
+    if (!pageAllowed()) { pageRefuse(); return true; }
+    RequestHandler *h = routeFor(method, uri);
+    return h ? h->handle(s, method, uri) : false;
+  }
+  void upload(WebServer &s, String uri, HTTPUpload &up) override {
+    if (up.status == UPLOAD_FILE_START) uploadAllowed = pageAllowed();
+    if (!uploadAllowed) return;
+    for (RequestHandler *h = next(); h; h = h->next()) if (h->canUpload(uri)) { h->upload(s, uri, up); return; }
+  }
+};
+static PasswordGate passwordGate;
+
+/* {"password":"..."} sets it, 4-64 characters; {"password":""} takes it away. */
+static void handlePassword() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  const char *pw = doc["password"] | "";
+  if (!*pw) {
+    pagePwHash[0] = 0;
+    prefs.remove("pagepw");
+    logLine("Page password removed");
+    return sendResult(true, "The page has no password now");
+  }
+  if (strlen(pw) < 4 || strlen(pw) > 64) return sendResult(false, "The password is 4-64 characters");
+  char hash[65];
+  pwHashOf(pw, hash);
+  if (prefs.putString("pagepw", hash) != 64) return sendResult(false, "The bar could not save it: its settings store is full");
+  strlcpy(pagePwHash, hash, sizeof pagePwHash);
+  logLine("Page password set");
+  sendResult(true, "Saved. Your browser now asks for it: any user name, and this password.");
 }
 
 static void handleReboot() {
@@ -6480,6 +6706,7 @@ void setup() {
   }
   crashBegin();
   prefs.begin("panda", false);
+  { const String h = prefs.getString("pagepw", ""); if (h.length() == 64) strlcpy(pagePwHash, h.c_str(), sizeof pagePwHash); }
   /* The first set-up guide: decided once, on the first start of a version that has it, before anything below saves a
      setting. A bar that has run Panda State before (its settings block, or a build it kept) is already set up and is
      not shown the guide; one fresh from the stock firmware is. */
@@ -6566,6 +6793,8 @@ void setup() {
   haLoad();
   if (haOn) haStart();
 
+  { static const char *keep[] = {"X-Bar-Key"}; server.collectHeaders(keep, 1); }
+  server.addHandler(&passwordGate);   // first in line, so it sees every request
   server.on("/", HTTP_GET, []() { if (portalSend()) return; server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", PAGE); });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/state", HTTP_POST, handleState);
@@ -6574,6 +6803,8 @@ void setup() {
   server.on("/api/addon", HTTP_POST, handleAddon);
   server.on("/api", HTTP_GET, []() { server.send_P(200, "application/json", API_DOC); });
   server.on("/api/wifi", HTTP_POST, handleWifi);
+  server.on("/api/address", HTTP_POST, handleAddress);
+  server.on("/api/password", HTTP_POST, handlePassword);
   server.on("/api/printer", HTTP_POST, handlePrinter);
   server.on("/api/slot", HTTP_POST, handleSlot);
   server.on("/api/otherslot.bin", HTTP_GET, handleOtherSlotDownload);
@@ -6730,7 +6961,7 @@ static void logWatch() {
   const uint8_t told = stateNow;
   const bool timedOut = told < ST_OFF && stateOverLimit((State)told);
   if (timedOut != timedOutWas) {
-    if (timedOut) logLine("%s shown for %u min: %s until it changes", ST_NAMES[told], (unsigned)looks[told].limit, told == ST_IDLE || told == ST_OFFLINE ? "dark" : "idle look");
+    if (timedOut) logLine("%s shown for %u min: %s until it changes", ST_NAMES[told], (unsigned)looks[told].limit, told == ST_IDLE || told == ST_OFFLINE ? (timeUpLevel ? "dimmed" : "dark") : "idle look");
     timedOutWas = timedOut;
   }
   static int wifiWas = -1;
@@ -7001,6 +7232,7 @@ void loop() {
     trackState();
     logWatch();
     watchTrial();
+    watchFixed();
     apKeepClear();
     keepOtherNames();
     trackPrinter();
