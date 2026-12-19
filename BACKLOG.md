@@ -89,21 +89,50 @@ effects.
 
 ## Panda Aura (BIQU, for the A1 and A1 mini) as a board
 
-**What its stock images say** (`panda_aura_a1_v1.0.0.bin` and
-`panda_aura_a1mini_v1.0.0.bin` from github.com/bigtreetech/PandaAura, read
-2026-12-19, not run): projects `panda_aura_a1` / `panda_aura_a1mini`, ESP-IDF
-v5.4.1, its own code (not the P2's). Two LED outputs, both RMT at 10 MHz, 48
-symbols: `led_chan` on GPIO 0 and `led_chan1` on GPIO 1, most likely the panel
-and the RGBW strip (the A1 Plus drives both). Pixel buffers of 180 bytes (60 LEDs,
-three bytes each: the A1 panel); the A1 mini panel has 42, the strip 20 RGBW.
-It plays MP3s itself (esp-mp3 over I2S, pins not read yet) from a FAT image in
-flash: the 640 KB "sound firmware" (`panda_aura_v1.0.0.img`) is that partition.
+**What:** run Panda State on BIQU's Panda Aura. Not started: this is what its
+stock images say, for deciding whether to.
 
-**Why it is harder:** that sound partition takes flash from the app slots, so
-Panda State (1.54 MB, built for 0x1F0000 slots) may not fit over the air, and its
-updater and add-on library assume its own table. Needs the partition table read
-off a real Aura before anything else, then the I2S pins, which output is which,
-and the strip's colour order.
+**Read out of** `panda_aura_a1_v1.0.0.bin` and `panda_aura_a1mini_v1.0.0.bin`
+(github.com/bigtreetech/PandaAura, 2026-12-19, not run). Projects
+`panda_aura_a1` / `panda_aura_a1mini`, ESP-IDF v5.4.1, its own code, not the
+P2's. Its log messages are compiled out, so this comes from the code itself.
+
+| What | Value | Where in the image |
+|---|---|---|
+| Panel | GPIO 0, RMT 10 MHz; 60 LEDs on the A1 build, 42 on the A1 mini; sent green, red, blue | the channel set-up; the loops that fill the buffer (to 59 / 41) and send 180 / 126 bytes |
+| Second output | GPIO 1, RMT 10 MHz; 27 bytes a frame (9 three-byte pixels), also G, R, B | the two-channel send; nothing else is ever sent on it |
+| Buttons | GPIO 9 and GPIO 2 | the button library's two buttons |
+| Speaker | I2S: MCLK 4, BCK 6, WS 5, DOUT 7, no input. Amplifier enable on GPIO 3 | the board file's I2S pins; GPIO 3 set as an output and switched beside it |
+| Sounds | MP3s (beep, prompt, pulse, custom_alarm, custom_done) in a FAT partition labelled `storage`; the 640 KB "sound firmware" (`panda_aura_v1.0.0.img`) is its image | the mount, the file names, the `ota_img` path |
+| Updater | `POST /ota`, `OTA-Type`: `ota_fw`, `ota_img`, `ota_mp3_alarm`, `ota_mp3_done` | the handler |
+| Wi-Fi record | `app_nvs` / `wifi_info`, 244 bytes: name at 0 (33), password at 33 (64), as the P2's, then more | where the fields are used |
+| Pairing record | `app_nvs` / `bambu_mqtt_info`, 169 bytes: address at 0 (16), access code at 16 (9), serial at 25 (16), as the P2's, then 128 more at 41 | the same |
+
+**Safe to install, as far as the image shows.** Its `ota_fw` path is ESP-IDF's
+own (begin, write, end, set boot) with no check that the file is BIQU's, so it
+would take Panda State, and it cannot leave the bar half-installed: a write past
+the slot is refused, and the image is checked before the bar starts it. Panda
+State never touches the `storage` partition, so going back to stock keeps the
+sounds.
+
+**What stands in the way:**
+- **Room.** The partition table is not in the image. The sounds take 640 KB
+  of the 4 MB, so each app slot is at most about 1.6 MB (0x1A0000), maybe 1.5 MB.
+  Panda State is 1.54 MB: it may fit with almost nothing to spare, and its
+  add-on library (which wants 1.9 MB slots) would not be kept. Every later
+  release would have to stay under the Aura's slot. Needs the table read off a
+  real Aura (`esptool read_flash 0x8000 0x1000`) before anything is built.
+- **Stock settings.** Panda State reads the P2's 228- and 57-byte records with
+  buffers of exactly that size, so on an Aura nothing carries over (it fails
+  cleanly, no garbage). Reading the first fields of the bigger records would fix it.
+- **The speaker.** Panda State plays no sound. It would keep GPIO 3 low so the
+  amplifier stays off; playing the stock MP3s would be new work (an MP3 decoder
+  is a lot of flash, which is already the short thing).
+- **The panel's shape** (60 / 42 LEDs) and what the 9 pixels on GPIO 1 are on
+  the real thing (the wiki talks of a 20-LED RGBW strip) are not known.
+
+On Panda State today an Aura is "not yet known", so no pin is touched, and the
+page says the firmware it replaced is not a board it is made for.
 
 ## Usage count
 
