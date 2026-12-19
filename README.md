@@ -324,4 +324,4 @@ Panda State is copyright © 2026 ImSammy ([imsammy.com](https://imsammy.com)). T
 its page and the add-on script are free software under the
 [GNU General Public License version 3](LICENSE): use them, change them and share them, and
 anything you share that is built from them keeps this credit, the same licence and its
-source. Version 1.0.0 was released under the MIT licence and stays under it.
+source.
