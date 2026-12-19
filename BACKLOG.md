@@ -89,9 +89,8 @@ effects.
 
 ## Panda Aura (BIQU, for the A1 and A1 mini) as a board
 
-**Parked (2026-12-20):** not planned. There is no Aura here to test on, and none
-is needed. Pick it up only if an owner offers to read its flash layout and try
-a build.
+**Wanted (2026-12-20):** Sam wants it added, as PopStatus was: without a board
+here, marked "Not tried yet".
 
 **What:** run Panda State on BIQU's Panda Aura. Not started: this is what its
 stock images say, for deciding whether to.
