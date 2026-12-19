@@ -307,22 +307,16 @@ pio run    # .pio/build/panda/firmware.bin, for every board
 
 ## Disclaimer
 
-**Unofficial**, and not made or supported by BIQU, BigTreeTech or Bambu Lab.
-Made and tested on the **Panda Status P2**, and owners report it works on the
-original Panda Status and the Panda Lux RGB. On the Panda RGB Controller, the
-PopStatus and the Panda Aura it uses pins read out of BIQU's own firmware for
-each board, but **has not been run on them yet** (see [Boards](#which-boards)).
+**Unofficial**: not made or supported by BIQU, BigTreeTech or Bambu Lab. Tested
+on the **Panda Status P2**; boards marked *Not tried yet* under
+[Boards](#which-boards) haven't been run on real hardware.
 
-Provided **as is**, without warranty of any kind. Installing third-party
-firmware may void your warranty and can leave a device unusable. **The authors
-accept no responsibility or liability** for any damage, loss, injury, failed
-prints or other consequence of using, installing or being unable to use this
-firmware. You alone decide whether to use it.
+Provided **as is**, with no warranty. Installing it may void your warranty or
+leave a device unusable, and **the authors accept no liability** for any damage,
+loss or failed prints that follow.
 
-BIQU, BigTreeTech, Panda Status, Panda Lux, Panda Aura, Panda Vent, PopStatus,
-Bambu Lab, A1, P1S, P2S, P3C, X2D, Klipper, Snapmaker, U1 and Home Assistant are
-trademarks of their owners, used here only to say which hardware and software
-this works with.
+BIQU, Bambu Lab, Klipper, Snapmaker, Home Assistant and the product names used
+here are trademarks of their owners.
 
 ## Licence
 
