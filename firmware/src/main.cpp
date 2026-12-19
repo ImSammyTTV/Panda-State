@@ -246,7 +246,9 @@ static TaskHandle_t taskPrinter = nullptr, taskOnline = nullptr, taskAudio = nul
 /* Why Wi-Fi last dropped, as the driver gave it, and how many times it has since the start. Written from the
    Wi-Fi event task; the loop only reads them. */
 static volatile uint8_t wifiLastReason = 0;
-static volatile uint16_t wifiDropCount = 0;
+static volatile uint16_t wifiDropCount = 0;   // times the bar was on Wi-Fi and lost it; failed attempts to join, and leaving on purpose, are not drops
+static volatile uint8_t wifiDropReason = 0;    // why the last of those happened
+static volatile bool wifiLinked = false;
 
 /* ---------------------------------------------------- crash record -- */
 
@@ -2588,6 +2590,7 @@ static void render() {
 
 static String wifiSsid, wifiPass;
 static bool apUp = false;
+static uint32_t scanHoldAt = 0;   // set while a scan has the saved network's retries held back (see handleWifiScan)
 static bool apByButton = false;       // asked for by hand, so it is not taken down again just because Wi-Fi is fine
 static uint32_t connectedSince = 0;   // 0 while not connected
 static uint32_t lastTryAt = 0;
@@ -2742,7 +2745,14 @@ static void startWifi() {
   static bool watching = false;
   if (!watching) {
     watching = true;
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { wifiLastReason = info.wifi_sta_disconnected.reason; wifiDropCount = wifiDropCount + 1; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+      const uint8_t why = info.wifi_sta_disconnected.reason;
+      wifiLastReason = why;
+      /* Only a link that was up counts as a drop. Each failed attempt to join also ends here, and the framework retries
+         at once, so a network that was out of reach, or a new one tried with a wrong password, counted as tens of drops. */
+      if (wifiLinked) { wifiLinked = false; if (why != WIFI_REASON_ASSOC_LEAVE) { wifiDropReason = why; wifiDropCount = wifiDropCount + 1; } }
+    }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifiLinked = true; }, ARDUINO_EVENT_WIFI_STA_CONNECTED);
   }
   loadAp();
   wifiSsid = prefs.getString("ssid", "");
@@ -2954,6 +2964,12 @@ static void failTrial() {
 }
 
 static void watchTrial() {
+  /* A scan that held the retries back has finished (or never will): the saved network is tried again at once. */
+  if (scanHoldAt && (WiFi.scanComplete() != WIFI_SCAN_RUNNING || millis() - scanHoldAt > 20000)) {
+    scanHoldAt = 0;
+    WiFi.setAutoReconnect(true);
+    if (WiFi.status() != WL_CONNECTED && wifiSsid.length()) { WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); lastTryAt = millis(); }
+  }
   const bool connected = WiFi.status() == WL_CONNECTED;
   /* When the network was last lost (or boot, if it has never been up). Kept apart from lastTryAt, which moves on every retry. */
   static uint32_t lostAt = 0;
@@ -2996,7 +3012,7 @@ static void watchTrial() {
       startAp();
     }
     /* The same retry a proven build makes, below. Wi-Fi details given through the setup network are joined by one call, and that call can be refused while the radio is busy: without this they were never tried again before the trial ran out. */
-    if (onTrial && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
+    if (onTrial && !scanHoldAt && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
       lastTryAt = millis();
       WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
     }
@@ -3007,7 +3023,7 @@ static void watchTrial() {
   /* With no network name saved at all (a bar flashed from new) there is nothing to wait for: the setup network comes up at once. */
   if (!apUp && (apAlways || (!connected && (millis() - lostAt > AP_AFTER_MS || !wifiSsid.length())))) startAp();
   if (connected && apUp && !apByButton && !apAlways && millis() - connectedSince > 60000) stopAp();
-  if (!connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
+  if (!scanHoldAt && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
     lastTryAt = millis();
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
   }
@@ -4214,6 +4230,16 @@ static void handleWifiScan() {
   if (found == WIFI_SCAN_RUNNING) { doc["scanning"] = true; return sendJson(200, doc); }
   if (found < 0 || server.hasArg("again")) {
     WiFi.scanDelete();
+    /* Off Wi-Fi the radio keeps trying the saved network: the framework starts again the moment an attempt fails, and a
+       scan cannot start while one is under way, so on the setup hotspot the page only ever got "did not finish". The
+       retries are held back for the scan and start again as soon as it is done (watchTrial). Not while a new network
+       is being tried: that has its own 30 seconds. */
+    if (WiFi.status() != WL_CONNECTED && !trySsid.length()) {
+      WiFi.setAutoReconnect(false);
+      WiFi.disconnect();
+      delay(100);   // the attempt under way is called off before the scan asks for the radio
+      scanHoldAt = millis() | 1;
+    }
     WiFi.scanNetworks(true, true);
     doc["scanning"] = true;
     return sendJson(200, doc);
@@ -6675,7 +6701,7 @@ static void handleLog() {
   }
   out += String("Add-on library: ") + (libPart ? String(libPart->label) : String("none")) + "\n";
   out += String("Wi-Fi: ") + (WiFi.status() == WL_CONNECTED ? String("joined, ") + WiFi.RSSI() + " dBm, channel " + WiFi.channel() : String("not joined"))
-       + "; dropped " + wifiDropCount + " times since the start" + (wifiDropCount ? String(", last: ") + wifiReasonText(wifiLastReason) : String("")) + (apUp ? "; setup hotspot on" : "") + "\n";
+       + "; dropped " + wifiDropCount + " times since the start" + (wifiDropCount ? String(", last: ") + wifiReasonText(wifiDropReason) : String("")) + (apUp ? "; setup hotspot on" : "") + "\n";
   {
     xSemaphoreTake(prLock, portMAX_DELAY);
     const bool paired = prIp.length() > 0 && (prKind == PR_KLIPPER || prSerial.length() > 0);
