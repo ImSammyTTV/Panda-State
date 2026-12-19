@@ -4,6 +4,9 @@
  * also for the original Panda Status, the Panda Lux RGB and the Panda RGB
  * Controller (see BOARD_ below).
  *
+ * Copyright (C) 2026 ImSammy (imsammy.com). Free software under the GNU General Public
+ * License version 3 (SPDX-License-Identifier: GPL-3.0-only); see LICENSE.
+ *
  * The stock firmware talks to the printer itself and can show three things:
  * idle, printing, error. It has no idea the plate is still hot after a print,
  * and it draws a finished print in its own green whatever colours it is given
