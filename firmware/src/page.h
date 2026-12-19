@@ -558,7 +558,7 @@ body.insu{overflow:hidden}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
 /* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
 #fw{display:none}
-#schrows.off .dep{opacity:.45}
+#schrows.off .dep,#coolrows.off .dep{opacity:.45}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
 .setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
@@ -677,9 +677,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     </div>
   </div>
   <div class="lkhead"><b>After a print</b><span>How long Cooling lasts before the bar shows Ready.</span></div>
-  <div class="klist prsw setrows">
-    <div class="srow2"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
-    <div class="srow2"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
+  <div class="klist prsw setrows" id="coolrows">
+    <label class="srow2"><span class="nm"><b>Show Cooling after a print</b><span class="ds">Off, the bar goes straight to Finished when a print ends.</span></span><span class="swt"><input type="checkbox" id="coolon" role="switch"><i></i></span></label>
+    <div class="srow2 dep"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
+    <div class="srow2 dep"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
     <label class="srow2"><span class="nm"><b>Error when the printer pauses for a problem</b><span class="ds">Bambu Lab only. A pause you press yourself stays Paused.</span></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2"><span class="nm"><b>Back to idle when the door opens</b><span class="ds">After a print, on printers with a door sensor.</span></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
   <div class="msg" id="prmsg"></div>
 </details>
@@ -1591,6 +1592,7 @@ $('prfollow').onchange=()=>post('/api/config',{followPrinter:$('prfollow').check
 $('pauseerr').onchange=()=>post('/api/config',{pauseError:$('pauseerr').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
 $('doorend').onchange=()=>post('/api/config',{doorEndsFinish:$('doorend').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
 /* Kept as each is changed, as in the other settings rows. */
+$('coolon').onchange=async()=>{busy=Date.now();$('coolrows').classList.toggle('off',!$('coolon').checked);const r=await post('/api/config',{states:{cooling:{on:$('coolon').checked}}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('cmin').onchange=$('cbed').onchange=async()=>{const r=await post('/api/config',{cool:{minutes:+$('cmin').value,target:+$('cbed').value}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('order').onchange=()=>post('/api/config',{order:$('order').value});
 $('rev').onchange=()=>post('/api/config',{reversed:$('rev').checked});
@@ -1658,7 +1660,7 @@ async function tick(){
   const musicMode=s.mode==='music',idleOn=!!(s.config.music&&s.config.music.idle),music=s.musicNow!==undefined?s.musicNow:musicMode;
   document.body.classList.toggle('music',musicMode||idleOn);
   $('mstatus').className=musicMode?'':'go'; $('mmusic').className=musicMode?'go':'';
-  if(Date.now()-busy>3000) $('musicidle').checked=idleOn;
+  if(Date.now()-busy>3000){$('musicidle').checked=idleOn;const cool=!s.config.states.cooling||s.config.states.cooling.on!==false;$('coolon').checked=cool;$('coolrows').classList.toggle('off',!cool);}
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
