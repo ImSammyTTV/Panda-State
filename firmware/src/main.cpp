@@ -772,9 +772,35 @@ static const char *applyConfig(JsonVariantConst doc) {
    without a sound and each change lasted only until the next restart (an
    add-on pick kept vanishing). A blob is stored in chunks across pages, so it
    fits wherever there is room. The old "cfg" string is read once and removed
-   after the first blob save, which also gives its space back. */
+   after the first blob save, which also gives its space back.
+
+   Since 1.2 the settings are kept in three pieces, and a save rewrites only a
+   piece that changed: the looks ("cfgs"), the kinds of error ("cfge"), and the
+   rest ("cfgb"). The store writes the new copy of a blob before it lets go of
+   the old one, so a save needs room for a second copy of what it rewrites. As
+   one 1.1 KB blob that was 37 entries, and a bar with a stray record from
+   other firmware ran out (Dark when the printer's light is off came back off
+   after a restart); a change to the schedule now rewrites about 10. The rest
+   keeps the name "cfgb", so a build from before 1.2 (going back, or a failed
+   trial) still finds the LED wiring, brightness and the rest; only the looks
+   and kinds of error are new to it. "pieces" in the rest says the other two
+   belong with it: a "cfgb" without it was written by an older build, and is
+   the whole of the settings. */
 static bool cfgSaveOk = true;
-static String cfgSaved;  // what the store holds, so an unchanged save writes nothing
+static String cfgSaved, cfgSavedStates, cfgSavedKinds;  // what the store holds, so an unchanged piece writes nothing
+
+/* Puts one piece in the store, if it changed. An empty piece takes its key away. */
+static bool savePiece(const char *key, const String &text, String &saved) {
+  if (text == saved && cfgSaveOk) return true;
+  if (!text.length()) {
+    if (prefs.isKey(key)) prefs.remove(key);
+    saved = "";
+    return true;
+  }
+  if (prefs.putBytes(key, text.c_str(), text.length()) != text.length()) return false;
+  saved = text;
+  return true;
+}
 static SemaphoreHandle_t cfgLock;   // the page, Home Assistant and the add-on task all save: one at a time
 /* The looks as built, before any saved setting: a saved look keeps only what differs from these. */
 static Look lookDefaults[ST_COUNT];
@@ -817,19 +843,28 @@ static void saveConfigNow() {
   if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
   if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
   pruneLooks(doc);
-  String text;
+  String states, kinds, text;
+  if (doc["states"].size()) serializeJson(doc["states"], states);
+  if (doc["errorKinds"].size()) serializeJson(doc["errorKinds"], kinds);
+  doc.remove("states");
+  doc.remove("errorKinds");
+  doc["pieces"] = 1;
   serializeJson(doc, text);
-  if (text == cfgSaved && cfgSaveOk) return;
-  bool ok = prefs.putBytes("cfgb", text.c_str(), text.length()) == text.length();
-  if (!ok && prefs.isKey("cfg")) {
-    // Not enough room while the old string still sits there: drop it and try again, and put it back if that fails too.
-    prefs.remove("cfg");
+  /* The looks and kinds first: until the rest is rewritten with "pieces" in it, a restart still reads the old whole copy. */
+  bool ok = savePiece("cfgs", states, cfgSavedStates) && savePiece("cfge", kinds, cfgSavedKinds);
+  if (ok && !(text == cfgSaved && cfgSaveOk)) {
     ok = prefs.putBytes("cfgb", text.c_str(), text.length()) == text.length();
-    if (!ok) prefs.putString("cfg", text);
-  }
-  if (ok) {
-    if (prefs.isKey("cfg")) prefs.remove("cfg");
-    cfgSaved = text;
+    if (!ok && prefs.isKey("cfg")) {
+      // Not enough room while the old string still sits there: drop it and try again, and put it back if that fails too.
+      const String old = prefs.getString("cfg", "");
+      prefs.remove("cfg");
+      ok = prefs.putBytes("cfgb", text.c_str(), text.length()) == text.length();
+      if (!ok) prefs.putString("cfg", old);
+    }
+    if (ok) {
+      if (prefs.isKey("cfg")) prefs.remove("cfg");
+      cfgSaved = text;
+    }
   }
   cfgSaveOk = ok;
 }
@@ -839,21 +874,35 @@ static void saveConfig() {
   if (cfgLock) xSemaphoreGive(cfgLock);
 }
 
+static String readBlob(const char *key) {
+  const size_t size = prefs.isKey(key) ? prefs.getBytesLength(key) : 0;
+  if (!size) return "";
+  std::unique_ptr<char[]> buf(new char[size + 1]);
+  prefs.getBytes(key, buf.get(), size);
+  buf[size] = 0;
+  return String(buf.get());
+}
+
 static void loadConfig() {
-  String text;
-  const size_t size = prefs.isKey("cfgb") ? prefs.getBytesLength("cfgb") : 0;
-  if (size) {
-    std::unique_ptr<char[]> buf(new char[size + 1]);
-    prefs.getBytes("cfgb", buf.get(), size);
-    buf[size] = 0;
-    text = buf.get();
-  } else {
-    text = prefs.getString("cfg", "");
-  }
+  String text = readBlob("cfgb");
+  if (!text.length()) text = prefs.getString("cfg", "");
   if (!text.length()) return;
-  cfgSaved = text;
   JsonDocument doc;
   if (deserializeJson(doc, text)) return;
+  /* Pieces (1.2): the looks and kinds of error are kept apart. A whole copy from an older build is read as it is, and the next save splits it. */
+  if (doc["pieces"].as<int>() == 1) {
+    cfgSaved = text;
+    cfgSavedStates = readBlob("cfgs");
+    cfgSavedKinds = readBlob("cfge");
+    JsonDocument part;
+    if (cfgSavedStates.length() && !deserializeJson(part, cfgSavedStates)) doc["states"] = part.as<JsonVariantConst>();
+    if (cfgSavedKinds.length() && !deserializeJson(part, cfgSavedKinds)) doc["errorKinds"] = part.as<JsonVariantConst>();
+    doc.remove("pieces");
+  } else {
+    /* Different from anything a save makes now, so the first save writes every piece. */
+    cfgSaved = text;
+    cfgSavedStates = cfgSavedKinds = "\x01";
+  }
   /* A field at a time, and a look at a time, so one this build does not know (stored by a newer one, before going back to this) costs only itself, not every field after it. */
   for (JsonPairConst field : doc.as<JsonObjectConst>()) {
     if (!strcmp(field.key().c_str(), "states")) {
