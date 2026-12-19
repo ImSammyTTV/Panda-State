@@ -102,34 +102,32 @@ lost the bar off their network and needed the hotspot. Working out how to tell
 them the password showed how easy it is for anyone else too (2026-12-19).
 
 **What has to stay true:** an owner who is locked out must still be able to
-get in with no USB, no button and no label. The board is often inside a
-printed case, so the MAC address and the button cannot be counted on; the
-power plug can.
+get in with no USB, no button, no label and no trip to the plug. The board is
+often inside a printed case, and with a big printer set-up the plug can be
+hard to reach.
 
-**Proposed approach (talked through 2026-12-19, not built):**
+**Decided (Sam, 2026-12-19):** a simple fixed default password, the same on
+every bar and written in the README, as a router's default is. The owner can
+still set their own under *Wi-Fi* (8 or more characters), as now. Not built.
 
-1. **Fewer lockouts.** New Wi-Fi details are tried before they are kept. If
-   the bar cannot join within about 30 seconds it goes back to the network it
-   was on, and the page says so. The page also warns, before saving, when the
-   network typed is not one the bar can see. (The lockout above was a new name
-   typed into the network box.)
-2. **A password nobody can work out.** The bar makes a random hotspot password
-   at its first start and keeps it. The page shows it under *Wi-Fi*, the first
-   set-up shows it once with a note to keep it, and the owner can still set
-   their own. The hotspot that starts by itself after a minute without Wi-Fi
-   uses it. A bar updated from an earlier version keeps the MAC password until
-   its owner changes it, and the page says it can be guessed.
-3. **Power cycling as the way back in.** Unplug the bar and plug it back in
-   three times, each within about 10 seconds of it starting, and on the third
-   start it opens the hotspot with no password for 10 minutes. On that
-   hotspot the page only changes the Wi-Fi details: installing firmware and
-   other settings stay locked, because a firmware upload could read the saved
-   Wi-Fi password and printer access code. Standing at the bar's plug is the
-   proof of being its owner. The quick starts are counted in the settings,
-   not while a new version is on trial (restarts then mean "go back"). A power
-   cut does not flicker three times like that.
-4. **The 5-second button hold** does the same as 3, on bars where the button
-   can be reached.
+**Suggested with it, not decided:**
+
+- **Wi-Fi only while the default is in use.** With the public default, anyone
+  in range can join while the hotspot is on. On the hotspot, as long as its
+  password is still the default, the page only changes the Wi-Fi details:
+  installing firmware and other settings stay locked, because a firmware
+  upload could read the saved Wi-Fi password and printer access code. An
+  owner who set their own hotspot password gets the whole page.
+- **Fewer lockouts.** New Wi-Fi details are tried before they are kept. If the
+  bar cannot join within about 30 seconds it goes back to the network it was
+  on, and the page says so. The page also warns, before saving, when the
+  network typed is not one the bar can see. (The lockout above was a new name
+  typed into the network box.)
+
+**Talked through and put aside:** a random password shown on the page (lost
+by owners who never noted it); the home Wi-Fi password as the hotspot's;
+power cycling three times or the button hold to open the hotspot (the plug
+and the button are often out of reach).
 
 ## Usage count
 
