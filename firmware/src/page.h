@@ -169,7 +169,7 @@ main{position:relative;padding:30px 20px 60px}
 .cap{margin-left:auto;display:flex;align-items:center;height:30px;padding:0 2px;border-radius:999px;background:rgba(var(--ink),.03);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--t2);min-width:0}
 .cap>span{display:flex;align-items:center;gap:7px;padding:0 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cap .cb{color:var(--text)}
-.cap .sep{width:1px;height:14px;background:var(--line)}
+.cap .sep{width:1px;height:14px;background:var(--line)}.cap [hidden]{display:none!important}
 .capdot{width:7px;height:7px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}
 .capdot[data-s=warn]{background:#FFC83D;box-shadow:0 0 8px rgba(255,200,61,.6)}.capdot[data-s=bad]{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}
 .sig{height:11px;margin:0}.sig i{width:3px}.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:11px}
@@ -577,7 +577,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
-  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span class="barm" id="barm"><button class="barbtn" id="barbtn" aria-haspopup="true" aria-expanded="false"><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span><svg class="caret" id="barcaret" hidden viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button><div class="barpop" id="barpop" hidden role="menu" aria-label="Other bars"></div></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
+  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span class="barm" id="barm"><button class="barbtn" id="barbtn" aria-haspopup="true" aria-expanded="false"><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span><svg class="caret" id="barcaret" hidden viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button><div class="barpop" id="barpop" hidden role="menu" aria-label="Other bars"></div></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep" id="sigsep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
   <div class="kick">On the bar now</div>
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
@@ -1646,7 +1646,7 @@ async function tick(){
   {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=can?'Other bars on your network':'';if(!can&&BM.open)bmOpen(false);}
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
-  [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
+  [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; /* off Wi-Fi there is no signal to show: its divider goes with it, so two never stand side by side */ $('sigbox').hidden=$('sigsep').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
   $('state').textContent=s.state;
   const look=s.config.states[s.state]; document.documentElement.style.setProperty('--c',look?look.colour:'#64748b');
   const pct=(s.state==='printing'||s.state==='cooling'||s.state==='paused'||s.state==='preparing')?' · '+Math.round(s.progress)+'%':'';
