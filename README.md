@@ -154,8 +154,7 @@ switch mode, hold five seconds for the hotspot.
 <br>
 
 BIQU publish no source code or schematics, so everything was read out of the
-stock firmware and checked on a working bar. [HARDWARE.md](HARDWARE.md) has the
-details.
+stock firmware and checked on a working bar.
 
 | | |
 |---|---|
