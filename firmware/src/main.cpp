@@ -114,7 +114,6 @@ static bool boardSaved = false;     // it is in the settings store, so the next 
 static inline const char *boardId() { return BOARDS[myBoard].id; }
 static inline const char *boardName() { return BOARDS[myBoard].name; }
 static inline const char *boardHost() { return BOARDS[myBoard].host; }
-static inline bool isP2() { return myBoard == BD_P2; }
 static inline bool isRgb() { return myBoard == BD_RGB; }
 static inline bool isLux() { return myBoard == BD_LUX; }
 static inline bool isPop() { return myBoard == BD_POP; }
