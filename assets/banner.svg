@@ -11,7 +11,7 @@
   <rect width="1280" height="360" rx="28" fill="#08090C"/>
   <rect width="1280" height="360" rx="28" fill="url(#glow)"/>
   <text x="640" y="118" text-anchor="middle" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="76" font-weight="700" fill="#F2F4F8" letter-spacing="-2">Panda State</text>
-  <text x="640" y="168" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="24" fill="#A9B2C1">Open firmware for BIQU's Panda light boards</text>
+  <text x="640" y="168" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="24" fill="#A9B2C1">Open firmware for BIQU's light boards</text>
   <rect x="150" y="214" width="980" height="74" rx="22" fill="#050608" stroke="#1E222B"/>
   <rect class="led" x="168" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.00s"/>
   <rect class="led" x="206" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-0.22s"/>
@@ -38,5 +38,5 @@
   <rect class="led" x="1004" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.84s"/>
   <rect class="led" x="1042" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.06s"/>
   <rect class="led" x="1080" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.28s"/>
-  <text x="640" y="326" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#6B7382">PANDA STATUS P2 · PANDA STATUS · PANDA LUX RGB · PANDA RGB CONTROLLER</text>
+  <text x="640" y="326" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#6B7382">ONE FIRMWARE FILE · FIVE BOARDS · NO CLOUD</text>
 </svg>
