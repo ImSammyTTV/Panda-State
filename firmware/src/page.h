@@ -167,17 +167,17 @@ main{position:relative;padding:30px 20px 60px}
 /* The menu under the board's name: the other bars this one knows. */
 .cap>span.barm{position:relative;padding:0}
 .barbtn{display:flex;align-items:center;gap:7px;height:24px;min-width:0;margin:0 1px;padding:0 10px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:default}
-.barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
+.barbtn:hover{background:none}.barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
 .cap .sep{transition:opacity .12s}.barm:has(.barbtn.can:hover)+.sep,.barm:has(.barbtn[aria-expanded=true])+.sep{opacity:0}
 .barbtn .caret{width:9px;height:6px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--t2);transition:transform .15s}.barbtn[aria-expanded=true] .caret{transform:rotate(180deg)}
 .barpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;width:290px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px;white-space:normal;font-variant-numeric:normal}
 .bmrow{display:flex;align-items:center;gap:6px;border-radius:12px}.bmrow:not(.me):hover{background:rgba(var(--ink),.06)}
 .bmrow.me,.bmgo{flex:1;min-width:0;height:auto;min-height:50px;padding:6px 10px;display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--text);text-align:left;font:inherit}
-.bmgo{cursor:pointer}
+.bmgo{cursor:pointer;border-radius:12px}.bmgo:hover{background:none}
 .bmrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bmrow .nm b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bmrow .nm span{font-size:12px;font-weight:500;color:var(--t2)}
 .bmrow .tick{width:16px;height:16px;flex:none;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .bdot{flex:none;width:8px;height:8px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}.bdot.bad{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}.bdot.wait{background:var(--t3);box-shadow:none}
-.bmforget{flex:none;height:30px;min-width:0;margin-right:6px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:600}.bmforget:hover{color:var(--text);border-color:var(--t3)}
+.bmforget{flex:none;height:30px;min-width:0;margin-right:6px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:600}.bmforget:hover{background:none;color:var(--text);border-color:var(--t3)}
 .bmnone,.bmfoot{padding:10px 12px;font-size:13px;color:var(--t2);display:flex;align-items:center;gap:10px}.bmfoot{border-top:1px solid var(--line);margin-top:2px}.bmfoot .spin{width:13px;height:13px}
 .kick{font-size:12px;letter-spacing:.14em;font-weight:600;color:var(--t2);text-transform:uppercase;margin-top:44px}
 .hero{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:8px}
