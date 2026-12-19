@@ -21,3 +21,8 @@
 - **Smoother picture of the lights.** The page shows about ten pictures a
   second instead of five, and the lights and their glow glide from one to the
   next instead of stepping.
+- **Snapmaker U1.** Choose *Klipper or Snapmaker U1* under Printer and give
+  the U1's address. The bar shows it by name, follows the toolhead in use for
+  the nozzle temperature, and knows the filament loaded in each of the four
+  heads, so the looks that use the filament's colour work with it. Other
+  Klipper printers with more than one toolhead also get the right nozzle.

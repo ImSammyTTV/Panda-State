@@ -633,7 +633,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="sub" id="prstate" hidden></div>
   <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
   <div class="klist prsw setrows">
-    <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper (Moonraker)</option></select></div>
+    <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper or Snapmaker U1</option></select></div>
     <div class="grp" id="bbrow">
     <div class="grp" id="prfound"></div>
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
@@ -1278,7 +1278,7 @@ function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.s
 document.querySelectorAll('#sensseg button').forEach(b=>b.onclick=()=>{$('sens').value=b.dataset.v;$('sens').onchange();paintSens();});
 $('factory').onclick=()=>ask({title:'Reset all settings?',sub:'Clears everything Panda State has saved: looks, mode, schedule, add-ons, printer pairing and Wi-Fi. The bar restarts and comes back on the Wi-Fi and printer the stock firmware had saved, if any.',
   ok:'Reset',warn:true,act:async()=>{const r=await post('/api/factory');if(!r.ok)throw new Error(r.message||'The bar did not reset');$('fwmsg').textContent=r.message||'';}});
-function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;/* Pair sits beside the last box of the kind of printer shown. */(k?$('klkey'):$('prcode')).after($('pair'));$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one). Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
+function showPrType(){const k=$('prtype').value==='klipper';$('klrow').hidden=!k;$('bbrow').hidden=k;/* Pair sits beside the last box of the kind of printer shown. */(k?$('klkey'):$('prcode')).after($('pair'));$('prhelp').textContent=k?'The address of the machine running Moonraker (Mainsail or Fluidd use the same one), or a Snapmaker U1\u2019s own address. Port 7125 unless you changed it.':'On the printer: Settings, then LAN Only or Network, shows the address and the access code.';}
 $('prtype').onchange=showPrType;
 let haOn=false;
 function paintCtrl(s){if(Date.now()-busy>3000)$('ctrlon').checked=s.config.controllers!==false;$('ctrlsub').textContent='A dashboard or an automation sending the bar what to show'+(s.config.controllers!==false&&s.source==='controller'?' (one is, right now)':'')+'. Off, the bar turns them away and follows the printer itself.';}
@@ -1402,7 +1402,7 @@ function suPrinter(s){
     return;
   }
   const k=SU.kind||(p.type==='klipper'?'klipper':'bambu');SU.kind=k;
-  const seg='<div class="suseg"><button data-k="bambu"'+(k==='bambu'?' class="on"':'')+'>Bambu Lab</button><button data-k="klipper"'+(k==='klipper'?' class="on"':'')+'>Klipper</button></div>';
+  const seg='<div class="suseg"><button data-k="bambu"'+(k==='bambu'?' class="on"':'')+'>Bambu Lab</button><button data-k="klipper"'+(k==='klipper'?' class="on"':'')+'>Klipper or U1</button></div>';
   if(k==='bambu'){
     suSet('Pair your printer','The bar listens to the printer over your network. Nothing goes through the cloud.',
       seg+'<div id="sufound"></div><label class="sufld"><span>Printer address</span><input id="suip" type="text" placeholder="192.168.1.50" autocomplete="off"></label>'
@@ -1413,7 +1413,7 @@ function suPrinter(s){
     suSet('Connect your printer','The bar asks Moonraker every two seconds how the print is going. Nothing goes through the cloud.',
       seg+'<label class="sufld"><span>Moonraker address</span><input id="suip" type="text" placeholder="192.168.1.60" autocomplete="off"></label>'
       +'<div class="sugrid port"><label class="sufld"><span>Port</span><input id="suport" type="text" inputmode="numeric" value="7125"></label><label class="sufld"><span>API key</span><input id="sukey" type="password" placeholder="Only if it asks for one" autocomplete="off"></label></div><div id="suprres"></div>',
-      'Most installs need no API key. If yours does, it is in your Klipper web page\u2019s settings.','Skip for now','Use this printer');
+      'Most installs need no API key, a Snapmaker U1 included: use the address on its screen. If yours does need one, it is in your Klipper web page\u2019s settings.','Skip for now','Use this printer');
   }
   for(const b of document.querySelectorAll('.suseg button'))b.onclick=()=>{SU.kind=b.dataset.k;SU.pairing=false;suDraw();};
   $('suback').onclick=()=>suGo(4);
