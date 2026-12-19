@@ -69,7 +69,7 @@ own name above keeps working.
 <a id="which-boards"></a>
 
 <details>
-<summary><b>🔌 Which boards</b></summary>
+<summary><b>🔌 Boards</b></summary>
 <br>
 
 One file, `panda-state-<version>.bin`, runs on all five. The bar works out
@@ -103,7 +103,7 @@ Install file*.
 </details>
 
 <details open>
-<summary><b>📸 A tour of the bar's page</b></summary>
+<summary><b>📸 Page tour</b></summary>
 <br>
 
 The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmware and Home Assistant. Every section below folds away, and a closed one still says how things are.
@@ -123,7 +123,7 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
 </details>
 
 <details>
-<summary><b>✨ Everything it does</b></summary>
+<summary><b>✨ Features</b></summary>
 <br>
 
 - **Pairing.** Keeps stock's Wi-Fi and printer, finds Bambu Lab printers on
@@ -155,7 +155,7 @@ switch mode, hold five seconds for the hotspot.
 </details>
 
 <details>
-<summary><b>🔧 The hardware, and why this is possible</b></summary>
+<summary><b>🔧 Hardware</b></summary>
 <br>
 
 BIQU publish no source code or schematics, so everything was read out of the
@@ -177,7 +177,7 @@ network.
 </details>
 
 <details>
-<summary><b>📥 Installing and updating, in detail</b></summary>
+<summary><b>📥 Install and update</b></summary>
 <br>
 
 **First install.** Open `http://<bar address>/`, find the firmware update
@@ -200,7 +200,7 @@ firmware* under *Firmware*), and you can put it back any time.
 </details>
 
 <details>
-<summary><b>🛟 Staying safe</b></summary>
+<summary><b>🛟 Safety</b></summary>
 <br>
 
 - **Two slots and a trial.** A new version that crashes, or isn't on Wi-Fi
@@ -223,7 +223,7 @@ firmware* under *Firmware*), and you can put it back any time.
 </details>
 
 <details>
-<summary><b>↩️ Going back to the stock firmware</b></summary>
+<summary><b>↩️ Back to stock</b></summary>
 <br>
 
 This project doesn't share BIQU's firmware; the way back is the copy your own
@@ -240,7 +240,7 @@ bar already has.
 </details>
 
 <details>
-<summary><b>🧑‍💻 The API, for your own apps</b></summary>
+<summary><b>🧑‍💻 API</b></summary>
 <br>
 
 JSON in and out, no sign-in, like stock. `GET /api` lists every call.
@@ -250,7 +250,7 @@ JSON in and out, no sign-in, like stock. `GET /api` lists every call.
 | `GET /api/status` | Everything: what is showing and why, the printer, settings, the LEDs |
 | `GET /api/frame` | The LED colours, as hex |
 | `POST /api/state` | Say what the printer is doing: `{"state":"printing","progress":42}` (repeat every 45 s) |
-| `POST /api/addon` | A program saying what to show (see *Writing an add-on*) |
+| `POST /api/addon` | A program saying what to show (see *Add-ons*) |
 | `POST /api/addonfile` | Add, pick or remove an add-on file |
 | `POST /api/config` | Change any settings, e.g. `{"brightness":80}` |
 | `POST /api/preview` | Show a look for a few seconds |
@@ -267,7 +267,7 @@ Passwords and access codes are never sent back out. States: `idle`,
 </details>
 
 <details>
-<summary><b>🧩 Writing an add-on</b></summary>
+<summary><b>🧩 Add-ons</b></summary>
 <br>
 
 **As a file** the bar runs itself: see the [store's README](addons/store/README.md).
@@ -286,7 +286,7 @@ any command that prints 0 to 100 into a meter.
 </details>
 
 <details>
-<summary><b>🛠️ Building from source</b></summary>
+<summary><b>🛠️ Build from source</b></summary>
 <br>
 
 PlatformIO (`espressif32@6.9.0`):
