@@ -50,6 +50,10 @@ jobs:
           # stale file does not; nor may it be one of the test builds, which carry calls no bar should have.
           grep -aq "PANDA-STATE-IMAGE:all;$VERSION " "panda-state-$VERSION.bin" || { echo "panda-state-$VERSION.bin is not the image for every board at $VERSION"; exit 1; }
           if grep -aqE "SIM case|/api/boardtest|/api/crashtest" "panda-state-$VERSION.bin"; then echo "panda-state-$VERSION.bin is a test build"; exit 1; fi
+          # It must fit the smallest board: the Panda Aura's app slot is 0x1A0000, less the 64 KB block kept for
+          # the add-on library. An image past that would install on a P2 and be turned away by every Aura.
+          SIZE=$(stat -c %s "panda-state-$VERSION.bin")
+          [ "$SIZE" -le $((0x1A0000 - 0x10000)) ] || { echo "panda-state-$VERSION.bin is $SIZE bytes, too big for a Panda Aura (1638400 at most)"; exit 1; }
           COPIES=""
           [ "$VERSION" = "1.0.0" ] && COPIES="p2 status lux rgb"
           for board in $COPIES; do

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/ImSammyTTV/Panda-State/releases/latest"><img src="https://img.shields.io/github/v/release/ImSammyTTV/Panda-State?style=for-the-badge&color=3ba3ff&label=Download" alt="Latest release"></a>
   <a href="https://github.com/ImSammyTTV/Panda-State/releases"><img src="https://img.shields.io/github/downloads/ImSammyTTV/Panda-State/total?style=for-the-badge&color=35d07f&label=Downloads" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/ESP32--C3-5%20boards-2f2f35?style=for-the-badge" alt="ESP32-C3, five boards">
+  <img src="https://img.shields.io/badge/ESP32--C3-6%20boards-2f2f35?style=for-the-badge" alt="ESP32-C3, six boards">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-00c46a?style=for-the-badge" alt="GPL-3.0 license"></a>
   <a href="https://ko-fi.com/imsammyttv"><img src="https://img.shields.io/badge/Buy_me_a-drink-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Buy me a drink on Ko-fi"></a>
 </p>
@@ -14,7 +14,7 @@
 
 Open replacement firmware for BIQU's Panda light boards: the **Panda Status
 P2**, the original **Panda Status**, the **Panda Lux RGB**, the **Panda RGB
-Controller** and the **PopStatus**. It does what stock does, then adds a real cool-down, dozens of
+Controller**, the **PopStatus** and the **Panda Aura**. It does what stock does, then adds a real cool-down, dozens of
 effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 <p align="center"><img src="docs/hero.webp" alt="The bar's page on a computer, following a print from preparing to ready, and on a phone, where the bar is in Music mode" width="100%"></p>
@@ -60,6 +60,8 @@ From then on it updates itself: **Firmware → Check for updates → Install**.
 | Panda Lux RGB | `http://PandaLuxRGB.local` |
 | Panda RGB Controller | `http://PandaRGBController.local` |
 | PopStatus | `http://PopStatus.local` |
+| Panda Aura (A1) | `http://PandaAuraA1.local` |
+| Panda Aura (A1 mini) | `http://PandaAuraA1mini.local` |
 
 To use a name of your own, set *Name on the network* under *Wi-Fi*. The board's
 own name above keeps working.
@@ -72,7 +74,7 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, `panda-state-<version>.bin`, runs on all five. The bar works out
+One file, `panda-state-<version>.bin`, runs on all six. The bar works out
 which board it is from the firmware it replaces, and remembers it.
 
 | Board | LEDs | Status |
@@ -82,12 +84,15 @@ which board it is from the firmware it replaces, and remembers it.
 | **Panda Lux RGB** (PX and PX2) | 16 RGBW, length set on the page | ✅ Works for an owner (X2D) |
 | **Panda RGB Controller** | Two 12 V RGB channels | 🧪 Not tried yet: an issue saying how it went is welcome |
 | **PopStatus** (for the Snapmaker U1) | 27, plus microphone and button | 🧪 Not tried yet: an issue saying how it went is welcome |
+| **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | 🧪 Not tried yet: an issue saying how it went is welcome |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.
+
+**On a Panda Aura,** the speaker stays quiet: Panda State plays no sounds.
 
 **On the Panda Status, Lux and RGB Controller:** Music mode needs a microphone, the button
 only starts the hotspot, the RGB Controller shows the bar's colour on both
