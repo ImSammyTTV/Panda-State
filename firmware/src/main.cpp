@@ -2925,9 +2925,21 @@ static bool fixedGaveUp = false;           // this start: the kept one did not w
 static uint8_t fixedTryResult = 0;         // 1 kept, 2 undone: nothing opened the bar at it in time
 static uint32_t fixedJoinedAt = 0, lanSeenAt = 0;   // when Wi-Fi came up with the fixed address; the last page request over Wi-Fi at it
 
+/* Only ever a fixed address, set while running. Going back to the router's is never done that way: on this framework
+   it left the bar on Wi-Fi with no address at all, out of reach until it was unplugged. A restart does it instead,
+   with nothing fixed kept, or with the start-up told to leave the kept one out once (fixedSkip). */
 static void applyAddress(uint32_t ip, uint32_t gw, uint32_t mask, uint32_t dns) {
-  if (ip) WiFi.config(IPAddress(ip), IPAddress(gw), IPAddress(mask), IPAddress(dns ? dns : gw));
-  else WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);   // back to the router's
+  WiFi.config(IPAddress(ip), IPAddress(gw), IPAddress(mask), IPAddress(dns ? dns : gw));
+}
+static const uint32_t FIXED_SKIP = 0x5EF1D0FF;
+RTC_NOINIT_ATTR static uint32_t fixedSkip;   // survives the restart below, not a power cut
+static bool onTrial = false;
+static void restartForRouterAddress(const char *why) {
+  logLine("%s: restarting to take an address from the router", why);
+  memset(frame, 0, sizeof frame);
+  outShow();
+  delay(300);
+  ESP.restart();
 }
 
 static void loadFixed() {
@@ -2957,7 +2969,8 @@ static void startWifi() {
   wifiPass = prefs.getString("pass", "");
   if (!wifiSsid.length()) readStockWifi(wifiSsid, wifiPass);
   loadFixed();
-  if (fixedIp) applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
+  if (fixedSkip == FIXED_SKIP) { fixedSkip = 0; if (fixedIp) fixedGaveUp = true; }   // the kept one did not work last time: the router's, until the next restart
+  if (fixedIp && !fixedGaveUp) applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
   if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
   lastTryAt = millis();
 }
@@ -2973,8 +2986,9 @@ static void watchFixed() {
       logLine("Fixed address kept: the page opened the bar at it");
     } else if (millis() - fixedTryAt > FIXED_TRY_MS) {
       tryIp = 0; fixedTryResult = 2;
-      applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
       logLine("Fixed address undone: nothing opened the bar at it within %u s", (unsigned)(FIXED_TRY_MS / 1000));
+      if (fixedIp && !fixedGaveUp) applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);   // back to the fixed one it had: set while running, as the new one was
+      else restartForRouterAddress("Fixed address undone");   // nothing of it was kept, so the start-up asks the router
     }
     return;
   }
@@ -2982,16 +2996,14 @@ static void watchFixed() {
   if (!onWifi) { fixedJoinedAt = 0; return; }
   if (!fixedJoinedAt) { fixedJoinedAt = millis(); lanSeenAt = 0; return; }
   if (timeKnown() || prConnected || lanSeenAt) { fixedJoinedAt = millis(); return; }   // working: check again only after a fresh join
-  if (millis() - fixedJoinedAt > FIXED_CHECK_MS) {
-    fixedGaveUp = true;
-    applyAddress(0, 0, 0, 0);
-    logLine("Fixed address not working (no internet time, no printer, no page): using the router's until the next restart");
+  if (millis() - fixedJoinedAt > FIXED_CHECK_MS && !onTrial) {   // on trial, a restart could undo the update: the trial's own check decides first
+    fixedSkip = FIXED_SKIP;
+    restartForRouterAddress("Fixed address not working (no internet time, no printer, no page)");
   }
 }
 
 /* ------------------------------------------------- staying recoverable -- */
 
-static bool onTrial = false;
 static const uint32_t TRIAL_GIVE_UP_MS = 120000;
 static const uint32_t TRIAL_SETUP_MS = 600000;   // with no network to join there is nothing to prove until someone gives it one: the setup network is offered for this long first
 static const uint32_t TRIAL_PROVEN_MS = 20000;
@@ -4472,12 +4484,12 @@ static void handleAddress() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   if (!doc["fixed"].as<bool>()) {
-    tryIp = 0; fixedIp = fixedGw = fixedMask = fixedDns = 0; fixedGaveUp = false; fixedTryResult = 0;
+    if (!fixedIp && !tryIp) return sendResult(true, "The router already gives the bar its address");
+    if (onTrial) return sendResult(false, "This version is still on trial. Try again in a couple of minutes.");
+    tryIp = 0; fixedIp = fixedGw = fixedMask = fixedDns = 0;
     prefs.remove("sip"); prefs.remove("sgw"); prefs.remove("smask"); prefs.remove("sdns");
-    logLine("Fixed address off: the router gives the address");
-    sendResult(true, "The bar takes its address from the router again. It may change in a moment: the page finds it again at its .local name.");
-    delay(300);
-    applyAddress(0, 0, 0, 0);
+    sendResult(true, "Restarting to take an address from the router. It may be a new one: the page finds the bar again at its .local name.");
+    restartForRouterAddress("Fixed address off");
     return;
   }
   if (onTrial) return sendResult(false, "This version is still on trial. Try again in a couple of minutes.");
