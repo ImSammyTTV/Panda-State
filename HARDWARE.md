@@ -31,6 +31,25 @@ Each line says how it is known. "Not found yet" means exactly that.
 | Stock updater | `POST /ota` with the raw `.bin` as the body and an `OTA-Type: ota_fw` header; accepts an image that is not BTT's | used to install this firmware |
 | Web page | built into the firmware image; there is no separate file system | no data partition in the table |
 
+## The PopStatus
+
+Read out of BIQU's PopStatus v1.0.0 image (`u1_status_2026_06_25`), not off a
+real one. It is built from the same code as the P2's stock firmware (the same
+board file and updater), and its hardware is the P2's with two more LEDs:
+
+| What | Value | Where it came from |
+|---|---|---|
+| LEDs | 27 on GPIO 5, RMT at 10 MHz | the LED table and the LED code |
+| Codec I2C and I2S | the P2's pins, ES8311 | stock's `get_i2c_pins` and `get_i2s_pins` |
+| Button | GPIO 9 | stock's button set-up |
+| Stock pairing record | NVS `app_nvs`, key `moonraker_info`, 92 bytes: U1 address at 0 (22), printer name at 22 (64), port at 88 (32-bit) | where stock reads and writes each field; this firmware reads it so an updated PopStatus keeps following its U1 |
+| Stock updater | `POST /ota` with `OTA-Type: ota_fw`, as the P2's | strings |
+
+Not known: its partition table (in the device's flash, not the image). Panda
+State needs the P2's two 1.9 MB slots; the PopStatus's stock app is 1.24 MB, so
+smaller slots cannot be ruled out. Colour order and LED direction are not
+known either.
+
 ## Not found yet
 
 - **What stock's second kind of button press and its 5 s hold do.** This firmware's choices for those are its own.

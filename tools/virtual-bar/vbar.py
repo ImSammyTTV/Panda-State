@@ -26,6 +26,7 @@ ap.add_argument('--port', type=int, default=80)
 ap.add_argument('--state-file', default=None, help='where its settings and group are kept between runs')
 ap.add_argument('--no-announce', action='store_true')
 ap.add_argument('--pretend-sound', action='store_true', help='in music mode, move the meter to a made-up sound level (for pictures)')
+ap.add_argument('--board', default='p2', choices=['p2', 'status', 'lux', 'rgb', 'popstatus'], help='which Panda board it pretends to be')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
 VERSION = '1.0.0-virtual'
@@ -79,6 +80,7 @@ def default_config():
 # ---------------------------------------------------------------- what it keeps
 wifi_try = {}
 upd = {'auto': True, 'self': False, 'from': '02:00', 'to': '05:00'}   # the update settings; not kept between runs
+BOARD_NAMES = {'p2': 'Panda Status P2', 'status': 'Panda Status', 'lux': 'Panda Lux RGB', 'rgb': 'Panda RGB Controller', 'popstatus': 'PopStatus'}
 bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': [], 'follow': ''}
 if os.path.exists(STATE_FILE):
     try:
@@ -670,7 +672,7 @@ def status():
         'rssi': -55, 'setupNetwork': False, 'wifiName': 'Virtual network', 'wifiConnected': True,
         'ap': {'up': False, 'always': False, 'ssid': 'PandaP2-Setup', 'ip': '192.168.4.1', 'clients': 0, 'defaultPassword': 'pandastate'},
         **({'wifiTry': dict(wifi_try, ago=int(time.time() - wifi_try['at']))} if wifi_try else {}),
-        'onTrial': False, 'leds': LEDS, 'board': 'p2', 'boardName': 'Panda Status P2', 'boardHow': 'owner',
+        'onTrial': False, 'leds': LEDS, 'board': args.board, 'boardName': BOARD_NAMES[args.board], 'boardHow': 'owner',
         'state': name, 'source': source, 'lightOff': False, 'id': args.id,
         'group': {'rev': bar['rev'], 'busy': group['job'] is not None, 'message': group['msg'], 'members': members},
         'said': name, 'progress': pct, 'previewing': source == 'preview', 'linkAge': 1, 'mode': cfg.get('mode', 'status'),

@@ -26,3 +26,8 @@
   the nozzle temperature, and knows the filament loaded in each of the four
   heads, so the looks that use the filament's colour work with it. Other
   Klipper printers with more than one toolhead also get the right nozzle.
+- **PopStatus.** Panda State now runs on BIQU's PopStatus for the Snapmaker
+  U1: all 27 LEDs, Music mode with its microphone, and the button. It knows
+  it is a PopStatus from the firmware it replaces, and keeps following the U1
+  that firmware was paired with. Not tried on a real PopStatus yet: an issue
+  saying how it went is welcome.

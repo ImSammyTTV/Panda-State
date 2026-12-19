@@ -87,36 +87,6 @@ report words ("major outage"), and the bar's live meters read only numbers, so
 it needs a firmware change: a `source` that maps text values to colours or
 effects.
 
-## PopStatus (BIQU, for the Snapmaker U1) as a board
-
-**What:** run Panda State on BIQU's PopStatus light bar. Bars can already follow
-a Snapmaker U1 (Klipper link, 42c7c9f), so a PopStatus on Panda State would get
-everything else the bar does.
-
-**What its stock image says** (`pop_status_v1.0.0.bin` from
-github.com/bigtreetech/PopStatus, sha256 eeb95f7d…78b3f, read 2026-12-19, not
-run): project `u1_status_2026_06_25`, ESP-IDF v5.3.1 with ESP-ADF, built from
-the same code as the P2's stock firmware (same `my_board_v1_0` board file,
-same updater). The hardware is the P2's with 27 LEDs instead of 25:
-
-| What | Value | Where in the image |
-|---|---|---|
-| LEDs | 27, RMT at 10 MHz, 64 symbols, queue 4 | the LED set-up; 27 throughout the LED code |
-| LED pin | GPIO 5 | the LED table in RAM (gp - 1224, entry 0, +16) |
-| Codec I2C | SDA 2, SCL 3 (ES8311) | `get_i2c_pins` |
-| Codec I2S | MCLK 0, BCK 1, WS 4, DOUT 7, DIN 10 | `get_i2s_pins` |
-| Button | GPIO 9 | the button set-up, then the `button_tick` timer |
-| Updater | `POST /ota`, `OTA-Type: ota_fw`, as the P2's | strings |
-| Pairing record | NVS `moonraker_info` (the P2 has `bambu_mqtt_info`); layout not read | strings |
-| Hostname, hotspot | `PopStatus`, `Pop_Status_…` | strings |
-
-**Still open:** the partition table (in the device's flash, not in the image).
-The P2's stock app is 1.45 MB, which needs its 0x1F0000 slots; the PopStatus
-shares its code, so the same table is likely but not confirmed. Panda State is
-1.54 MB and assumes those slots. Also open: colour order and LED direction, and
-the layout of `moonraker_info` (to keep an updated PopStatus paired to its U1).
-Nobody here has one: a PopStatus owner would have to try the first install.
-
 ## Panda Aura (BIQU, for the A1 and A1 mini) as a board
 
 **What its stock images say** (`panda_aura_a1_v1.0.0.bin` and
