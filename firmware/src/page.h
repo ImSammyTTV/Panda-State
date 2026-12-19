@@ -164,6 +164,20 @@ main{position:relative;padding:30px 20px 60px}
 .capdot[data-s=warn]{background:#FFC83D;box-shadow:0 0 8px rgba(255,200,61,.6)}.capdot[data-s=bad]{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}
 .sig{height:11px;margin:0}.sig i{width:3px}.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:11px}
 .cap .thm{width:34px;height:26px;margin:0 2px 0 3px;background:none;color:var(--text)}.cap .thm svg{width:15px;height:15px}
+/* The menu under the board's name: the other bars this one knows. */
+.cap>span.barm{position:relative;padding:0}
+.barbtn{display:flex;align-items:center;gap:7px;height:28px;min-width:0;padding:0 11px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:default}
+.barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
+.barbtn .caret{width:9px;height:6px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--t2);transition:transform .15s}.barbtn[aria-expanded=true] .caret{transform:rotate(180deg)}
+.barpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;width:290px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px;white-space:normal;font-variant-numeric:normal}
+.bmrow{display:flex;align-items:center;gap:6px;border-radius:12px}.bmrow:not(.me):hover{background:rgba(var(--ink),.06)}
+.bmrow.me,.bmgo{flex:1;min-width:0;height:auto;min-height:50px;padding:6px 10px;display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--text);text-align:left;font:inherit}
+.bmgo{cursor:pointer}
+.bmrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bmrow .nm b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bmrow .nm span{font-size:12px;font-weight:500;color:var(--t2)}
+.bmrow .tick{width:16px;height:16px;flex:none;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bdot{flex:none;width:8px;height:8px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}.bdot.bad{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}.bdot.wait{background:var(--t3);box-shadow:none}
+.bmforget{flex:none;height:30px;min-width:0;margin-right:6px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:600}.bmforget:hover{color:var(--text);border-color:var(--t3)}
+.bmnone,.bmfoot{padding:10px 12px;font-size:13px;color:var(--t2);display:flex;align-items:center;gap:10px}.bmfoot{border-top:1px solid var(--line);margin-top:2px}.bmfoot .spin{width:13px;height:13px}
 .kick{font-size:12px;letter-spacing:.14em;font-weight:600;color:var(--t2);text-transform:uppercase;margin-top:44px}
 .hero{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:8px}
 .hero .big,.kick+.hero .big{margin:0;font-size:84px;line-height:1;font-weight:650;letter-spacing:-.03em}
@@ -552,7 +566,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
-  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
+  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span class="barm" id="barm"><button class="barbtn" id="barbtn" aria-haspopup="true" aria-expanded="false"><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span><svg class="caret" id="barcaret" hidden viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button><div class="barpop" id="barpop" hidden role="menu" aria-label="Other bars"></div></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
   <div class="kick">On the bar now</div>
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
@@ -1614,6 +1628,7 @@ async function tick(){
   $('fw').textContent=s.version;
   /* The board's own name sits with the address: the heading is the firmware's name, the same on every board. */
   $('capboard').textContent=s.boardName||'Panda board'; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
+  {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').hidden=!can;$('barbtn').title=can?'Other bars on your network':'';if(!can&&BM.open)bmOpen(false);}
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
   [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
@@ -1704,6 +1719,32 @@ const THEMES=['auto','light','dark'],THEME_NAMES={auto:'Auto',light:'Light',dark
 const THEME_ICONS={auto:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
   light:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
   dark:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'};
+/* The menu under the board's name: the bars this one has found on the network, to go to one. Green: found now.
+   Red: not found, and not answering at its last address (switched off, or moved and not announcing). */
+const BM={open:false,list:null,busy:false};
+function bmDraw(){
+  const P=$('barpop');if(P.hidden)return;
+  const s=last||{},L=Array.isArray(BM.list)?BM.list:[];
+  const me='<div class="bmrow me"><i class="bdot"></i><span class="nm"><b>'+esc(s.hostname||'This bar')+'</b><span>This bar \u00b7 '+esc(s.ip||'')+'</span></span><svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></div>';
+  const rows=L.map(b=>{const st=b.here?'ok':BM.busy?'wait':'bad';
+    return '<div class="bmrow"><button class="bmgo" role="menuitem" data-ip="'+esc(b.ip)+'"><i class="bdot '+st+'"></i><span class="nm"><b>'+esc(b.name||b.id)+'</b><span>'+(b.here?esc(b.ip):BM.busy?'Looking\u2026':'Not found \u00b7 last at '+esc(b.ip))+'</span></span></button>'
+      +(st==='bad'?'<button class="bmforget" data-id="'+esc(b.id)+'" title="Take it off this list">Forget</button>':'')+'</div>';}).join('');
+  P.innerHTML=me+(rows||(BM.busy?'':'<div class="bmnone">No other bars found.</div>'))+(BM.busy?'<div class="bmfoot"><i class="spin"></i>Looking on your network\u2026</div>':'');
+  P.querySelectorAll('.bmgo').forEach(b=>b.onclick=()=>{location.href='http://'+b.dataset.ip+'/';});
+  P.querySelectorAll('.bmforget').forEach(b=>b.onclick=async e=>{e.stopPropagation();const r=await post('/api/bars/known',{forget:b.dataset.id});if(r.ok)BM.list=BM.list.filter(x=>x.id!==b.dataset.id);bmDraw();});
+}
+async function bmLook(){
+  if(BM.busy)return;BM.busy=true;bmDraw();
+  for(let i=0;i<40;i++){let r=null;try{r=await fetch('/api/bars/known'+(i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
+    if(r&&r.known){BM.list=r.known;if(!r.scanning)break;}
+    bmDraw();await new Promise(z=>setTimeout(z,700));}
+  BM.busy=false;bmDraw();
+}
+function bmOpen(v){BM.open=v;const P=$('barpop');P.hidden=!v;$('barbtn').setAttribute('aria-expanded',v);
+  if(v){P.style.left='0px';const r=P.getBoundingClientRect(),over=r.right-(document.documentElement.clientWidth-12);if(over>0)P.style.left=-Math.min(over,r.left-12)+'px';bmDraw();bmLook();}}
+$('barbtn').onclick=()=>{if($('barbtn').classList.contains('can'))bmOpen(!BM.open);};
+document.addEventListener('click',e=>{if(BM.open&&!$('barm').contains(e.target))bmOpen(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&BM.open)bmOpen(false);});
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$('thm').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+THEME_ICONS[t]+'</svg>';$('thm').setAttribute('aria-label','Page theme: '+THEME_NAMES[t]);$('thm').title='Page theme: '+(t==='auto'?'following this device':THEME_NAMES[t].toLowerCase())+'. Click to change.';}
 $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',next=THEMES[(THEMES.indexOf(now)+1)%3];
   if(next==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=next;

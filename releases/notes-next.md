@@ -14,6 +14,10 @@
   with a row to type a name, and says *Hidden network* when one is in range.
   Before, a hidden network could only be joined from the Wi-Fi section,
   after skipping the set-up.
+- **Go to your other bars from the top of the page.** Click the board's name
+  at the top to see the other Panda State bars on your network and open one.
+  A green dot means it was found just now; red means it was not found and
+  did not answer at its last address. *Forget* takes an old one off the list.
 - **A simple default hotspot password.** The bar's own hotspot now uses
   `pandastate` until you set your own under *Wi-Fi*, so you can always get
   back in without opening the case or finding the MAC address. If you keep

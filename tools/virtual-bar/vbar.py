@@ -27,6 +27,7 @@ ap.add_argument('--state-file', default=None, help='where its settings and group
 ap.add_argument('--no-announce', action='store_true')
 ap.add_argument('--pretend-sound', action='store_true', help='in music mode, move the meter to a made-up sound level (for pictures)')
 ap.add_argument('--board', default='p2', choices=['p2', 'status', 'lux', 'rgb', 'popstatus'], help='which Panda board it pretends to be')
+ap.add_argument('--pretend-bars', default=None, help='a JSON file of bars [{id,name,ip,version}] that a look on the network finds, read at each look (to try the menu of bars without avahi)')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
 VERSION = '1.0.0-virtual'
@@ -96,6 +97,7 @@ logs = []
 preview = {'state': None, 'kind': None, 'until': 0}
 group = {'job': None, 'arg': '', 'msg': '', 'dirtyAt': None, 'body': '', 'pulled': None, 'pulledAt': 0}
 scan = {'done': False, 'busy': False, 'bars': []}
+known = []   # the bars this one has found, as the firmware's knownBars: {id, name, ip, here}
 
 
 def log(text, *a):
@@ -673,7 +675,7 @@ def status():
         'ap': {'up': False, 'always': False, 'ssid': 'PandaP2-Setup', 'ip': '192.168.4.1', 'clients': 0, 'defaultPassword': 'pandastate'},
         **({'wifiTry': dict(wifi_try, ago=int(time.time() - wifi_try['at']))} if wifi_try else {}),
         'onTrial': False, 'leds': LEDS, 'board': args.board, 'boardName': BOARD_NAMES[args.board], 'boardHow': 'owner',
-        'state': name, 'source': source, 'lightOff': False, 'id': args.id,
+        'state': name, 'source': source, 'lightOff': False, 'id': args.id, 'barsKnown': len(known),
         'group': {'rev': bar['rev'], 'busy': group['job'] is not None, 'message': group['msg'], 'members': members},
         'said': name, 'progress': pct, 'previewing': source == 'preview', 'linkAge': 1, 'mode': cfg.get('mode', 'status'),
         'clock': {'known': True, 'now': time.strftime('%H:%M'), 'dark': False},
@@ -738,6 +740,12 @@ def new_member(mid, name, ip):
 
 
 def find_bars():
+    if args.pretend_bars:
+        try:
+            with open(args.pretend_bars) as f:
+                return [b for b in json.load(f) if b.get('id') != args.id]
+        except (OSError, ValueError):
+            return []
     if not shutil.which('avahi-browse'):
         return []
     try:
@@ -821,13 +829,42 @@ def do_remove(arg, leave):
     log('Group: removed %s', gone['name'])
 
 
+def know(found):
+    # As knownBars: a find updates the list, and one it missed is asked at its last address before it shows as gone.
+    with lock:
+        for k in known:
+            k['here'] = False
+        for b in found:
+            k = next((k for k in known if k['id'] == b['id']), None)
+            if not k:
+                if len(known) >= 12:
+                    continue
+                k = {'id': b['id']}
+                known.append(k)
+            k.update(name=b['name'], ip=b['ip'], here=True)
+        missed = [dict(k) for k in known if not k['here']]
+    for k in missed:
+        code, them = http_json(k['ip'], '/api/group', timeout=3)
+        if code == 200 and them and them.get('id') == k['id']:
+            with lock:
+                for x in known:
+                    if x['id'] == k['id']:
+                        x['here'] = True
+
+
 def group_task():
+    first = time.time() + 3
     while True:
         time.sleep(0.3)
+        if first and time.time() > first:
+            first = None
+            if not scan['busy']:
+                scan['wanted'] = True
         if scan.get('wanted'):
             scan['wanted'] = False
             scan['busy'] = True
             scan['bars'] = find_bars()
+            know(scan['bars'])
             scan['busy'], scan['done'] = False, True
         job = group['job']
         if job:
@@ -974,6 +1011,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.json({'scanning': True})
             with lock:
                 return self.json({'bars': [dict(b, inGroup=peer(b['id']) is not None) for b in scan['bars']]})
+        if path == '/api/bars/known':
+            if 'again' in query and not scan['busy']:
+                scan['done'], scan['wanted'] = False, True
+            with lock:
+                ids = {k['id'] for k in known}
+                out = [dict(k) for k in known] + [{'id': m['id'], 'name': m['name'], 'ip': m['ip'], 'here': not m.get('fails')}
+                                                  for m in bar['members'] if m['id'] not in ids]
+            return self.json(dict({'known': out}, **({'scanning': True} if scan['busy'] or scan.get('wanted') else {})))
         if path == '/api/wifi/scan':
             return self.json({'networks': [{'ssid': 'Virtual network', 'rssi': -52, 'open': False},
                                            {'ssid': 'Next door', 'rssi': -78, 'open': False},
@@ -986,6 +1031,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         doc = self.body()
         if doc is None:
             return self.result(False, 'Body must be JSON')
+        if path == '/api/bars/known':
+            fid = doc.get('forget', '')
+            with lock:
+                if peer(fid):
+                    return self.result(False, 'That bar is linked with this one: take it out of the group first')
+                k = next((k for k in known if k['id'] == fid), None)
+                if not k:
+                    return self.result(False, 'This bar does not know that one')
+                known.remove(k)
+            return self.result(True, 'Forgotten')
         if path == '/api/config':
             with lock:
                 before = copy.deepcopy(bar['config'])
