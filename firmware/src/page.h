@@ -597,7 +597,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </nav>
 <nav class="setlist" aria-label="Settings">
   <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
-  <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-music" id="sl-musicb"><span>Music</span><span class="v" id="sl-music"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
+  <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
   <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
 
@@ -637,16 +637,9 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b><span class="ds">0 is fully dark.</span></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
     <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
+    <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="schmsg"></div>
-</details>
-
-<details class="card" id="fold-music">
-  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><i class="chev"></i></summary>
-  <div class="klist prsw setrows">
-    <label class="srow2"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
-  </div>
-  <div class="msg" id="musicmsg"></div>
 </details>
 
 <details class="card" id="fold-led">
@@ -928,7 +921,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'; $('moderow').hidden=!p2; $('fold-music').hidden=$('sl-musicb').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
+  const p2=s.board==='p2'||s.board==='popstatus'; $('moderow').hidden=!p2; $('idlerow').hidden=!p2; $('btnhelp').textContent=p2?$('btnhelp').textContent:'Button on the board: hold five seconds for the setup Wi-Fi network.';
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1312,7 +1305,7 @@ for(const id of ['updfrom','updto'])$(id).onchange=()=>{busy=Date.now();post('/a
 $('adwhen').onchange=()=>{busy=Date.now();post('/api/config',{addon:{when:$('adwhen').value}});};
 $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
-$('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('musicmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+$('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
 /* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
 function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===$('sens').value?'true':'false'));}
@@ -1666,7 +1659,6 @@ async function tick(){
   document.body.classList.toggle('music',musicMode||idleOn);
   $('mstatus').className=musicMode?'':'go'; $('mmusic').className=musicMode?'go':'';
   if(Date.now()-busy>3000) $('musicidle').checked=idleOn;
-  $('musicsum').textContent=musicMode?'Music mode is on':idleOn?'Between prints'+(music?' \u00b7 dancing now':''):'Off';
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
@@ -1705,7 +1697,7 @@ async function tick(){
   {const st=s.config.states,match=Object.keys(LOOKS).find(k=>STATES.every(n=>st[n]&&st[n].colour.toUpperCase()===LOOKS[k][n])),offs=STATES.filter(n=>st[n]&&st[n].on===false);
    $('lookssum').textContent=(match?'The '+match+' look':'Your own colours')+(offs.length?' \u00b7 '+offs.join(', ')+' skipped':'');}
   const sc=s.config.schedule;
-  $('schedsum').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'',sc.light?'With the printer\'s light'+(s.clock.lightDark?' · dark now':''):''].filter(Boolean).join(' · ')||'Off';
+  $('schedsum').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'',sc.light?'With the printer\'s light'+(s.clock.lightDark?' · dark now':''):'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
   {const p=s.printer,lit=p.light;$('lightds').textContent='The bar goes dark while the printer\'s chamber light is off, and comes back when it is on. Errors still show. '+(p.type==='klipper'?'Bambu Lab printers only: a Klipper printer does not say.':lit===true?'The light is on now.':lit===false?'The light is off now.':'Bambu Lab printers only.');}
   {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
    showFound(s);suCheck(s);
@@ -1734,8 +1726,7 @@ async function tick(){
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
-  $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':''].filter(Boolean).join(' · ')||'Off';
-  $('sl-music').textContent=$('musicsum').textContent;
+  $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
   $('ledsum').textContent=$('sl-led').textContent=(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
