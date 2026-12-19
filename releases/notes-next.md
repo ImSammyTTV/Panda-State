@@ -37,6 +37,9 @@
   switch on the page.
 - **Icons on the home tiles.** Printer, Wi-Fi, Firmware and Home Assistant
   each show the same icon as the section they open.
+- **Drop-down lists in the page's own style.** On a computer, lists open in
+  the same look as the rest of the page, and the time zone list has a search
+  box. Phones keep their own picker.
 - **Smoother picture of the lights.** The page shows about ten pictures a
   second instead of five, and the lights and their glow glide from one to the
   next instead of stepping.
