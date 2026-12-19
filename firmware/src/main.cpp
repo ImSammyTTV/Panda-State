@@ -1024,6 +1024,8 @@ static struct {
   int layer; bool gotLayer;   // 0.7.25: print.layer_num, 0 until the first layer starts
   uint32_t printError; bool gotPrintError;
   uint32_t stat; bool gotStat; long long homeFlag; bool gotHomeFlag;   // 0.7.25: where printers with a door sensor say whether the door is open
+  /* 1.1: print.lights_report, one entry per light: {"node": "chamber_light", "mode": "on"}. Some printers have two chamber lights. */
+  char lightNode[24]; char lightMode[12]; bool gotLight, lightOn;
   /* The answer to "get_version": one entry per part of the printer (the printer itself is "ota", then each AMS and add-on), with its own name. */
   bool modIsOta; char modName[32]; char product[32]; bool gotProduct;
 } scan;
@@ -1072,6 +1074,7 @@ static volatile int prTimeLeft = -1;                  // minutes left on the pri
 static volatile int prStage = -1;
 static volatile int prLayer = -1;    // the layer the print is on, -1 not known
 static volatile int8_t prDoor = -1;  // 1 the printer's door is open, 0 shut, -1 not known (no sensor, or not said yet)
+static volatile int8_t prLight = -1; // 1 the printer's chamber light is on, 0 off, -1 not known (not a Bambu printer, or not said yet)
 static volatile float prNozzle = NAN, prNozzleTarget = NAN, prBedTarget = NAN, prChamber = NAN;
 
 /* "F72323FF" is colour then alpha; an alpha of 00 (or no colour) is an empty tray. */
@@ -1116,6 +1119,11 @@ static void scanFinish() {
   else if (!strcmp(p1, "print") && !strcmp(k, "home_flag")) { scan.homeFlag = strtoll(v, nullptr, 10); scan.gotHomeFlag = true; }
   else if (!strcmp(k, "tray_now") && !strcmp(p1, "ams")) { scan.trayNow = atoi(v); scan.gotTrayNow = true; }
   else if (!strcmp(k, "state") && !strcmp(p1, "extruder")) { scan.extState = atoi(v); scan.gotExtState = true; }
+  /* A light: an element of print.lights_report. */
+  else if (!p1[0] && !strcmp(p2, "lights_report")) {
+    if (!strcmp(k, "node")) strlcpy(scan.lightNode, v, sizeof scan.lightNode);
+    else if (!strcmp(k, "mode")) strlcpy(scan.lightMode, v, sizeof scan.lightMode);
+  }
   /* A tray: inside ams.ams[].tray[], or an external spool (vt_tray, or vir_slot[] on dual-nozzle printers). */
   else if ((!p1[0] && (!strcmp(p2, "tray") || !strcmp(p2, "vir_slot"))) || !strcmp(p1, "vt_tray")) {
     if (!strcmp(k, "id")) scan.slotId = atoi(v);
@@ -1169,6 +1177,13 @@ static void scanClose() {
   } else if (element && !strcmp(p1, "info") && !strcmp(p2, "extruder")) {
     if (scan.extId == 0 || scan.extId == 1) { prSnow[scan.extId] = scan.extSnow; prSnowSeen = true; }
     scan.extId = scan.extSnow = -1;
+  } else if (element && !strcmp(p1, "lights_report")) {
+    /* Any chamber light that is not "off" counts as on ("on", or "flashing"); the work light and the rest are not the chamber's. */
+    if (!strncmp(scan.lightNode, "chamber_light", 13) && scan.lightMode[0]) {
+      scan.gotLight = true;
+      if (strcmp(scan.lightMode, "off")) scan.lightOn = true;
+    }
+    scan.lightNode[0] = scan.lightMode[0] = 0;
   }
 }
 
@@ -1256,6 +1271,7 @@ static void scanCommit() {
   /* The door: bit 23 of print.stat where the printer sends it, else of print.home_flag. */
   if (scan.gotStat) prDoor = (scan.stat >> 23) & 1;
   else if (scan.gotHomeFlag) prDoor = (scan.homeFlag >> 23) & 1;
+  if (scan.gotLight) prLight = scan.lightOn;
   prLastMsgAt = millis();
 }
 
@@ -1478,7 +1494,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prCancelled = false; prFault = 0; klFault = false;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
       prDownSince = 0;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
@@ -1886,6 +1902,10 @@ static uint8_t noticeQuarters = 0;
 static bool schedOn = false;
 static uint16_t schedFrom = 21 * 60, schedTo = 9 * 60;   // minutes after midnight, local time
 static uint8_t schedLevel = 0;                           // brightness during the dark spell
+/* Dark when the printer's light is off (1.1): the bar goes dark while a Bambu printer's chamber light is off, and comes
+   back when it is on. Off unless the owner turns it on. Errors still show, as do a look being tried on the page, the
+   button's notices and an update's progress. Kept with the schedule, so linked bars share it. */
+static bool lightFollow = false;
 static char timeTz[48] = "UTC0";
 static char timeZone[40] = "UTC";                        // the zone's ordinary name, for the page only
 
@@ -1903,6 +1923,11 @@ static bool schedActive() {
   const int now = minutesNow();
   return schedFrom < schedTo ? (now >= schedFrom && now < schedTo) : (now >= schedFrom || now < schedTo);
 }
+
+static bool printerFresh();
+/* Whether the bar is dark now because the printer's light is off. Only while the printer is heard from: a printer that
+   has gone quiet shows Offline, as it would without this. */
+static bool lightDarkNow() { return lightFollow && prKind == PR_BAMBU && prLight == 0 && printerFresh(); }
 
 static void applyTimeZone() { configTzTime(timeTz, "pool.ntp.org", "time.google.com", "time.cloudflare.com"); }
 
@@ -1986,6 +2011,7 @@ static void extraConfigToJson(JsonDocument &doc) {
   schedule["from"] = clockText(schedFrom);
   schedule["to"] = clockText(schedTo);
   schedule["level"] = schedLevel;
+  schedule["light"] = lightFollow;
   doc["time"]["tz"] = timeTz;
   doc["time"]["zone"] = timeZone;
   doc["addon"]["show"] = addonShow;
@@ -1998,6 +2024,7 @@ static void extraConfigToJson(JsonDocument &doc) {
 static const char *applyExtraConfig(JsonVariantConst doc) {
   JsonVariantConst schedule = doc["schedule"];
   if (!schedule["enabled"].isNull()) schedOn = schedule["enabled"].as<bool>();
+  if (!schedule["light"].isNull()) lightFollow = schedule["light"].as<bool>();
   if (!schedule["from"].isNull() && !parseClock(schedule["from"].as<const char *>(), schedFrom)) return "Times are HH:MM, 24-hour";
   if (!schedule["to"].isNull() && !parseClock(schedule["to"].as<const char *>(), schedTo)) return "Times are HH:MM, 24-hour";
   if (!schedule["level"].isNull()) {
@@ -2525,6 +2552,13 @@ static void render() {
   const bool music = !manual && mode == MODE_MUSIC && source != SRC_PREVIEW;
   const bool notice = noticeUntil && millis() < noticeUntil;
   if (!notice) noticeUntil = 0;
+  /* Dark with the printer's light: everything but an error, a look being tried and the button's notices. */
+  if (lightDarkNow() && state != ST_ERROR && source != SRC_PREVIEW && !notice) {
+    memset(frame, 0, sizeof frame);
+    outShow();
+    mirrorSend();
+    return;
+  }
   /* An add-on gets the bar only in the mode that follows the printer, and never over a look being tried. */
   const Addon *addon = manual || music || source == SRC_PREVIEW ? nullptr : addonNow(state);
   /* An add-on that sends a "look" is drawn by the same effects as the bar's own states. */
@@ -3279,6 +3313,7 @@ static void handleStatus() {
   clk["known"] = timeKnown();
   if (timeKnown()) clk["now"] = clockText(minutesNow());
   clk["dark"] = schedActive();
+  clk["lightDark"] = lightDarkNow();
 
   /* Add-ons that have posted, and which one (if any) has the bar at this moment. */
   JsonArray list = doc["addons"].to<JsonArray>();
@@ -3330,6 +3365,7 @@ static void handleStatus() {
     }
   }
   printer["error"] = prError;
+  if (prLight >= 0) printer["light"] = prLight == 1;   // the chamber light, where the printer says
   { const ErrKind k = errKindNow(); printer["errorKind"] = k == EK_NONE ? "" : EK_NAMES[k]; }   // the kind of the error the printer reports, "" for none or one of no kind
   if (printerFresh()) {
     float own;
@@ -4203,7 +4239,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto"},"states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -4421,7 +4457,7 @@ static void handlePrinter() {
   prIp = ip; prSerial = serial; prCode = code; prProduct[0] = 0;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
-  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0; klFault = false;
+  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0; klFault = false; prLight = -1;
   lastGcode[0] = 0; finishedAt = 0; finishSeenAt = 0; finishedHot = NAN;   // the last printer's print is not this one's
   prRestart = true;
   sendResult(true, !ip.length() ? "Unpaired." : klipper ? "Saved. Asking Klipper." : "Saved. Connecting to the printer.");
@@ -6779,6 +6815,7 @@ static void handleLog() {
     out += String("; mode ") + MODE_NAMES[mode];
     if (haOff) out += "; switched off from Home Assistant";
     if (schedActive()) out += "; dark spell on";
+    if (lightFollow) out += lightDarkNow() ? "; dark with the printer's light" : "; follows the printer's light";
     const Addon *onBar = mode == MODE_MUSIC || source == SRC_PREVIEW ? nullptr : addonNow(state);
     if (onBar) out += String("; add-on ") + onBar->id + " showing";
     out += "\n";

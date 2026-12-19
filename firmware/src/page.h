@@ -636,6 +636,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 dep"><span class="nm"><b>Back on at</b></span><input id="schto" type="time" aria-label="Back on at"></div>
     <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b><span class="ds">0 is fully dark.</span></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
+    <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="schmsg"></div>
 </details>
@@ -927,7 +928,7 @@ function build(s){
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the five boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
-  const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
+  const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
   const add=(label,tz,zone,pick)=>{const o=document.createElement('option');o.textContent=label;o.value=tz;o.dataset.zone=zone;$('zone').appendChild(o);if(pick)o.selected=true;};
   const saved=s.config.time; let picked=false;
@@ -951,6 +952,7 @@ function fixedZone(){const m=-new Date().getTimezoneOffset(),h=Math.trunc(Math.a
 let schedOn=false;
 function paintSched(){ $('schon').checked=schedOn; $('schrows').classList.toggle('off',!schedOn); }
 $('schon').onchange=()=>{schedOn=$('schon').checked;paintSched();saveSched();};
+$('lighton').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{schedule:{light:$('lighton').checked}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 async function saveSched(){busy=Date.now();const o=$('zone').selectedOptions[0];const r=await post('/api/config',{schedule:{enabled:schedOn,from:$('schfrom').value,to:$('schto').value,level:+$('schlvl').value},time:{tz:o.value,zone:o.dataset.zone}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');}
 /* Each change is kept as it is made, as in the other settings rows. */
 for(const id of ['schfrom','schto','schlvl','zone'])$(id).onchange=saveSched;
@@ -1691,7 +1693,8 @@ async function tick(){
   {const st=s.config.states,match=Object.keys(LOOKS).find(k=>STATES.every(n=>st[n]&&st[n].colour.toUpperCase()===LOOKS[k][n])),offs=STATES.filter(n=>st[n]&&st[n].on===false);
    $('lookssum').textContent=(match?'The '+match+' look':'Your own colours')+(offs.length?' \u00b7 '+offs.join(', ')+' skipped':'');}
   const sc=s.config.schedule;
-  $('schedsum').textContent=sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'Off';
+  $('schedsum').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to+(s.clock.dark?' · dark now':''):'',sc.light?'With the printer\'s light'+(s.clock.lightDark?' · dark now':''):''].filter(Boolean).join(' · ')||'Off';
+  {const p=s.printer,lit=p.light;$('lightds').textContent='The bar goes dark while the printer\'s chamber light is off, and comes back when it is on. Errors still show. '+(p.type==='klipper'?'Bambu Lab printers only: a Klipper printer does not say.':lit===true?'The light is on now.':lit===false?'The light is off now.':'Bambu Lab printers only.');}
   {const p=s.printer,nm=p.model||(p.type==='klipper'?'Klipper':'Bambu Lab'),st=p.state?cap(p.state)+(p.state==='printing'&&p.percent!==undefined?' '+p.percent+'%':''):'';
    showFound(s);suCheck(s);
    $('prname').textContent=p.paired?nm:'No printer paired';$('prdot').dataset.s=!p.paired?'':p.connected?'ok':'bad';

@@ -140,7 +140,8 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
 - **Over 30 effects**, from breathe and rainbow to fire, aurora and fireworks.
   *Try* shows any of them on the bar.
 - **Music mode**: a sound meter from the built-in microphone.
-- **Schedule**: dark or dimmed by the clock.
+- **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
+  printer's chamber light is off, if you turn that on.
 - **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning
   reminder and more, from the [store](addons/store) or your own. Up to six,
   taking turns if you like.
