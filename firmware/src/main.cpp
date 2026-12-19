@@ -6856,6 +6856,34 @@ static void handleLog() {
     nvs_stats_t st;
     if (nvs_get_stats(NULL, &st) == ESP_OK) out += String("Settings store: ") + st.used_entries + " of " + st.total_entries + " entries used, " + st.free_entries + " free; last save " + (cfgSaveOk ? "ok" : "failed") + "\n";
   }
+  {
+    /* What fills the store, by namespace: each key's name and size, never its value. A string or blob takes one entry
+       for its header and one for every 32 bytes, so the sizes show where the room went. */
+    String ns[12]; uint16_t nsEntries[12] = {0}; String nsKeys[12]; int nsCount = 0;
+    nvs_iterator_t it = nvs_entry_find("nvs", NULL, NVS_TYPE_ANY);
+    while (it) {
+      nvs_entry_info_t info;
+      nvs_entry_info(it, &info);
+      it = nvs_entry_next(it);
+      int at = 0;
+      while (at < nsCount && ns[at] != info.namespace_name) at++;
+      if (at == nsCount) { if (nsCount == 12) continue; ns[nsCount++] = info.namespace_name; }
+      size_t len = 0;
+      if (info.type == NVS_TYPE_STR || info.type == NVS_TYPE_BLOB) {
+        nvs_handle_t h;
+        if (nvs_open(info.namespace_name, NVS_READONLY, &h) == ESP_OK) {
+          if (info.type == NVS_TYPE_STR) nvs_get_str(h, info.key, NULL, &len);
+          else nvs_get_blob(h, info.key, NULL, &len);
+          nvs_close(h);
+        }
+      }
+      const uint16_t entries = len ? 1 + (len + 31) / 32 : 1;
+      nsEntries[at] += entries;
+      if (nsKeys[at].length() < 300) nsKeys[at] += String(nsKeys[at].length() ? " " : "") + info.key + (len ? String("(") + len + ")" : String(""));
+    }
+    nvs_release_iterator(it);
+    for (int i = 0; i < nsCount; i++) out += String("  ") + ns[i] + ": about " + nsEntries[i] + " entries: " + nsKeys[i] + "\n";
+  }
   out += String("Add-on library: ") + (libPart ? String(libPart->label) : String("none")) + "\n";
   out += String("Wi-Fi: ") + (WiFi.status() == WL_CONNECTED ? String("joined, ") + WiFi.RSSI() + " dBm, channel " + WiFi.channel() : String("not joined"))
        + "; dropped " + wifiDropCount + " times since the start" + (wifiDropCount ? String(", last: ") + wifiReasonText(wifiDropReason) : String("")) + (apUp ? "; setup hotspot on" : "") + "\n";
