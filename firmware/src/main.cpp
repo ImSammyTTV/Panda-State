@@ -61,7 +61,7 @@
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
 
-/* One source and one image for four BIQU boards, all ESP32-C3. Which of them
+/* One source and one image for five BIQU boards, all ESP32-C3. Which of them
    it is running on is settled at start-up (boardBegin, further down) from
    something on the bar that says so, never from a guess: the wrong pins on
    the wrong board matter (on the RGB Controller, the P2's microphone clock
@@ -69,12 +69,13 @@
    pin is touched, and the page asks the owner which it is. Pins for the
    original Panda Status and the RGB Controller were read out of BTT's own
    V1.0.3 and V1.0.2 images (the RMT channel table and the LEDC channel
-   set-up), not guessed. */
-enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_COUNT };
+   set-up), not guessed; the PopStatus's out of its v1.0.0 image the same way.
+   The numbers are kept in the settings store: a new board goes on the end. */
+enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_COUNT };
 struct BoardInfo {
   const char *id;      // in the API and the settings store, and in the tag of the per-board images of earlier versions
   const char *name;
-  const char *stock;   // what BTT's own firmware for the board calls itself in its image description
+  const char *stock;   // what BTT's own firmware for the board calls itself in its image description; ending in '*', what that name starts with
   /* The .local name the board's stock firmware answers to, read out of BTT's
      own images (the string beside their _http._tcp record), so an owner who
      bookmarked it, or was told it by BTT, still lands on the bar. "pandastatus"
@@ -89,6 +90,10 @@ static const BoardInfo BOARDS[BD_COUNT] = {
   /* The Panda Lux RGB (PX and PX2): BTT's own image drives a strip on GPIO 5 exactly as the original Panda Status does, so it is that board with its own kind of strip and its own name. */
   {"lux", "Panda Lux RGB", "panda_lux_rgb", "PandaLuxRGB", "PandaState-Setup"},
   {"rgb", "Panda RGB Controller", "panda_rgb_controller", "PandaRGBController", "PandaState-Setup"},
+  /* The PopStatus, for the Snapmaker U1: built from the same code as the P2's stock firmware, and the same hardware
+     (LEDs on GPIO 5, the ES8311 microphone on the same I2C and I2S pins, the button on GPIO 9) with 27 LEDs. Its stock
+     image calls itself "u1_status_" and the date it was built, so only the start is compared. */
+  {"popstatus", "PopStatus", "u1_status_*", "PopStatus", "PandaState-Setup"},
 };
 static uint8_t myBoard = BD_NONE;
 /* What said so (boardBegin). Kept beside the board, and given to the page by name. */
@@ -103,6 +108,9 @@ static inline const char *boardHost() { return BOARDS[myBoard].host; }
 static inline bool isP2() { return myBoard == BD_P2; }
 static inline bool isRgb() { return myBoard == BD_RGB; }
 static inline bool isLux() { return myBoard == BD_LUX; }
+static inline bool isPop() { return myBoard == BD_POP; }
+/* The boards with the ES8311 microphone, and with it Music mode and the button's presses. */
+static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP; }
 /* The two boards whose strip is whatever is plugged in. */
 static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
@@ -135,6 +143,8 @@ static void handleHostName();
 static const uint8_t LED_PIN = 5;
 /* The bar everything is drawn on: 25 LEDs, the P2's own. Other boards show the same 25-LED picture, stretched over their strip or averaged onto their PWM channels. */
 static const uint8_t LED_COUNT = 25;
+/* The PopStatus's own strip: 27 LEDs, the count its stock image uses throughout its LED code. */
+static const uint8_t POP_LEDS = 27;
 /* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
 static const uint16_t STRIP_MAX = 300;
 static uint16_t stripLength = 25;
@@ -652,7 +662,7 @@ static const char *applyConfig(JsonVariantConst doc) {
     int at = findName(MODE_NAMES, MODE_COUNT, doc["mode"].as<const char *>());
     if (at < 0) return "Mode is status or music";
     /* Not turned away while the board is unknown: it may be a P2, and its mode is not to be lost in the meantime. */
-    if (at == MODE_MUSIC && myBoard != BD_NONE && !isP2()) return "Music mode needs the P2's microphone, which this board does not have";
+    if (at == MODE_MUSIC && myBoard != BD_NONE && !hasMic()) return "Music mode needs a microphone, which this board does not have";
     mode = at;
   }
   if (!doc["music"]["sensitivity"].isNull()) {
@@ -1524,6 +1534,29 @@ static bool readStockPairing(String &ip, String &serial, String &code) {
   return ip.length() > 0 && serial.length() > 0;
 }
 
+/**
+ * The PopStatus's stock firmware pairs with a Snapmaker U1 instead, through
+ * Moonraker: one 92-byte record (namespace app_nvs, key moonraker_info),
+ * read out of its v1.0.0 image, not off a real bar. The address at byte 0
+ * (22 bytes), the printer's name at byte 22 (64 bytes), the port as a 32-bit
+ * number at byte 88.
+ */
+static bool readStockU1Pairing(String &ip, uint16_t &port) {
+  nvs_handle_t handle;
+  if (nvs_open("app_nvs", NVS_READONLY, &handle) != ESP_OK) return false;
+  uint8_t blob[92];
+  size_t length = sizeof blob;
+  esp_err_t result = nvs_get_blob(handle, "moonraker_info", blob, &length);
+  nvs_close(handle);
+  if (result != ESP_OK || length != sizeof blob) return false;
+  blob[21] = 0;
+  uint32_t at;
+  memcpy(&at, blob + 88, sizeof at);
+  ip = String((const char *)blob);
+  port = at > 0 && at < 65536 ? at : 7125;
+  return ip.length() > 0;
+}
+
 /* What the printer link alone would have the bar show. When a print was seen to end, and the hottest the bed has been since. */
 static uint32_t finishedAt = 0;
 static uint32_t finishSeenAt = 0;   // when this bar first saw the print finished: the end itself, or its own start-up if that came later
@@ -2342,6 +2375,7 @@ static void outBegin() {
   }
   if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
   if (stripSettable()) strip.updateLength(stripLength);
+  if (isPop()) strip.updateLength(POP_LEDS);
   strip.begin();
   strip.clear();
   strip.show();
@@ -2364,7 +2398,7 @@ static void outShow() {
     return;
   }
   if (stripSettable() && strip.numPixels() != stripLength) { strip.clear(); strip.show(); strip.updateLength(stripLength); }
-  const int n = strip.numPixels();   // the P2's own 25, or the length set for a strip that is plugged in
+  const int n = strip.numPixels();   // the P2's own 25, the PopStatus's 27, or the length set for a strip that is plugged in
   for (int j = 0; j < n; j++) {
     /* Nearest of the 25: a longer strip shows the same picture, stretched. */
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
@@ -2659,6 +2693,13 @@ static void otherSlotTag(const esp_partition_t *part, char *board, size_t boardS
   if (part && esp_partition_read(part, 0, head, sizeof head) == ESP_OK) imageTag(head, sizeof head, board, boardSize, build, buildSize);
 }
 
+/* Whether an image description's project name is a board's stock one: the whole name, or for one ending in '*' its start. */
+static bool stockIs(const char *project, size_t size, const char *stock) {
+  const size_t len = strlen(stock);
+  if (len && stock[len - 1] == '*') return !strncmp(project, stock, min(len - 1, size));
+  return !strncmp(project, stock, size);
+}
+
 static int boardFind(const char *id) {
   for (int i = BD_NONE + 1; i < BD_COUNT; i++) if (!strcmp(id, BOARDS[i].id)) return i;
   return BD_NONE;
@@ -2736,7 +2777,7 @@ static void boardBegin() {
         how = HOW_PANDA;
       } else {
         for (int i = BD_NONE + 1; i < BD_COUNT; i++) {
-          if (!strncmp(desc.project_name, BOARDS[i].stock, sizeof desc.project_name)) { found = i; how = HOW_STOCK; }
+          if (stockIs(desc.project_name, sizeof desc.project_name, BOARDS[i].stock)) { found = i; how = HOW_STOCK; }
         }
         if (found == BD_NONE) {
           for (const OldBuild &old : OLD_BUILDS) {
@@ -2874,8 +2915,8 @@ static void watchTrial() {
  * Each is answered on the LEDs for a moment so the press is seen to land.
  */
 static void buttonAction(uint8_t kind) {
-  /* Without the P2's microphone, presses have nothing to do; only the hold for the hotspot means anything. */
-  if (!isP2() && kind != 3) return;
+  /* Without a microphone, presses have nothing to do; only the hold for the hotspot means anything. */
+  if (!hasMic() && kind != 3) return;
   if (kind == 1) {
     sensitivity = (sensitivity + 1) % SENS_COUNT;
     saveConfig();
@@ -4096,14 +4137,14 @@ static void handleFactory() {
   ESP.restart();
 }
 
-/* {"board":"p2|status|lux|rgb"}: the owner says which board this is. For a bar with nothing on it that says, and
+/* {"board":"p2|status|lux|rgb|popstatus"}: the owner says which board this is. For a bar with nothing on it that says, and
    for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
    the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
 static void handleBoard() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
-  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux or rgb");
+  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb or popstatus");
   if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
@@ -5716,7 +5757,7 @@ static void haDiscovery(PubSubClient &mq) {
     c["ent_cat"] = "diagnostic";
     haAnnounce(mq, "sensor", "rssi", c);
   }
-  if (isP2()) {
+  if (hasMic()) {
     JsonDocument c;
     c["name"] = "Mode";
     c["cmd_t"] = haBase + "/mode/set";
@@ -6014,7 +6055,7 @@ void setup() {
     if (why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) {
       logLine("Crashed while on trial");
       /* Except once, where the microphone's start on this build was still unconfirmed: that is what its guard, further down, is for. It leaves the microphone off this time, and the build goes on with its trial. A second fall is the build's own. The excuse is written down before it is used, and only used if the note took, so it cannot be had twice. */
-      const bool blameMic = isP2() && prefs.getString("audiotry", "") == BUILD_ID && prefs.getString("micblame", "") != BUILD_ID;
+      const bool blameMic = hasMic() && prefs.getString("audiotry", "") == BUILD_ID && prefs.getString("micblame", "") != BUILD_ID;
       if (blameMic) prefs.putString("micblame", BUILD_ID);
       if (!blameMic || prefs.getString("micblame", "") != BUILD_ID) failTrial();
     }
@@ -6041,13 +6082,15 @@ void setup() {
     prCode = prefs.getString("pcode", "");
     prKind = prefs.getUChar("ptype", PR_BAMBU);
     prPort = prefs.getUShort("pport", 7125);
+  } else if (isPop()) {
+    if (readStockU1Pairing(prIp, prPort)) { prKind = PR_KLIPPER; logLine("Printer: kept the U1 the stock firmware was paired with"); }
   } else {
     readStockPairing(prIp, prSerial, prCode);
   }
   /* Its own task: a TLS handshake blocks for seconds, and the LEDs and the page must not freeze while it does. */
   xTaskCreate(printerTask, "printer", 12288, nullptr, 1, &taskPrinter);
   /* The microphone runs all the time, not only in Music mode: it is a few percent of the processor, and the page can then show the level for setting the sensitivity. */
-  if (isP2()) {
+  if (hasMic()) {
     /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
     const esp_reset_reason_t why = esp_reset_reason();
     const bool fellOver = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
@@ -6391,7 +6434,7 @@ static void handleLog() {
     }
     out += String("Add-ons posting: ") + (list.length() ? list : String("none")) + "\n";
   }
-  if (isP2()) out += String("Microphone: ") + (audioBlocked ? "not started, it crashed the bar once" : audioRunning ? (codecFound ? "running" : "running, codec did not answer") : "not running") + ", " + (int)micDb + " dB\n";
+  if (hasMic()) out += String("Microphone: ") + (audioBlocked ? "not started, it crashed the bar once" : audioRunning ? (codecFound ? "running" : "running, codec did not answer") : "not running") + ", " + (int)micDb + " dB\n";
   if (crashRecord.have == 2) {
     char first[288], second[CRASH_STACK * 9 + 4];
     crashText(first, sizeof first, second, sizeof second);
