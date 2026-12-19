@@ -183,7 +183,9 @@ main{position:relative;padding:30px 20px 60px}
 .stat{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .st{min-height:86px;gap:5px;padding:16px 18px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
 .st:hover{background:rgba(var(--ink),.04)}
-.st .l{font-size:11px;letter-spacing:.14em;color:var(--t2)}.st .v{font-size:16px}.st .s{font-size:13px;color:var(--t2)}.st .s:empty{display:none}
+.st .l{font-size:11px;letter-spacing:.14em;color:var(--t2)}
+/* Each tile carries the icon of the section it opens. */
+.st .l{display:flex;align-items:center;gap:7px}.st .l svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--c)}.st .v{font-size:16px}.st .s{font-size:13px;color:var(--t2)}.st .s:empty{display:none}
 details.card{padding:0;border-radius:22px;background:var(--card);border:1px solid var(--line)}
 details.card[open]{padding-bottom:22px}
 details.card>:not(summary){margin-left:22px;margin-right:22px}
@@ -213,7 +215,7 @@ main{padding:22px 16px 110px}
 #modeseg{flex:1}#modeseg button{flex:1;height:48px;font-size:15px}
 #moderow .ml2,#sensseg{display:none}body.music #moderow .ml2,body.music #sensseg{display:flex}body.music #sensseg{flex:1}body.music #sensseg button{flex:1;padding:0 8px}
 .stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.st{min-height:78px}.st .l{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}.st .v{font-size:17px}.st .s{display:none}
+.st{min-height:78px}.st .l{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}.st .l svg{width:17px;height:17px}.st .v{font-size:17px}.st .s{display:none}
 body:not([data-tab=bar]) #now,body:not([data-tab=bar]) .stat{display:none}
 main>details.card:not(.shown){display:none}
 details.card.shown{background:none;border:0;border-radius:0;padding:0}
@@ -561,10 +563,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </section>
 
 <nav class="stat" aria-label="How things are">
-  <button class="st" data-go="fold-printer"><span class="l">Printer</span><span class="v" id="st-pr"></span><span class="s" id="st-prs"></span></button>
-  <button class="st" data-go="fold-wifi"><span class="l">Wi-Fi</span><span class="v" id="st-wifi"></span><span class="s" id="st-wifis"></span></button>
-  <button class="st" data-go="fold-fw"><span class="l">Firmware</span><span class="v" id="st-fw"></span><span class="s" id="st-fws"></span></button>
-  <button class="st" data-go="fold-ha"><span class="l">Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
+  <button class="st" data-go="fold-printer"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg>Printer</span><span class="v" id="st-pr"></span><span class="s" id="st-prs"></span></button>
+  <button class="st" data-go="fold-wifi"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg>Wi-Fi</span><span class="v" id="st-wifi"></span><span class="s" id="st-wifis"></span></button>
+  <button class="st" data-go="fold-fw"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg>Firmware</span><span class="v" id="st-fw"></span><span class="s" id="st-fws"></span></button>
+  <button class="st" data-go="fold-ha"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
 </nav>
 <nav class="setlist" aria-label="Settings">
   <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
