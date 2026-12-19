@@ -23,7 +23,7 @@ body:
     attributes:
       label: Firmware version
       description: At the top of the bar's page.
-      placeholder: "1.2.0"
+      placeholder: "1.3.0"
     validations:
       required: true
   - type: input
