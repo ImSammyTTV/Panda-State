@@ -24,13 +24,19 @@ class WebGzError(Exception):
     pass
 
 
+# Back-references reach at most this far (deflate's own limit is 32 KB). A client that does not take gzip
+# gets it unpacked on the bar through a buffer of this size: 8 KB costs about 8 KB more flash than
+# 32 KB, but needs no 32 KB block of memory free in one piece, which the bar often has not.
+WINDOW_BITS = 13
+
+
 def gzip_bytes(data):
-    """The smallest gzip zlib makes (level 9, every memLevel), with a fixed 10-byte header (no name,
-    mtime 0) so main.cpp's fallback can find the deflate data at offset 10."""
+    """The smallest gzip zlib makes (level 9, every memLevel) within WINDOW_BITS, with a fixed 10-byte
+    header (no name, mtime 0) so main.cpp's fallback can find the deflate data at offset 10."""
     best = None
     for mem in range(1, 10):
         for strategy in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED):
-            c = zlib.compressobj(9, zlib.DEFLATED, -15, mem, strategy)
+            c = zlib.compressobj(9, zlib.DEFLATED, -WINDOW_BITS, mem, strategy)
             d = c.compress(data) + c.flush()
             if best is None or len(d) < len(best):
                 best = d
@@ -71,6 +77,7 @@ def build(src):
     pg, ag = gzip_bytes(page_b), gzip_bytes(api_b)
     header = ('/* Made by web_gz.py before each build, from page.h and API_DOC in main.cpp: do not edit. */\n'
               '#pragma once\n#include <Arduino.h>\n'
+              + '#define WEB_GZ_WINDOW %d\n' % (1 << WINDOW_BITS)
               + c_array('PAGE', pg) + 'static const size_t PAGE_RAW_LEN = %d;\n' % len(page_b)
               + c_array('API_DOC', ag) + 'static const size_t API_DOC_RAW_LEN = %d;\n' % len(api_b))
     stats = 'page %d -> gzip %d; API_DOC %d -> gzip %d' % (len(page_b), len(pg), len(api_b), len(ag))

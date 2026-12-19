@@ -562,9 +562,9 @@ body.insu{overflow:hidden}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
 /* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
 #fw{display:none}
-#schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
-.setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
-.setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
+#schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
+.setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
+.setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
 .setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
 @media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
@@ -1640,7 +1640,7 @@ $('unpair').onclick=()=>ask({title:'Unpair from the printer?',sub:'The bar stops
 $('prfollow').onchange=()=>post('/api/config',{followPrinter:$('prfollow').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
 $('pauseerr').onchange=()=>post('/api/config',{pauseError:$('pauseerr').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
 $('doorend').onchange=()=>post('/api/config',{doorEndsFinish:$('doorend').checked}).then(r=>{$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');});
-/* Kept as each is changed, as in the other settings rows. */
+/* Kept as each is changed, as in the other settings rows. */
 $('coolon').onchange=async()=>{busy=Date.now();$('coolrows').classList.toggle('off',!$('coolon').checked);const r=await post('/api/config',{states:{cooling:{on:$('coolon').checked}}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('cmin').onchange=$('cbed').onchange=async()=>{const r=await post('/api/config',{cool:{minutes:+$('cmin').value,target:+$('cbed').value}});$('prmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('order').onchange=()=>post('/api/config',{order:$('order').value});

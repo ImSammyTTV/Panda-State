@@ -4411,7 +4411,8 @@ static void handleAddon() {
 /* The page and the API description go out gzip-compressed, as web_gz.py made them from page.h and API_DOC (below) before
    the build: about 74 KB in flash where the two took 256 KB. Every browser asks for gzip, the sign-in windows
    phones open on the hotspot included. A client that does not (curl without --compressed, a script) gets it unpacked
-   here as it goes out, with the chip's own inflate code in ROM: no extra flash, 43 KB of memory for that moment. */
+   here as it goes out, with the chip's own inflate code in ROM: no extra flash, and about 19 KB of memory for that
+   moment, in two pieces (web_gz.py keeps back-references within WEB_GZ_WINDOW, so the buffer need be no bigger). */
 static bool clientTakesGzip() {
   String ae = server.header("Accept-Encoding");
   ae.toLowerCase();
@@ -4433,9 +4434,11 @@ static void sendGz(const char *type, const uint8_t *gz, size_t gzLen, size_t raw
   /* web_gz.py writes a 10-byte gzip header and an 8-byte trailer around the deflate data. */
   tinfl_decompressor *inflator = nullptr;
   uint8_t *window = nullptr;
-  if (ESP.getMaxAllocHeap() > TINFL_LZ_DICT_SIZE + 16384) {
+  static_assert((WEB_GZ_WINDOW & (WEB_GZ_WINDOW - 1)) == 0, "the inflate buffer must be a power of two");
+  /* Enough left over afterwards for a TLS handshake to the printer or GitHub, which needs far more. */
+  if (ESP.getFreeHeap() > sizeof(tinfl_decompressor) + WEB_GZ_WINDOW + 40960) {
     inflator = (tinfl_decompressor *)malloc(sizeof(tinfl_decompressor));
-    window = (uint8_t *)malloc(TINFL_LZ_DICT_SIZE);
+    window = (uint8_t *)malloc(WEB_GZ_WINDOW);
   }
   if (!inflator || !window) {
     free(inflator);
@@ -4449,13 +4452,13 @@ static void sendGz(const char *type, const uint8_t *gz, size_t gzLen, size_t raw
   const uint8_t *in = gz + 10;
   size_t inLeft = gzLen - 18, at = 0;
   for (;;) {
-    size_t inBytes = inLeft, outBytes = TINFL_LZ_DICT_SIZE - at;
+    size_t inBytes = inLeft, outBytes = WEB_GZ_WINDOW - at;
     const tinfl_status status = tinfl_decompress(inflator, in, &inBytes, window, window + at, &outBytes, 0);
     in += inBytes;
     inLeft -= inBytes;
     if (outBytes) server.sendContent((const char *)window + at, outBytes);
     if (status != TINFL_STATUS_HAS_MORE_OUTPUT || !server.client().connected()) break;
-    at = (at + outBytes) & (TINFL_LZ_DICT_SIZE - 1);
+    at = (at + outBytes) & (WEB_GZ_WINDOW - 1);
   }
   free(window);
   free(inflator);
