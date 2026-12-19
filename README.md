@@ -19,15 +19,15 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 <p align="center"><img src="docs/hero.webp" alt="The bar's page on a computer, following a print from preparing to ready, and on a phone, where the bar is in Music mode" width="100%"></p>
 
-## New in 1.0
+## New in 1.1
 
-- 🧭 **Guided set-up**: board, Wi-Fi, printer and a starting look, step by step.
-- 📦 **One download** for every board.
-- ✨ **A new page**, for phones and computers.
-- 🚨 **Errors told apart**: plate, filament or printer, each with its own look.
-- 🔎 **Finds Bambu Lab printers by itself**: only the access code to type.
-- 🔗 **Linked bars**: several printers, one set of looks.
-- ⬆️ **Updates that install themselves**, at a time you choose, if you turn that on.
+- 🔌 **Two more boards**: the Panda Aura (A1 and A1 mini) and the PopStatus.
+- 🖨️ **Snapmaker U1**, followed through Klipper.
+- 📍 **Follows your Bambu Lab printer** when your router gives it a new address.
+- 📶 **New Wi-Fi is tried first**: a wrong password sends the bar back to the old network.
+- 🛟 **A steadier hotspot**: join it and the page opens by itself.
+- 🔗 **Your other bars** are one click away at the top of the page.
+- ⌨️ **Nicer forms**: drop-downs in the page's own style, and Enter to save.
 
 ## Highlights
 
