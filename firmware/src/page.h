@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 ImSammy (imsammy.com). Free software under the GNU General Public
+   License version 3 (SPDX-License-Identifier: GPL-3.0-only); see LICENSE. */
 /* The bar's own page. One file, and nothing it needs comes from elsewhere: it
    has to work from the setup network, where there is no internet. The add-on
    store is the one exception, and it is optional: it reads a folder on GitHub

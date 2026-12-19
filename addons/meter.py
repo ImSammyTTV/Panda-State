@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 ImSammy (imsammy.com). Free software under the GNU General Public
+# License version 3 (SPDX-License-Identifier: GPL-3.0-only); see LICENSE.
 """
 A meter add-on for the Panda Status bar: show how much of something has been used.
 

@@ -6,7 +6,7 @@
   <a href="https://github.com/ImSammyTTV/Panda-State/releases/latest"><img src="https://img.shields.io/github/v/release/ImSammyTTV/Panda-State?style=for-the-badge&color=3ba3ff&label=Download" alt="Latest release"></a>
   <a href="https://github.com/ImSammyTTV/Panda-State/releases"><img src="https://img.shields.io/github/downloads/ImSammyTTV/Panda-State/total?style=for-the-badge&color=35d07f&label=Downloads" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/ESP32--C3-5%20boards-2f2f35?style=for-the-badge" alt="ESP32-C3, five boards">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-00c46a?style=for-the-badge" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-00c46a?style=for-the-badge" alt="GPL-3.0 license"></a>
   <a href="https://ko-fi.com/imsammyttv"><img src="https://img.shields.io/badge/Buy_me_a-drink-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Buy me a drink on Ko-fi"></a>
 </p>
 
@@ -321,4 +321,8 @@ say which hardware and software this works with.
 
 ## Licence
 
-The firmware, its page and the add-on script are [MIT licensed](LICENSE).
+Panda State is copyright © 2026 ImSammy ([imsammy.com](https://imsammy.com)). The firmware,
+its page and the add-on script are free software under the
+[GNU General Public License version 3](LICENSE): use them, change them and share them, and
+anything you share that is built from them keeps this credit, the same licence and its
+source. Version 1.0.0 was released under the MIT licence and stays under it.
