@@ -56,7 +56,15 @@
 #include <lwip/sockets.h>
 #include <esp_private/panic_internal.h>
 #include <riscv/rvruntime-frames.h>
-#include "page.h"
+/* The page (page.h) and API_DOC, gzip-compressed before each build by ../web_gz.py; see sendGz. */
+#include "web_gz.h"
+#if __has_include(<esp32c3/rom/miniz.h>)
+#include <esp32c3/rom/miniz.h>
+#elif __has_include(<rom/miniz.h>)
+#include <rom/miniz.h>
+#else
+#include <miniz.h>
+#endif
 #include "roots_bundle.h"
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
@@ -1702,6 +1710,8 @@ static bool readStockU1Pairing(String &ip, uint16_t &port) {
   blob[21] = 0;
   uint32_t at;
   memcpy(&at, blob + 88, sizeof at);
+  /* Only an address or a host name: a record laid out some other way (stock firmware this was not read from) is not taken. */
+  for (const char *c = (const char *)blob; *c; c++) if (!isalnum((unsigned char)*c) && *c != '.' && *c != '-' && *c != ':') return false;
   ip = String((const char *)blob);
   port = at > 0 && at < 65536 ? at : 7125;
   return ip.length() > 0;
@@ -4398,7 +4408,61 @@ static void handleAddon() {
   sendJson(200, answer);
 }
 
-/* What the bar can be asked to do, for anyone writing something to talk to it. */
+/* The page and the API description go out gzip-compressed, as web_gz.py made them from page.h and API_DOC (below) before
+   the build: about 74 KB in flash where the two took 256 KB. Every browser asks for gzip, the sign-in windows
+   phones open on the hotspot included. A client that does not (curl without --compressed, a script) gets it unpacked
+   here as it goes out, with the chip's own inflate code in ROM: no extra flash, 43 KB of memory for that moment. */
+static bool clientTakesGzip() {
+  String ae = server.header("Accept-Encoding");
+  ae.toLowerCase();
+  const int at = ae.indexOf("gzip");
+  if (at < 0) return false;
+  const int end = ae.indexOf(',', at);
+  const String part = ae.substring(at, end < 0 ? ae.length() : end);
+  const int q = part.indexOf("q=");
+  return q < 0 || part.substring(q + 2).toFloat() > 0;   // "gzip;q=0" is a no
+}
+
+static void sendGz(const char *type, const uint8_t *gz, size_t gzLen, size_t rawLen) {
+  server.sendHeader("Vary", "Accept-Encoding");
+  if (clientTakesGzip()) {
+    server.sendHeader("Content-Encoding", "gzip");
+    server.send_P(200, type, (PGM_P)gz, gzLen);
+    return;
+  }
+  /* web_gz.py writes a 10-byte gzip header and an 8-byte trailer around the deflate data. */
+  tinfl_decompressor *inflator = nullptr;
+  uint8_t *window = nullptr;
+  if (ESP.getMaxAllocHeap() > TINFL_LZ_DICT_SIZE + 16384) {
+    inflator = (tinfl_decompressor *)malloc(sizeof(tinfl_decompressor));
+    window = (uint8_t *)malloc(TINFL_LZ_DICT_SIZE);
+  }
+  if (!inflator || !window) {
+    free(inflator);
+    free(window);
+    server.send(503, "text/plain", "Not enough memory to unpack this right now. Open it in a browser, or ask for it compressed (curl --compressed).\n");
+    return;
+  }
+  tinfl_init(inflator);
+  server.setContentLength(rawLen);
+  server.send(200, type, "");
+  const uint8_t *in = gz + 10;
+  size_t inLeft = gzLen - 18, at = 0;
+  for (;;) {
+    size_t inBytes = inLeft, outBytes = TINFL_LZ_DICT_SIZE - at;
+    const tinfl_status status = tinfl_decompress(inflator, in, &inBytes, window, window + at, &outBytes, 0);
+    in += inBytes;
+    inLeft -= inBytes;
+    if (outBytes) server.sendContent((const char *)window + at, outBytes);
+    if (status != TINFL_STATUS_HAS_MORE_OUTPUT || !server.client().connected()) break;
+    at = (at + outBytes) & (TINFL_LZ_DICT_SIZE - 1);
+  }
+  free(window);
+  free(inflator);
+}
+
+/* What the bar can be asked to do, for anyone writing something to talk to it. Not compiled in as it stands: web_gz.py
+   reads it from here and the build sends the compressed copy (sendGz). */
 static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmware for BIQU Panda Status P2, Panda Status, Panda Lux RGB and Panda RGB Controller (board in /api/status). JSON in, JSON out; every POST answers {ok, message?}. No sign-in unless the owner set a page password (pagePassword in /api/status): then send it as HTTP Basic auth, any user name (curl -u x:PASSWORD).",
 "endpoints":[
 {"call":"GET /api/log","does":"A report for a bug report: version, chip, both slots, what the LEDs show and why, printer (by model), Wi-Fi drops, memory and stacks, settings, and a log of what the owner did and what went wrong, kept across restarts. Holds no Wi-Fi name or password, access code, serial or Home Assistant login"},
@@ -5012,6 +5076,33 @@ struct CappedString : StreamString {
   }
   size_t write(uint8_t c) override { return write(&c, 1); }
 };
+
+/* The TLS library's error texts, in place of its own table of every one (16 KB; platformio.ini wraps mbedtls_strerror).
+   The ones a bar meets in practice, in words; any other by its number, which the TLS library's documentation lists.
+   A code can join a high-level part (the TLS or certificate step) and a low-level one (the network or the maths). */
+extern "C" void __wrap_mbedtls_strerror(int ret, char *buf, size_t buflen) {
+  static const struct { int16_t code; const char *text; } KNOWN[] = {
+    {-0x2700, "the server's certificate did not check out"}, {-0x2780, "the server's certificate could not be read"},
+    {-0x2180, "the server's certificate could not be read"}, {-0x2880, "not enough memory for the certificate"},
+    {-0x3F80, "not enough memory for the key"}, {-0x7F00, "not enough memory"}, {-0x0010, "not enough memory"},
+    {-0x7780, "the server turned the connection down"}, {-0x7980, "the server's greeting could not be read"},
+    {-0x6980, "the server and the bar share no cipher"}, {-0x7880, "the server closed the connection"},
+    {-0x7280, "the connection closed early"}, {-0x6800, "timed out"}, {-0x7100, "bad input"},
+    {-0x0044, "could not connect"}, {-0x0050, "the connection was reset"}, {-0x004C, "receiving failed"},
+    {-0x004E, "sending failed"}, {-0x0052, "the server's name could not be looked up"},
+  };
+  if (!buf || !buflen) return;
+  const int code = ret < 0 ? ret : -ret;
+  const char *high = nullptr, *low = nullptr;
+  for (const auto &k : KNOWN) {
+    if (k.code == code) { high = k.text; break; }
+    if (k.code == -((-code) & 0xFF80)) high = k.text;
+    if (k.code == -((-code) & 0x007F)) low = k.text;
+  }
+  if (high && low && high != low) snprintf(buf, buflen, "%s: %s (-0x%04X)", high, low, (unsigned)-code);
+  else if (high || low) snprintf(buf, buflen, "%s (-0x%04X)", high ? high : low, (unsigned)-code);
+  else snprintf(buf, buflen, "TLS error -0x%04X", (unsigned)-code);
+}
 
 struct Fetch {
   WiFiClientSecure tls;
@@ -6787,6 +6878,11 @@ void setup() {
     prPort = prefs.getUShort("pport", 7125);
   } else if (isPop()) {
     if (readStockU1Pairing(prIp, prPort)) { prKind = PR_KLIPPER; logLine("Printer: kept the U1 the stock firmware was paired with"); }
+  } else if (myBoard == BD_NONE && readStockU1Pairing(prIp, prPort)) {
+    /* A board not known yet, over stock firmware that pairs through Moonraker as the PopStatus's does: the printer it
+       was following is kept, so the page shows it while the lights stay off. Read only, as every stock setting. */
+    prKind = PR_KLIPPER;
+    logLine("Printer: kept the Klipper printer the stock firmware was paired with");
   } else {
     readStockPairing(prIp, prSerial, prCode);
   }
@@ -6814,15 +6910,15 @@ void setup() {
   haLoad();
   if (haOn) haStart();
 
-  { static const char *keep[] = {"X-Bar-Key"}; server.collectHeaders(keep, 1); }
+  { static const char *keep[] = {"X-Bar-Key", "Accept-Encoding"}; server.collectHeaders(keep, 2); }
   server.addHandler(&passwordGate);   // first in line, so it sees every request
-  server.on("/", HTTP_GET, []() { if (portalSend()) return; server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", PAGE); });
+  server.on("/", HTTP_GET, []() { if (portalSend()) return; server.sendHeader("Cache-Control", "no-store"); sendGz("text/html", PAGE_GZ, PAGE_GZ_LEN, PAGE_RAW_LEN); });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/state", HTTP_POST, handleState);
   server.on("/api/config", HTTP_POST, handleConfig);
   server.on("/api/preview", HTTP_POST, handlePreview);
   server.on("/api/addon", HTTP_POST, handleAddon);
-  server.on("/api", HTTP_GET, []() { server.send_P(200, "application/json", API_DOC); });
+  server.on("/api", HTTP_GET, []() { sendGz("application/json", API_DOC_GZ, API_DOC_GZ_LEN, API_DOC_RAW_LEN); });
   server.on("/api/wifi", HTTP_POST, handleWifi);
   server.on("/api/address", HTTP_POST, handleAddress);
   server.on("/api/password", HTTP_POST, handlePassword);
