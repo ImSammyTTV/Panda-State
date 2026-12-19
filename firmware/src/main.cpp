@@ -141,7 +141,12 @@ static uint32_t imageLimit() {
 
 /* The name every bar answers to on the network unless its owner gives it another: pandastate.local, on every board. The board's stock name (PandaStatusP2 and the rest) and "pandastatus" keep answering beside it (keepOtherNames), so a bookmark from stock or from an earlier version still lands on the bar. */
 static const char *const DEFAULT_HOST = "pandastate";
-static char hostName[33] = "pandastate";  // what the bar answers to on the network, without ".local": DEFAULT_HOST, or the owner's own
+static char hostName[33] = "pandastate";
+/* The owner's own name for the bar (1.3), any text: "X2D - Office". Shown on the page, to other bars and to Home Assistant.
+   Empty: the bar goes by hostName, as before. Up to 32 characters, so up to 128 bytes of UTF-8. */
+static const size_t BAR_NAME_MAX = 129;
+static char barName[BAR_NAME_MAX] = "";
+static inline const char *shownName() { return barName[0] ? barName : hostName; }  // what the bar answers to on the network, without ".local": DEFAULT_HOST, or the owner's own
 /* Whether a name ends in ".local", in any case: mDNS names are not case-sensitive, and "printer.LOCAL" was sent to ordinary DNS, which cannot answer it. */
 static bool endsWithLocal(const String &name) {
   return name.length() > 6 && name.substring(name.length() - 6).equalsIgnoreCase(".local");
@@ -154,6 +159,7 @@ static bool hostNameValid(const char *name) {
   return true;
 }
 static void handleHostName();
+static void handleBarName();
 
 /* Measured, not assumed: see HARDWARE.md. GPIO 5 is the strip on both the P2 and the original Panda Status. */
 static const uint8_t LED_PIN = 5;
@@ -3415,6 +3421,8 @@ static void handleStatus() {
     if (fixedGaveUp) a["gaveUp"] = true;
   }
   doc["hostname"] = hostName;
+  doc["barName"] = (const char *)barName;   // as a pointer: a char array here makes the JSON library build a whole second copy of its code (3 KB)
+  doc["name"] = shownName();
   doc["pagePassword"] = pagePwHash[0] != 0;
   doc["hostnameDefault"] = DEFAULT_HOST;
   doc["rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
@@ -3656,7 +3664,7 @@ static void handleConfig() {
 static const int GROUP_MAX = 8;
 static const char *SHARED_KEYS[] = {"brightness", "glow", "mode", "music", "states", "errorKinds", "schedule", "time", "addon", "cool"};
 struct Peer {
-  char id[14]; char name[33]; char ip[16];
+  char id[14]; char name[BAR_NAME_MAX]; char ip[16];
   bool tellList;   // owes this bar the group's member list
   bool tellLook;   // owes this bar the shared settings
   uint32_t retryAt; uint32_t seenAt; uint8_t fails; char why[48];
@@ -3676,14 +3684,14 @@ static char groupJobArg[40];
 static char groupMsg[96] = "";
 static volatile bool barScanWanted = false, barScanning = false;
 static bool barScanDone = false;
-struct FoundBar { char id[14]; char name[33]; char ip[16]; char version[24]; };
+struct FoundBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char version[24]; };
 static FoundBar foundBars[12];
 static int foundCount = 0;
 /* Bars this one has found, kept across restarts for the menu under the board's name at the top of the page: one found
    once stays listed, marked as not here when the latest look missed it and it did not answer at its last address,
    until the owner forgets it. */
 static const int KNOWN_MAX = 12;
-struct KnownBar { char id[14]; char name[33]; char ip[16]; bool here; };
+struct KnownBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; bool here; };
 static KnownBar knownBars[KNOWN_MAX];
 static int knownCount = 0;
 
@@ -3794,7 +3802,7 @@ static void groupLoop() {
 /* --- what the bars say to each other --- */
 static void groupMembersJson(JsonArray list, const char *leaving = nullptr) {
   JsonObject me = list.add<JsonObject>();
-  me["id"] = barId(); me["name"] = hostName; me["ip"] = WiFi.localIP().toString();
+  me["id"] = barId(); me["name"] = shownName(); me["ip"] = WiFi.localIP().toString();
   for (int i = 0; i < peerCount; i++) {
     if (leaving && !strcmp(peers[i].id, leaving)) continue;
     JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip;
@@ -3803,7 +3811,7 @@ static void groupMembersJson(JsonArray list, const char *leaving = nullptr) {
 /* GET /api/group: who this bar is, its group, and its shared settings with their time. */
 static void handleGroupGet() {
   JsonDocument doc;
-  doc["id"] = barId(); doc["name"] = hostName; doc["version"] = FW_VERSION; doc["rev"] = groupRev;
+  doc["id"] = barId(); doc["name"] = shownName(); doc["version"] = FW_VERSION; doc["rev"] = groupRev;
   groupLockTake();
   JsonArray list = doc["members"].to<JsonArray>();
   for (int i = 0; i < peerCount; i++) { JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip; }
@@ -3834,7 +3842,7 @@ static void handleGroupJoin() {
   logLine(peerCount ? "Group: now with %d other bar%s" : "Group: unlinked", peerCount, peerCount == 1 ? "" : "s");
   (void)was;
   JsonDocument out;
-  out["ok"] = true; out["id"] = barId(); out["name"] = hostName;
+  out["ok"] = true; out["id"] = barId(); out["name"] = shownName();
   sendJson(200, out);
 }
 /* POST /api/group/sync from another bar: shared settings, taken if newer. */
@@ -3844,7 +3852,7 @@ static void handleGroupSync() {
   const char *from = doc["from"] | "";
   groupLockTake();
   const int at = peerAt(from);
-  char name[33] = "";
+  char name[BAR_NAME_MAX] = "";
   if (at >= 0) { strlcpy(name, peers[at].name, sizeof name); peers[at].seenAt = millis(); }
   groupLockGive();
   if (at < 0) return sendResult(false, "This bar is not in a group with that one");
@@ -4411,6 +4419,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/setup","body":{"step":"1-9","done":"true or false","again":"true"},"does":"Where the first set-up guide has got to, or that it is finished; again starts it over"},
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
+{"call":"POST /api/name","body":{"name":"1-32 characters, or empty"},"does":"The owner's own name for the bar, shown on the page, to other bars and to Home Assistant; empty and the bar goes by its .local name. name in /api/status is the one shown"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}, plus hidden: the strongest hidden network's rssi when one is heard (it sends no name). ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1; while the bar is on a home network that uses 192.168.4.x it moves to 10.42.0.1 (or 172.16.42.1), and ap.ip in /api/status says where it is"},
@@ -6396,7 +6405,7 @@ static void haAnnounce(PubSubClient &mq, const char *component, const char *obje
   config["avty_t"] = haBase + "/status";
   JsonObject dev = config["dev"].to<JsonObject>();
   dev["ids"].to<JsonArray>().add(haId);
-  dev["name"] = boardName();
+  dev["name"] = barName[0] ? barName : boardName();   // the owner's name for it, else the board, as before
   dev["mf"] = "BIQU hardware, custom firmware";
   dev["mdl"] = boardName();
   dev["sw"] = FW_VERSION;
@@ -6800,7 +6809,7 @@ void setup() {
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
   xTaskCreate(onlineTask, "online", 14336, nullptr, 1, &taskOnline);
   groupLoad();
-  xTaskCreate(groupTask, "group", 8192, nullptr, 1, nullptr);
+  xTaskCreate(groupTask, "group", 12288, nullptr, 1, nullptr);   // 12 KB: copies of the bar lists, with names of up to 128 bytes, sit on its stack (1.3)
   haLock = xSemaphoreCreateMutex();
   haLoad();
   if (haOn) haStart();
@@ -6863,6 +6872,7 @@ void setup() {
   server.on("/api/update", HTTP_POST, handleUpdateApi);
   server.on("/api/ha", HTTP_POST, handleHa);
   server.on("/api/hostname", HTTP_POST, handleHostName);
+  server.on("/api/name", HTTP_POST, handleBarName);
   server.on("/api/group", HTTP_GET, handleGroupGet);
   server.on("/api/group", HTTP_POST, handleGroup);
   server.on("/api/group/join", HTTP_POST, handleGroupJoin);
@@ -6878,6 +6888,8 @@ void setup() {
   {
     const String saved = prefs.getString("host", "");
     if (saved.length() && hostNameValid(saved.c_str())) strlcpy(hostName, saved.c_str(), sizeof hostName);
+    const String named = prefs.getString("bname", "");
+    if (named.length() < sizeof barName) strlcpy(barName, named.c_str(), sizeof barName);
   }
   MDNS.begin(hostName);
   mdns_instance_name_set(hostName);
@@ -6885,7 +6897,7 @@ void setup() {
   /* How bars find each other for a group: who this one is, under its own name, so a renamed or same-named bar is still told apart. */
   MDNS.addService("panda-state", "tcp", 80);
   MDNS.addServiceTxt("panda-state", "tcp", "id", barId());
-  MDNS.addServiceTxt("panda-state", "tcp", "name", (const char *)hostName);
+  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());
   MDNS.addServiceTxt("panda-state", "tcp", "ver", FW_VERSION);
 }
 
@@ -6936,9 +6948,42 @@ static void handleHostName() {
   mdns_hostname_set(hostName);
   mdns_instance_name_set(hostName);
   keepOtherNames(true);
+  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());   // without a bar name, other bars list it by this
   const String now = String("Now at http://") + hostName + ".local";
   if (!saved) return sendResult(false, (now + ", but the bar could not save the name: it goes back at a restart").c_str());
   sendResult(true, now.c_str());
+}
+
+/* Whether text is a bar name: well-formed UTF-8, 1-32 characters, no control characters. */
+static bool barNameValid(const char *s) {
+  int chars = 0;
+  for (const uint8_t *p = (const uint8_t *)s; *p; chars++) {
+    const uint8_t c = *p;
+    const int more = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+    if (more < 0 || (more == 0 && (c < 0x20 || c == 0x7F)) || (more == 1 && c < 0xC2)) return false;
+    p++;
+    for (int i = 0; i < more; i++, p++) if ((*p & 0xC0) != 0x80) return false;
+  }
+  return chars >= 1 && chars <= 32;
+}
+
+/* The owner's own name for the bar: {"name":"X2D - Office"}; empty takes it away, and the bar goes by its network name again. */
+static void handleBarName() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  String name = doc["name"] | "";
+  name.trim();
+  if (name.length() && !barNameValid(name.c_str())) return sendResult(false, "A name is 1-32 characters");
+  if (name.length() >= sizeof barName) return sendResult(false, "A name is 1-32 characters");
+  bool saved;
+  if (name.length()) saved = prefs.putString("bname", name) == name.length();
+  else { prefs.remove("bname"); saved = !prefs.isKey("bname"); }
+  strlcpy(barName, name.c_str(), sizeof barName);
+  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());   // other bars list it by this
+  haResend = true;                                                   // Home Assistant gets the new device name
+  logLine(name.length() ? "Bar name changed" : "Bar name removed: it goes by its network name");
+  if (!saved) return sendResult(false, "Changed, but the bar could not save it: it goes back at a restart");
+  sendResult(true, name.length() ? "Saved" : "Removed: the bar goes by its network name");
 }
 
 /* Why the Wi-Fi driver dropped the network, for the log and the report. The common ones in words; the rest by number. */

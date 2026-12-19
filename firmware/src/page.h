@@ -168,7 +168,10 @@ main{position:relative;padding:30px 20px 60px}
 .chip{background:none;border:1px solid var(--line);color:var(--t2);padding:3px 9px}
 .cap{margin-left:auto;display:flex;align-items:center;height:30px;padding:0 2px;border-radius:999px;background:rgba(var(--ink),.03);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--t2);min-width:0}
 .cap>span{display:flex;align-items:center;gap:7px;padding:0 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cap .cb{color:var(--text)}
+.cap .cb{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(260px,42vw)}
+.bmren{flex:none;width:30px;height:30px;padding:0;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--t2);cursor:pointer}
+.bmren:hover{background:rgba(var(--ink),.07);color:var(--text)}
+.bmren svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cap .sep{width:1px;height:14px;background:var(--line)}.cap [hidden]{display:none!important}
 .capdot{width:7px;height:7px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}
 .capdot[data-s=warn]{background:#FFC83D;box-shadow:0 0 8px rgba(255,200,61,.6)}.capdot[data-s=bad]{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}
@@ -180,7 +183,7 @@ main{position:relative;padding:30px 20px 60px}
 .barbtn:hover{background:none}.barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
 .cap .sep{transition:opacity .12s}.barm:has(.barbtn.can:hover)+.sep,.barm:has(.barbtn[aria-expanded=true])+.sep{opacity:0}
 .barbtn .caret{width:9px;height:6px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--t2);transition:transform .15s}.barbtn[aria-expanded=true] .caret{transform:rotate(180deg)}
-.barpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;width:290px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px;white-space:normal;font-variant-numeric:normal}
+.barpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;width:330px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px;white-space:normal;font-variant-numeric:normal}
 .bmrow{display:flex;align-items:center;gap:6px;border-radius:12px}.bmrow:not(.me):hover{background:rgba(var(--ink),.06)}
 .bmrow.me,.bmgo{flex:1;min-width:0;height:auto;min-height:50px;padding:6px 10px;display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--text);text-align:left;font:inherit}
 .bmgo{cursor:pointer;border-radius:12px}.bmgo:hover{background:none}
@@ -597,7 +600,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </nav>
 <nav class="setlist" aria-label="Settings">
   <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
-  <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
+  <h2>The bar</h2><div class="grp"><button data-sub="fold-name"><span>Name</span><span class="v" id="sl-name"></span></button><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
   <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
 
@@ -626,6 +629,15 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="store" id="storelist"></div>
     <div class="pager" id="storepager"></div>
   </div>
+</details>
+
+<details class="card" id="fold-name">
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.2-10.2a2.1 2.1 0 0 0-4-4L4.5 15.5z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="tt"><h2>Name</h2><span class="sum" id="namesum"></span></span><i class="chev"></i></summary>
+  <div class="sub">Your own name for this bar: at the top of its page, in the browser tab, in the list of bars and in Home Assistant. Spaces, capitals and emoji are all fine.</div>
+  <div class="klist prsw setrows">
+    <div class="srow2 stack"><span class="nm"><b>Bar name</b><span class="ds" id="nameds">Up to 32 characters. Empty, and it goes by its name on the network.</span></span><span class="inb"><input aria-label="Bar name" id="barname" type="text" maxlength="64" autocomplete="off" spellcheck="false"><button class="go" id="namesave">Save</button></span></div>
+  </div>
+  <div class="msg" id="namemsg"></div>
 </details>
 
 <details class="card" id="fold-sched">
@@ -1051,6 +1063,9 @@ $('fixuse').onclick=async()=>{busy=Date.now();
 $('pwsave').onclick=async()=>{const v=$('pagepw').value;if(v.length<4){$('pwmsg').textContent='The password is at least 4 characters';return;}
   busy=Date.now();const r=await post('/api/password',{password:v});$('pwmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('pagepw').value='';};
 $('pwoff').onclick=async()=>{busy=Date.now();const r=await post('/api/password',{password:''});$('pwmsg').textContent=r.message||(r.ok?'Removed':'Not saved');};
+$('namesave').onclick=async()=>{const v=$('barname').value.trim();
+  if([...v].length>32){$('namemsg').textContent='A name is up to 32 characters';return;}
+  busy=Date.now();const r=await post('/api/name',{name:v});$('namemsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('hostsave').onclick=async()=>{busy=Date.now();const r=await post('/api/hostname',{name:$('hostname').value.trim()});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('adup').onclick=()=>$('adfile').click();
 $('adfile').onchange=async()=>{const file=$('adfile').files[0];$('adfile').value='';if(!file)return;let obj;
@@ -1682,8 +1697,11 @@ async function tick(){
   /* Capitalised for show only: other programs recognise the firmware by its lower-case name in /api/status. */
   $('fw').textContent=s.version;
   /* The board's own name sits with the address: the heading is the firmware's name, the same on every board. */
-  $('capboard').textContent=s.boardName||'Panda board'; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
-  {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=can?'Other bars on your network':'';if(!can&&BM.open)bmOpen(false);}
+  $('capboard').textContent=s.barName||s.boardName||'Panda board';
+  {const t=s.barName?s.barName+' \u00b7 Panda State':'Panda State';if(document.title!==t)document.title=t;}
+  $('sl-name').textContent=s.barName||'';$('namesum').textContent=s.barName?s.barName:'Goes by '+(s.hostname||'its network name');
+  $('barname').placeholder=s.hostname||'';if(document.activeElement!==$('barname')&&Date.now()-busy>3000)$('barname').value=s.barName||''; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
+  {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=[s.barName?s.boardName:'',can?'Other bars on your network':''].filter(Boolean).join(' \u00b7 ');if(!can&&BM.open)bmOpen(false);}
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
   [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; /* off Wi-Fi there is no signal to show: its divider goes with it, so two never stand side by side */ $('sigbox').hidden=$('sigsep').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
@@ -1795,12 +1813,13 @@ const BM={open:false,list:null,busy:false};
 function bmDraw(){
   const P=$('barpop');if(P.hidden)return;
   const s=last||{},L=Array.isArray(BM.list)?BM.list:[];
-  const me='<div class="bmrow me"><i class="bdot"></i><span class="nm"><b>'+esc(s.hostname||'This bar')+'</b><span>This bar \u00b7 '+esc(s.ip||'')+'</span></span><svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></div>';
+  const me='<div class="bmrow me"><i class="bdot"></i><span class="nm"><b>'+esc(s.name||s.hostname||'This bar')+'</b><span>This bar \u00b7 '+(s.boardName?esc(s.boardName)+' \u00b7 ':'')+esc(s.ip||'')+'</span></span><button class="bmren" id="bmren" title="Rename this bar" aria-label="Rename this bar"><svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.2-10.2a2.1 2.1 0 0 0-4-4L4.5 15.5z"/><path d="M13.5 6.5l4 4"/></svg></button></div>';
   const rows=L.map(b=>{const st=b.here?'ok':BM.busy?'wait':'bad';
     return '<div class="bmrow"><button class="bmgo" role="menuitem" data-ip="'+esc(b.ip)+'"><i class="bdot '+st+'"></i><span class="nm"><b>'+esc(b.name||b.id)+'</b><span>'+(b.here?esc(b.ip):BM.busy?'Looking\u2026':'Not found \u00b7 last at '+esc(b.ip))+'</span></span></button>'
       +(st==='bad'?'<button class="bmforget" data-id="'+esc(b.id)+'" title="Take it off this list">Forget</button>':'')+'</div>';}).join('');
   P.innerHTML=me+(rows||(BM.busy?'':'<div class="bmnone">No other bars found.</div>'))+(BM.busy?'<div class="bmfoot"><i class="spin"></i>Looking on your network\u2026</div>':'');
   P.querySelectorAll('.bmgo').forEach(b=>b.onclick=()=>{location.href='http://'+b.dataset.ip+'/';});
+  const ren=$('bmren');if(ren)ren.onclick=e=>{e.stopPropagation();bmOpen(false);goTo('fold-name');setTimeout(()=>{const i=$('barname');i.focus();i.select();},phone.matches?350:500);};
   P.querySelectorAll('.bmforget').forEach(b=>b.onclick=async e=>{e.stopPropagation();const r=await post('/api/bars/known',{forget:b.dataset.id});if(r.ok)BM.list=BM.list.filter(x=>x.id!==b.dataset.id);bmDraw();});
 }
 async function bmLook(){
@@ -1894,9 +1913,10 @@ document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settin
 /* The phone's list of Settings shows each section's own icon, taken from the section so the two never differ. */
 document.querySelectorAll('.setlist [data-sub]').forEach(b=>{const ic=document.querySelector('#'+b.dataset.sub+' summary .ic');if(ic)b.prepend(ic.cloneNode(true));});
 $('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks':'settings');
-document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go,t=$(g);if(!t)return;
+function goTo(g){const t=$(g);if(!t)return;
   if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}
-  if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}));
+  if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goTo(b.dataset.go)));
 /* The picture of the lights: about ten a second, each asked for once the last has come (so a slow answer never piles
    requests up on the bar), and each fade lasting as long as the gap between pictures, so the lights glide from one to
    the next instead of stepping and waiting. FD follows the gaps as they really are. */
