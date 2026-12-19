@@ -10,6 +10,12 @@
 - **The page checks the network name first.** If the bar can't see a network
   with that name, it asks before saving, and suggests the right one when only
   the capitals differ.
+- **Follows your printer to a new address.** If your router gives a Bambu
+  Lab printer a new address (after a new router or a power cut), the bar
+  finds it by its serial number and moves with it, instead of saying
+  *Printer not reachable* until you pair it again. It only does this once
+  the old address has stopped answering for two minutes, and only for your
+  own printer. Turn it off under *Printer* if you prefer.
 - **Hidden networks in the first set-up.** The list of networks now ends
   with a row to type a name, and says *Hidden network* when one is in range.
   Before, a hidden network could only be joined from the Wi-Fi section,
