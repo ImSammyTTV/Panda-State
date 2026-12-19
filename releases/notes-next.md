@@ -10,6 +10,10 @@
 - **The page checks the network name first.** If the bar can't see a network
   with that name, it asks before saving, and suggests the right one when only
   the capitals differ.
+- **Hidden networks in the first set-up.** The list of networks now ends
+  with a row to type a name, and says *Hidden network* when one is in range.
+  Before, a hidden network could only be joined from the Wi-Fi section,
+  after skipping the set-up.
 - **A simple default hotspot password.** The bar's own hotspot now uses
   `pandastate` until you set your own under *Wi-Fi*, so you can always get
   back in without opening the case or finding the MAC address. If you keep
