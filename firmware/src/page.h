@@ -166,8 +166,9 @@ main{position:relative;padding:30px 20px 60px}
 .cap .thm{width:34px;height:26px;margin:0 2px 0 3px;background:none;color:var(--text)}.cap .thm svg{width:15px;height:15px}
 /* The menu under the board's name: the other bars this one knows. */
 .cap>span.barm{position:relative;padding:0}
-.barbtn{display:flex;align-items:center;gap:7px;height:28px;min-width:0;padding:0 11px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:default}
+.barbtn{display:flex;align-items:center;gap:7px;height:24px;min-width:0;margin:0 1px;padding:0 10px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:default}
 .barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
+.cap .sep{transition:opacity .12s}.barm:has(.barbtn.can:hover)+.sep,.barm:has(.barbtn[aria-expanded=true])+.sep{opacity:0}
 .barbtn .caret{width:9px;height:6px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--t2);transition:transform .15s}.barbtn[aria-expanded=true] .caret{transform:rotate(180deg)}
 .barpop{position:absolute;top:calc(100% + 8px);left:0;z-index:70;width:290px;max-width:calc(100vw - 32px);padding:6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:2px;white-space:normal;font-variant-numeric:normal}
 .bmrow{display:flex;align-items:center;gap:6px;border-radius:12px}.bmrow:not(.me):hover{background:rgba(var(--ink),.06)}
@@ -1628,7 +1629,7 @@ async function tick(){
   $('fw').textContent=s.version;
   /* The board's own name sits with the address: the heading is the firmware's name, the same on every board. */
   $('capboard').textContent=s.boardName||'Panda board'; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
-  {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').hidden=!can;$('barbtn').title=can?'Other bars on your network':'';if(!can&&BM.open)bmOpen(false);}
+  {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=can?'Other bars on your network':'';if(!can&&BM.open)bmOpen(false);}
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
   [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
