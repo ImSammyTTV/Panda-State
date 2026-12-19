@@ -107,7 +107,7 @@ Install file*.
 
 </details>
 
-<details open>
+<details>
 <summary><b>📸 Page tour</b></summary>
 <br>
 
