@@ -69,4 +69,4 @@
 - **Now under the GPL-3.0.** From this version Panda State is free software
   under the GNU General Public License version 3 instead of MIT. Nothing
   changes for using it. Anything shared that is built from it has to keep the
-  credit, the same licence and its source. 1.0.0 stays under MIT.
+  credit, the same licence and its source.
