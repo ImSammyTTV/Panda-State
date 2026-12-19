@@ -1697,8 +1697,13 @@ $('up').onclick=()=>{
 /* How long the bar has been running since it last started, in the largest two units that matter. */
 function upFor(u){u=u||0;const d=Math.floor(u/86400),h=Math.floor(u/3600)%24,m=Math.floor(u/60)%60;return d?d+' d '+h+' h':h?h+' h '+m+' min':m?m+' min':'under a minute';}
 let loadedVersion='';
-async function tick(){
-  let s; try{s=await fetch('/api/status').then(r=>r.json());}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
+/* The status, once a second: a new request only once the last has answered, so a slow moment on the bar never has
+   several of them queued up at once, each holding memory there. One that gets no answer is given up after 8 s. A tab
+   nobody is looking at asks every 15 s, and catches up the moment it is shown again. */
+let tickBusy=false,tickAt=0;
+async function tick(){if(tickBusy)return;tickBusy=true;tickAt=Date.now();try{await tickOnce();}finally{tickBusy=false;}}
+async function tickOnce(){
+  let s; try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{s=await fetch('/api/status',{signal:c.signal}).then(r=>r.json());}finally{clearTimeout(t);}}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
   /* A page left open across an update would go on running the old script against the new firmware: reload when the version changes. */
   if(loadedVersion&&s.version!==loadedVersion){location.reload();return;}
   loadedVersion=s.version;
@@ -1905,7 +1910,9 @@ $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',n
 paintTheme();
 /* Shown after the first answer, or after four seconds without one, so a bar that is slow to answer still shows its page and the "not answering" in its header. */
 const shown=()=>document.body.classList.remove('wait');
-tick().finally(shown); setTimeout(shown,4000); setInterval(tick,1000);
+tick().finally(shown); setTimeout(shown,4000);
+setInterval(()=>{if(!document.hidden||Date.now()-tickAt>15000)tick();},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
 /* The live picture: its own small request five times a second, each LED fading to the next reading (CSS transition) so effects move smoothly instead of jumping once a second. One request at a time, so a slow bar is never queued up. */
 /* On a computer the tiles open the section they name and bring it into view. On a phone each tab is a screen of its own: Looks and Add-ons are their sections, and Settings is a list that opens one section at a time, with a way back. */
 const phone=matchMedia('(max-width:560px)');phone.addEventListener('change',()=>pinShow());
