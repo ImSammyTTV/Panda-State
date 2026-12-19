@@ -1569,7 +1569,7 @@ static void printerTask(void *) {
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
-    if (prHold) { prConnected = false; prHoldAck = true; prSetError("Let go for a moment while an add-on downloads"); prWait(250); continue; }
+    if (prHold) { prConnected = false; prHoldAck = true; prSetError("Let go for a moment while the bar downloads from the internet"); prWait(250); continue; }
     if (!ip.length() || (kind == PR_BAMBU && !serial.length())) { prConnected = false; prSetError(""); prWait(2000); continue; }
     if (WiFi.status() != WL_CONNECTED) { prConnected = false; prSetError("Waiting for Wi-Fi"); prWait(2000); continue; }
     /* Klipper's link stays "connected" between polls, so it is not reset at the top of each pass. */
@@ -4905,7 +4905,12 @@ static void pageRefuse() {
   server.send(401, "application/json", "{\"ok\":false,\"message\":\"This bar's page has a password\"}");
 }
 
-/* First in line for every request while a password is set: checks it, then hands the request to the route it is for. */
+/* The last page request, for the memory lines in the log: by the time the log is written the web server has finished
+   with it, and its own record of the address is empty. Only the path is kept (no query, nothing sent with it). */
+static char lastRequest[40] = "";
+static void noteRequest(const String &uri) { strlcpy(lastRequest, uri.c_str(), sizeof lastRequest); }
+
+/* First in line for every request (asked about each one, so it notes it); while a password is set, checks it, then hands the request to the route it is for. */
 class PasswordGate : public RequestHandler {
   bool uploadAllowed = false;
   RequestHandler *routeFor(HTTPMethod method, const String &uri) {
@@ -4913,7 +4918,7 @@ class PasswordGate : public RequestHandler {
     return nullptr;
   }
 public:
-  bool canHandle(HTTPMethod, String) override { return pagePwHash[0] != 0; }
+  bool canHandle(HTTPMethod, String uri) override { noteRequest(uri); return pagePwHash[0] != 0; }
   bool canUpload(String) override { return pagePwHash[0] != 0; }
   bool handle(WebServer &s, HTTPMethod method, String uri) override {
     if (!pageAllowed()) { pageRefuse(); return true; }
@@ -5050,6 +5055,12 @@ static void handleUpdateChunk() {
    some 70 KB spare during the download; tried beside the link with 80 KB as
    the bar here, a download with the page open went down to 3 KB. */
 static const uint32_t FETCH_FREE = 115000, FETCH_BLOCK = 40000;
+/* What the printer's link takes once it is up. A link that is down is not using it, but comes back by itself within a
+   second or so and takes it then, in the middle of the download. Right after one download let the link go, the next
+   one saw that memory free, went ahead beside the link, and the link came back during its handshake: two secure
+   connections at once, 2 KB free (1.2.0-test30, update checks asked for back to back; 504 bytes once when one landed
+   on the daily check). So while the link is down its share counts as taken. */
+static const uint32_t PR_LINK_BYTES = 41000;
 
 /**
  * An HTTP(S) GET that follows redirects. GitHub's downloads always redirect,
@@ -5125,7 +5136,7 @@ struct Fetch {
   }
   int begin(String url, uint32_t timeoutMs = 15000) {
     if (!held && url.startsWith("https://") && prKind == PR_BAMBU && prPaired()
-        && (holdFirst || ESP.getFreeHeap() < FETCH_FREE || ESP.getMaxAllocHeap() < FETCH_BLOCK)) hold();
+        && (holdFirst || ESP.getFreeHeap() < FETCH_FREE + (prConnected ? 0 : PR_LINK_BYTES) || ESP.getMaxAllocHeap() < FETCH_BLOCK)) hold();
     static const char *keep[] = {"Location"};
     http.useHTTP10(http10);
     for (int hop = 0; hop < 5; hop++) {
@@ -6297,7 +6308,7 @@ static void handleUpdateApi() {
     updFrom = f; updTo = t;
     prefs.putUShort("updfrom", updFrom); prefs.putUShort("updto", updTo);
   }
-  if (doc["check"].as<bool>()) updWant = 1;
+  if (doc["check"].as<bool>() && updPhase != UPD_CHECKING) updWant = 1;   // one already under way answers it
   if (doc["install"].as<bool>()) {
     if (updPhase == UPD_DOWNLOADING) return sendResult(false, "Already installing");
     if (onTrial) return sendResult(false, TRIAL_NO_UPDATE);
@@ -7174,7 +7185,7 @@ static void logWatch() {
   const uint32_t lowest = ESP.getMinFreeHeap();
   /* With the last page request and whether the printer is linked, so a low can be put down to what caused it. */
   if (lowest + 4096 < lowestLogged) {
-    logLine("Memory: lowest free so far %u bytes (last request %s, printer %s)", (unsigned)lowest, server.uri().c_str(), prConnected ? "linked" : "not linked");
+    logLine("Memory: lowest free so far %u bytes (last request %s, printer %s)", (unsigned)lowest, lastRequest[0] ? lastRequest : "none yet", prConnected ? "linked" : "not linked");
     lowestLogged = lowest;
   }
 }
