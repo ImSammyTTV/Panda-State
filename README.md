@@ -202,7 +202,8 @@ firmware* under *Firmware*), and you can put it back any time.
   within 2 minutes, hands the bar back to the old one.
 - **Its own hotspot.** After a minute without Wi-Fi, or a 5-second button hold,
   the bar starts `PandaP2-Setup` (`PandaState-Setup` on the other boards).
-  Join it and open `http://192.168.4.1/`; the password is on the bar's page.
+  Join it with the password `pandastate` (unless you set your own) and open
+  `http://192.168.4.1/`.
 - **Checked downloads.** Every update must match the release's checksums,
   over properly checked HTTPS.
 - **Never over stock by itself.** *Install it by itself* waits while the stock

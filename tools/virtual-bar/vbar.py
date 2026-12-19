@@ -77,6 +77,7 @@ def default_config():
 
 
 # ---------------------------------------------------------------- what it keeps
+wifi_try = {}
 upd = {'auto': True, 'self': False, 'from': '02:00', 'to': '05:00'}   # the update settings; not kept between runs
 bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': [], 'follow': ''}
 if os.path.exists(STATE_FILE):
@@ -667,7 +668,8 @@ def status():
         'resetReason': 'power on', 'nvs': {'used': 100, 'free': 278, 'total': 378, 'lastSaveOk': True},
         'heap': 90000, 'heapBlock': 70000, 'ip': my_ip(), 'hostname': bar['name'], 'hostnameDefault': 'pandastate',
         'rssi': -55, 'setupNetwork': False, 'wifiName': 'Virtual network', 'wifiConnected': True,
-        'ap': {'up': False, 'always': False, 'ssid': 'PandaP2-Setup', 'ip': '192.168.4.1', 'clients': 0, 'defaultPassword': ''},
+        'ap': {'up': False, 'always': False, 'ssid': 'PandaP2-Setup', 'ip': '192.168.4.1', 'clients': 0, 'defaultPassword': 'pandastate'},
+        **({'wifiTry': dict(wifi_try, ago=int(time.time() - wifi_try['at']))} if wifi_try else {}),
         'onTrial': False, 'leds': LEDS, 'board': 'p2', 'boardName': 'Panda Status P2', 'boardHow': 'owner',
         'state': name, 'source': source, 'lightOff': False, 'id': args.id,
         'group': {'rev': bar['rev'], 'busy': group['job'] is not None, 'message': group['msg'], 'members': members},
@@ -1009,6 +1011,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         return self.result(False, 'Times are HH:MM, 24-hour')
                     upd[k] = v
             return self.result(True)
+        if path == '/api/wifi':
+            # As the bar does on a working network: the new one is tried, and the virtual bar "goes back" after a few
+            # seconds unless the name is one it can see.
+            ssid = str(doc.get('ssid') or '')
+            if not ssid or len(ssid) > 32:
+                return self.result(False, 'Network name is 1-32 characters')
+            ok = ssid == 'Virtual network'
+            wifi_try.clear()
+            wifi_try.update({'ssid': ssid, 'state': 'trying', 'at': time.time()})
+            def settle():
+                time.sleep(4)
+                wifi_try.update({'state': 'joined' if ok else 'failed', 'at': time.time()})
+                if not ok:
+                    wifi_try['why'] = 'the bar could not find that network'
+            threading.Thread(target=settle, daemon=True).start()
+            return self.result(True, 'Trying "%s" now. If the bar gets on within 30 seconds it keeps it, and is then at http://%s.local on that network. If it can\'t, it goes back to "Virtual network" and says why here.' % (ssid, bar['name']))
         if path == '/api/hostname':
             name = (doc.get('hostname') or doc.get('name') or '').strip()
             if name:

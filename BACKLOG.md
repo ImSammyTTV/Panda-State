@@ -87,49 +87,6 @@ report words ("major outage"), and the bar's live meters read only numbers, so
 it needs a firmware change: a `source` that maps text values to colours or
 effects.
 
-## A hotspot password that cannot be worked out
-
-**What:** the bar's own Wi-Fi (`PandaP2-Setup`, `PandaState-Setup` on the other
-boards) has a default password made from the bar's MAC address: "panda" and
-the last three bytes of it (`apPassword()` in `main.cpp`). The hotspot
-broadcasts its own MAC, which is the same but one higher in the last byte, so
-anyone in Wi-Fi range while it is on can work the password out and reach the
-bar's page. An owner who set their own password under *Wi-Fi* (8 or more
-characters) is not affected.
-
-**Why it came up:** an owner who typed a new name into the Wi-Fi network box
-lost the bar off their network and needed the hotspot. Working out how to tell
-them the password showed how easy it is for anyone else too (2026-12-19).
-
-**What has to stay true:** an owner who is locked out must still be able to
-get in with no USB, no button, no label and no trip to the plug. The board is
-often inside a printed case, and with a big printer set-up the plug can be
-hard to reach.
-
-**Decided (Sam, 2026-12-19):** a simple fixed default password, the same on
-every bar and written in the README, as a router's default is. The owner can
-still set their own under *Wi-Fi* (8 or more characters), as now. Not built.
-
-**Suggested with it, not decided:**
-
-- **Set your own when it is always on.** The hotspot is only up while the
-  bar has lost its Wi-Fi (gone a minute after it is back), so the default is
-  rarely on the air. A bar set to keep its hotspot on all the time is the
-  exception: when the owner chooses that, the page suggests setting their own
-  password.
-- **Fewer lockouts.** New Wi-Fi details are tried before they are kept. If the
-  bar cannot join within about 30 seconds it goes back to the network it was
-  on, and the page says so. The page also warns, before saving, when the
-  network typed is not one the bar can see. (The lockout above was a new name
-  typed into the network box.)
-
-**Talked through and put aside:** a page that only changes Wi-Fi while the
-hotspot has the default password (Sam: nobody is likely to bother joining it,
-and it is only up while the bar is off its Wi-Fi); a random password shown on
-the page (lost by owners who never noted it); the home Wi-Fi password as the
-hotspot's; power cycling three times or the button hold to open the hotspot
-(the plug and the button are often out of reach).
-
 ## Usage count
 
 **What:** let owners choose to have their bar counted, so the project knows

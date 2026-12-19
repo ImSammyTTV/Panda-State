@@ -1,0 +1,18 @@
+<!-- Draft for the release after 1.0.0. Rename to notes-<version>.md when the version is chosen. -->
+
+## Fixes and changes since 1.0.0
+
+- **New Wi-Fi is tried before it's kept.** If you give the bar a network it
+  can't join, it goes back to the one it was on within about 30 seconds and
+  the Wi-Fi section says why (network not found, or the password looks
+  wrong). Before, a typo or a name typed into the wrong box took the bar off
+  your network until you joined its hotspot.
+- **The page checks the network name first.** If the bar can't see a network
+  with that name, it asks before saving, and suggests the right one when only
+  the capitals differ.
+- **A simple default hotspot password.** The bar's own hotspot now uses
+  `pandastate` until you set your own under *Wi-Fi*, so you can always get
+  back in without opening the case or finding the MAC address. If you keep
+  the hotspot on all the time, the page suggests setting your own.
+- **Home Assistant switch.** The on/off switch now looks like every other
+  switch on the page.
