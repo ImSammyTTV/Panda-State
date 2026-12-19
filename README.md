@@ -19,7 +19,7 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 <p align="center"><img src="docs/hero.webp" alt="The bar's page on a computer, following a print from preparing to ready, and on a phone, where the bar is in Music mode" width="100%"></p>
 
-## New since 1.0
+## What's new
 
 **1.3**
 
