@@ -89,8 +89,9 @@ effects.
 
 ## Panda Aura (BIQU, for the A1 and A1 mini) as a board
 
-**Wanted (2026-12-20):** Sam wants it added, as PopStatus was: without a board
-here, marked "Not tried yet".
+**Done (2026-12-20, 7e1168a),** as PopStatus was: without a board here, marked
+"Not tried yet". The slot size came from its stock page (0x1A0000), so room is
+settled. Left: the speaker (no sound), and what the 9 LEDs on GPIO 1 are.
 
 **What:** run Panda State on BIQU's Panda Aura. Not started: this is what its
 stock images say, for deciding whether to.
