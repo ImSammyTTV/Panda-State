@@ -19,7 +19,24 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 <p align="center"><img src="docs/hero.webp" alt="The bar's page on a computer, following a print from preparing to ready, and on a phone, where the bar is in Music mode" width="100%"></p>
 
-## New in 1.1
+## New since 1.0
+
+**1.3**
+
+- ✏️ **Give each bar its own name**, with spaces, capitals and emoji.
+- 📦 **A fifth smaller**, leaving room for new features on every board.
+- ❓ **Boards it does not know yet**: save the stock firmware, tell us, or switch back.
+
+**1.2**
+
+- 💡 **Dark when the printer's light is off** (Bambu Lab), if you want.
+- 🎵 **Music between prints**, then back to the printer when one starts.
+- 🔅 **Dim instead of dark** when Idle or Offline's time is up.
+- 🧊 **Cooling can be switched off**: straight to Finished.
+- 📌 **A fixed address**, kept only once the page opens there.
+- 🔒 **A page password**, off unless you set one.
+
+**1.1**
 
 - 🔌 **Two more boards**: the Panda Aura (A1 and A1 mini) and the PopStatus.
 - 🖨️ **Snapmaker U1**, followed through Klipper.
