@@ -1304,7 +1304,12 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   http.setConnectTimeout(4000);
   http.setTimeout(5000);
   const String url = "http://" + address + ":" + String(port) +
-    "/printer/objects/query?webhooks=state&print_stats=state,print_duration&display_status=progress&virtual_sdcard=progress&heater_bed=temperature,target&extruder=temperature,target";
+    "/printer/objects/query?webhooks=state&print_stats=state,print_duration&display_status=progress&virtual_sdcard=progress&heater_bed=temperature,target"
+    /* The head in use, and every head a printer may have: the Snapmaker U1 has four, extruder to extruder3. Klipper answers
+       an object a printer does not have with an empty one, so asking for all of them costs a single printer nothing. */
+    "&toolhead=extruder&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target&extruder3=temperature,target"
+    /* The Snapmaker U1's own record of what is loaded in each of its four heads. Its presence is also how a U1 is known. */
+    "&print_task_config=filament_color_rgba,filament_exist,filament_type";
   if (!http.begin(net, url)) { prConnected = false; prSetError("That address does not work"); prWait(15000); return; }
   if (key.length()) http.addHeader("X-Api-Key", key);
   http.useHTTP10(true);   // the answer is read straight off the connection below, which a chunked HTTP/1.1 reply would garble
@@ -1340,8 +1345,27 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   prPercent = shown < 0 ? -1 : (int)lroundf(shown * 100);
   prBed = st["heater_bed"]["temperature"].isNull() ? NAN : st["heater_bed"]["temperature"].as<float>();
   prBedTarget = st["heater_bed"]["target"].isNull() ? NAN : st["heater_bed"]["target"].as<float>();
-  prNozzle = st["extruder"]["temperature"].isNull() ? NAN : st["extruder"]["temperature"].as<float>();
-  prNozzleTarget = st["extruder"]["target"].isNull() ? NAN : st["extruder"]["target"].as<float>();
+  /* The nozzle is the head in use: "extruder" for the first, "extruder1" to "extruder3" for the others. */
+  const char *head = st["toolhead"]["extruder"] | "extruder";
+  if (strncmp(head, "extruder", 8) != 0) head = "extruder";
+  const int headIdx = head[8] ? atoi(head + 8) : 0;
+  prNozzle = st[head]["temperature"].isNull() ? NAN : st[head]["temperature"].as<float>();
+  prNozzleTarget = st[head]["target"].isNull() ? NAN : st[head]["target"].as<float>();
+  /* A Snapmaker U1: its name, and the filament in each head, numbered 0 to 3 like trays, so the looks that use the loaded
+     filament's colour work as they do with an AMS. Other Klipper printers do not say what is loaded. */
+  JsonObjectConst task = st["print_task_config"];
+  if (!task.isNull() && task.size()) {
+    if (strcmp(prProduct, "Snapmaker U1") != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, "Snapmaker U1", sizeof prProduct); xSemaphoreGive(prLock); }
+    JsonArrayConst colours = task["filament_color_rgba"], exists = task["filament_exist"], types = task["filament_type"];
+    for (int i = 0; i < 4; i++) {
+      uint32_t colour = 0;
+      const char *type = types[i] | "";
+      if (!strcmp(type, "NONE")) type = "";
+      const bool has = (exists[i] | false) && trayColour(colours[i] | "", colour);
+      filRemember(i, colour, has, type);
+    }
+    prTrayNow = headIdx >= 0 && headIdx < 4 ? headIdx : 255;
+  }
   /* Moonraker gives the time spent, not the time left: worked out from the progress once there is enough of it to go on. */
   {
     const float spent = st["print_stats"]["print_duration"] | -1.0f;
@@ -3036,7 +3060,7 @@ static void handleStatus() {
   printer["type"] = prKind == PR_KLIPPER ? "klipper" : "bambu";
   printer["ip"] = prIp;
   printer["serial"] = prSerial;
-  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu only)
+  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu, or a Snapmaker U1 on Klipper)
   printer["port"] = prPort;
   /* Whether a Moonraker key is set, never the key. */
   printer["hasKey"] = prKind == PR_KLIPPER && prCode.length() > 0;
