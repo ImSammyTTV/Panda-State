@@ -16,3 +16,5 @@
   the hotspot on all the time, the page suggests setting your own.
 - **Home Assistant switch.** The on/off switch now looks like every other
   switch on the page.
+- **Icons on the home tiles.** Printer, Wi-Fi, Firmware and Home Assistant
+  each show the same icon as the section they open.
