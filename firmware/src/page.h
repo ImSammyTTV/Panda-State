@@ -387,13 +387,14 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .fwst{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}.fwst .pst b{white-space:normal;font-size:14px;line-height:1.35}.fwst .pst em{font-style:normal;font-weight:500;color:var(--t2);font-size:12.5px}
 .fwb{grid-template-columns:minmax(0,320px) auto;justify-content:start}
 .fzrow{display:flex;gap:10px;margin-top:12px;align-items:center}.fzrow>button{flex:none;height:38px;padding:0 16px;border-radius:12px;font-weight:600}
-.fzone{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:var(--bg);cursor:pointer}
+.fzone{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:38px;padding:0 12px 0 6px;border-radius:12px;border:1px dashed var(--line);background:var(--bg);cursor:pointer}
+.fzone .nm{flex-direction:row;align-items:baseline;gap:8px}.fzone .nm b,.fzone .nm .ds{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fzone .nm b{flex:none;max-width:70%}
 .fzone:hover,.fzone.over{border-color:var(--t2)}.fzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.fzic{flex:none;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--t2)}.fzic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fzic{flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:var(--t2)}.fzic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fwact .srow2{cursor:default}.btns{flex:none;display:flex;gap:8px;margin-left:auto}.btns button{height:38px;padding:0 16px;border-radius:12px;font-weight:600;white-space:nowrap}
 .warnb{color:#FF6B6B}
 @media(max-width:560px){.fwst{grid-template-columns:minmax(0,1fr)}.fwb{grid-template-columns:minmax(0,1fr) auto}#fold-fw .prcard{flex-wrap:wrap}#fold-fw .prcard .nm{flex-basis:calc(100% - 60px)}#fold-fw .prcard button{flex:1}
-.fzrow{flex-direction:column;align-items:stretch}.fzrow>button{height:44px}.fwact .srow2{flex-wrap:wrap;gap:10px}.btns{width:100%;flex-wrap:wrap}.btns button{flex:1 1 140px}}
+.fzrow{flex-direction:column;align-items:stretch}.fzrow>button,.fzrow>.fzone{flex:none;height:44px}.fwact .srow2{flex-wrap:wrap;gap:10px}.btns{width:100%;flex-wrap:wrap}.btns button{flex:1 1 140px}}
 /* The Wi-Fi section. */
 #fold-wifi .prcard{margin-top:12px}#fold-wifi .prcard:first-child{margin-top:0}#fold-wifi .prcard button{flex:none;height:40px;padding:0 18px;border-radius:12px;font-weight:600}
 .wfj{grid-template-columns:repeat(2,minmax(0,1fr))}#fold-wifi .sfoot{margin-top:14px;margin-bottom:22px}#fold-wifi .msg:empty{display:none}
