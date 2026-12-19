@@ -28,6 +28,11 @@
   `pandastate` until you set your own under *Wi-Fi*, so you can always get
   back in without opening the case or finding the MAC address. If you keep
   the hotspot on all the time, the page suggests setting your own.
+- **The hotspot no longer clashes with home networks on 192.168.4.x.**
+  Some routers hand out the same addresses as the bar's hotspot, and the bar
+  could drop off your network while its hotspot was on. Now the hotspot moves
+  to 10.42.0.1 while the bar is on such a network; the *Wi-Fi* card shows
+  where it is.
 - **Home Assistant switch.** The on/off switch now looks like every other
   switch on the page.
 - **Icons on the home tiles.** Printer, Wi-Fi, Firmware and Home Assistant
