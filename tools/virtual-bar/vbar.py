@@ -977,7 +977,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/api/wifi/scan':
             return self.json({'networks': [{'ssid': 'Virtual network', 'rssi': -52, 'open': False},
                                            {'ssid': 'Next door', 'rssi': -78, 'open': False},
-                                           {'ssid': 'Cafe guest', 'rssi': -84, 'open': True}]})
+                                           {'ssid': 'Cafe guest', 'rssi': -84, 'open': True}],
+                              'hidden': -70})
         self.send(404, 'text/plain', b'Not on a virtual bar')
 
     def do_POST(self):

@@ -1315,7 +1315,7 @@ function renderGroup(s){
    Opens by itself on a bar fresh from the stock firmware (the bar decides that once, on its first start), and again
    from Firmware. Four steps: board, Wi-Fi, printer, lights. The bar keeps the step, so after it joins Wi-Fi the page,
    opened again on that network, carries on where it was. Skip set-up, or the last step, closes it for good. */
-const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',kind:'',form:false,pairing:false,foundSig:'',look:''};
+const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',hid:false,hidden:null,kind:'',form:false,pairing:false,foundSig:'',look:''};
 const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone']};
 const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
 function suCheck(s){if(!s.setup||SU.closed)return;if(!s.setup.done&&!SU.open)suOpen(s.setup.step||1);if(SU.open)suLive(s);}
@@ -1366,29 +1366,34 @@ function suWifi(s){
   }
   const host=(s.hostname||'pandastate')+'.local';
   suSet('Join your Wi-Fi','Pick your network. It has to be a 2.4 GHz one; the bar cannot see 5 GHz networks.',
-    '<div class="sulist" id="sunets"></div><label class="sufld"><span>Password</span><input id="supw" type="password" placeholder="Your Wi-Fi password" autocomplete="off"></label>',
+    '<div class="sulist" id="sunets"></div><label class="sufld" id="suhidf"'+(SU.hid?'':' hidden')+'><span>Network name</span><input id="suname" type="text" placeholder="Its exact name, as your router shows it" autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="sufld"><span>Password</span><input id="supw" type="password" placeholder="Your Wi-Fi password" autocomplete="off"></label>',
     'The bar joins it. Put this device back on the same network and open '+host+', and the set-up carries on there.','Scan again','Join');
   suNets();
   if(!Array.isArray(SU.nets)&&SU.nets!=='busy')suScan(false);
   $('suback').onclick=()=>suScan(true);
   $('sunext').onclick=async()=>{
-    if(!SU.net){$('sumsg').textContent='Pick your network.';return;}
+    const nm=SU.hid?$('suname').value.trim():SU.net;
+    if(!nm){$('sumsg').textContent=SU.hid?'Type your network\u2019s name.':'Pick your network.';if(SU.hid)$('suname').focus();return;}
+    if(new TextEncoder().encode(nm).length>32){$('sumsg').textContent='A network name is at most 32 characters.';return;}
     $('sunext').disabled=true;await post('/api/setup',{step:3});
-    const r=await post('/api/wifi',{ssid:SU.net,password:$('supw').value});
+    const r=await post('/api/wifi',{ssid:nm,password:$('supw').value});
     $('sumsg').textContent=r.message||(r.ok?'Joining it now.':'Not saved');if(!r.ok)$('sunext').disabled=false;
   };
 }
 function suNets(){
   const L=$('sunets');if(!L)return;
   if(SU.nets==='busy'||SU.nets===null){L.innerHTML='<div class="sunone"><i class="spin"></i> Looking for networks\u2026</div>';return;}
-  if(SU.nets==='failed'||!SU.nets.length){L.innerHTML='<div class="sunone">'+(SU.nets==='failed'?'The scan did not finish. Try Scan again.':'No 2.4 GHz networks found. Try Scan again.')+'</div>';return;}
-  L.innerHTML=SU.nets.slice(0,8).map(n=>'<label class="surad"><input type="radio" name="sunet" value="'+esc(n.ssid)+'"'+(n.ssid===SU.net?' checked':'')+'><span class="sn"><b>'+esc(n.ssid)+'</b>'+(n.open?'<span>No password</span>':'')+'</span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span></label>').join('');
-  for(const r of document.getElementsByName('sunet'))r.onchange=()=>{SU.net=r.value;};
+  /* A hidden network sends no name, so it cannot be listed by one: a last row asks for it. With one in range it says so, with its signal. */
+  const heard=typeof SU.hidden==='number';
+  const hid='<label class="surad"><input type="radio" name="sunet" value=""'+(SU.hid?' checked':'')+'><span class="sn"><b>'+(heard?'Hidden network':'Not listed?')+'</b><span>Type its name</span></span>'+(heard?'<span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(SU.hidden)?' class="on"':'')+'></i>').join('')+'</span>':'')+'</label>';
+  if(SU.nets==='failed'||!SU.nets.length)L.innerHTML='<div class="sunone">'+(SU.nets==='failed'?'The scan did not finish. Try Scan again.':'No 2.4 GHz networks found. Try Scan again.')+'</div>'+hid;
+  else L.innerHTML=SU.nets.slice(0,8).map(n=>'<label class="surad"><input type="radio" name="sunet" value="'+esc(n.ssid)+'"'+(n.ssid===SU.net?' checked':'')+'><span class="sn"><b>'+esc(n.ssid)+'</b>'+(n.open?'<span>No password</span>':'')+'</span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span></label>').join('')+hid;
+  for(const r of document.getElementsByName('sunet'))r.onchange=()=>{SU.hid=!r.value;SU.net=r.value;const f=$('suhidf');if(f){f.hidden=!SU.hid;if(SU.hid)$('suname').focus();}};
 }
 async function suScan(again){
   SU.nets='busy';suNets();
   for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
-    if(r.networks){const seen=new Set();SU.nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);suNets();return;}
+    if(r.networks){const seen=new Set();SU.hidden=typeof r.hidden==='number'?r.hidden:null;SU.nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);suNets();return;}
     await new Promise(z=>setTimeout(z,800));}
   SU.nets='failed';suNets();
 }
