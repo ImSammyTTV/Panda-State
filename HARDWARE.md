@@ -39,16 +39,28 @@ board file and updater), and its hardware is the P2's with two more LEDs:
 
 | What | Value | Where it came from |
 |---|---|---|
-| LEDs | 27 on GPIO 5, RMT at 10 MHz | the LED table and the LED code |
+| LEDs | 27 on GPIO 5, RMT at 10 MHz, sent green, red, blue (GRB, as the P2) | the LED table, and the code that fills the pixel buffer |
 | Codec I2C and I2S | the P2's pins, ES8311 | stock's `get_i2c_pins` and `get_i2s_pins` |
 | Button | GPIO 9 | stock's button set-up |
 | Stock pairing record | NVS `app_nvs`, key `moonraker_info`, 92 bytes: U1 address at 0 (22), printer name at 22 (64), port at 88 (32-bit) | where stock reads and writes each field; this firmware reads it so an updated PopStatus keeps following its U1 |
 | Stock updater | `POST /ota` with `OTA-Type: ota_fw`, as the P2's | strings |
 
-Not known: its partition table (in the device's flash, not the image). Panda
-State needs the P2's two 1.9 MB slots; the PopStatus's stock app is 1.24 MB, so
-smaller slots cannot be ruled out. Colour order and LED direction are not
-known either.
+Not known: its partition table, which is in the device's flash, not in the
+image. Its stock app (1.24 MB) is too big for the standard 1 MB slots, so the
+table is a custom one, and the P2's, from the same code, has two 1.9 MB slots.
+Panda State is about 1.54 MB. If a PopStatus's slots turn out smaller, nothing
+is lost:
+
+- Stock's updater is ESP-IDF's own: a write past the end of the slot is
+  refused, and the image is checked before the bar is told to start it (the
+  image carries IDF's "Image length ... doesn't fit in partition length"
+  check). The upload fails and the PopStatus stays on its stock firmware.
+- Panda State's add-on library finds its room at the end of whichever slot it
+  is in, and only uses it if the slot is big enough and that room is blank;
+  otherwise add-ons are not kept. Its own updates refuse an image bigger than
+  the slot.
+
+LED direction is not known; it can be flipped on the page.
 
 ## Not found yet
 
