@@ -112,22 +112,23 @@ still set their own under *Wi-Fi* (8 or more characters), as now. Not built.
 
 **Suggested with it, not decided:**
 
-- **Wi-Fi only while the default is in use.** With the public default, anyone
-  in range can join while the hotspot is on. On the hotspot, as long as its
-  password is still the default, the page only changes the Wi-Fi details:
-  installing firmware and other settings stay locked, because a firmware
-  upload could read the saved Wi-Fi password and printer access code. An
-  owner who set their own hotspot password gets the whole page.
+- **Set your own when it is always on.** The hotspot is only up while the
+  bar has lost its Wi-Fi (gone a minute after it is back), so the default is
+  rarely on the air. A bar set to keep its hotspot on all the time is the
+  exception: when the owner chooses that, the page suggests setting their own
+  password.
 - **Fewer lockouts.** New Wi-Fi details are tried before they are kept. If the
   bar cannot join within about 30 seconds it goes back to the network it was
   on, and the page says so. The page also warns, before saving, when the
   network typed is not one the bar can see. (The lockout above was a new name
   typed into the network box.)
 
-**Talked through and put aside:** a random password shown on the page (lost
-by owners who never noted it); the home Wi-Fi password as the hotspot's;
-power cycling three times or the button hold to open the hotspot (the plug
-and the button are often out of reach).
+**Talked through and put aside:** a page that only changes Wi-Fi while the
+hotspot has the default password (Sam: nobody is likely to bother joining it,
+and it is only up while the bar is off its Wi-Fi); a random password shown on
+the page (lost by owners who never noted it); the home Wi-Fi password as the
+hotspot's; power cycling three times or the button hold to open the hotspot
+(the plug and the button are often out of reach).
 
 ## Usage count
 
