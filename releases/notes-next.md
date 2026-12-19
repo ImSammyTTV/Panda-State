@@ -61,6 +61,11 @@
   it is a PopStatus from the firmware it replaces, and keeps following the U1
   that firmware was paired with. Not tried on a real PopStatus yet: an issue
   saying how it went is welcome.
+- **Panda Aura.** Panda State now runs on BIQU's Panda Aura for the A1 and
+  A1 mini: all its LEDs along the gantry, and the 9 beside them. It knows
+  which Aura it is from the firmware it replaces, and keeps its Wi-Fi and the
+  printer it was paired with. Its speaker stays quiet. Not tried on a real
+  Aura yet: an issue saying how it went is welcome.
 - **Now under the GPL-3.0.** From this version Panda State is free software
   under the GNU General Public License version 3 instead of MIT. Nothing
   changes for using it. Anything shared that is built from it has to keep the

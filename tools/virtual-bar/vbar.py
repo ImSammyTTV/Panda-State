@@ -26,7 +26,7 @@ ap.add_argument('--port', type=int, default=80)
 ap.add_argument('--state-file', default=None, help='where its settings and group are kept between runs')
 ap.add_argument('--no-announce', action='store_true')
 ap.add_argument('--pretend-sound', action='store_true', help='in music mode, move the meter to a made-up sound level (for pictures)')
-ap.add_argument('--board', default='p2', choices=['p2', 'status', 'lux', 'rgb', 'popstatus'], help='which Panda board it pretends to be')
+ap.add_argument('--board', default='p2', choices=['p2', 'status', 'lux', 'rgb', 'popstatus', 'aura', 'auramini'], help='which Panda board it pretends to be')
 ap.add_argument('--pretend-bars', default=None, help='a JSON file of bars [{id,name,ip,version}] that a look on the network finds, read at each look (to try the menu of bars without avahi)')
 ap.add_argument('--follow', default=None, help='the id of a linked bar to show as it is; set on its page too')
 args = ap.parse_args()
@@ -81,7 +81,7 @@ def default_config():
 # ---------------------------------------------------------------- what it keeps
 wifi_try = {}
 upd = {'auto': True, 'self': False, 'from': '02:00', 'to': '05:00'}   # the update settings; not kept between runs
-BOARD_NAMES = {'p2': 'Panda Status P2', 'status': 'Panda Status', 'lux': 'Panda Lux RGB', 'rgb': 'Panda RGB Controller', 'popstatus': 'PopStatus'}
+BOARD_NAMES = {'p2': 'Panda Status P2', 'status': 'Panda Status', 'lux': 'Panda Lux RGB', 'rgb': 'Panda RGB Controller', 'popstatus': 'PopStatus', 'aura': 'Panda Aura A1', 'auramini': 'Panda Aura A1 mini'}
 bar = {'name': args.name, 'config': default_config(), 'rev': 0, 'members': [], 'follow': ''}
 if os.path.exists(STATE_FILE):
     try:

@@ -65,7 +65,7 @@
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
 
-/* One source and one image for five BIQU boards, all ESP32-C3. Which of them
+/* One source and one image for BIQU's boards, all ESP32-C3. Which of them
    it is running on is settled at start-up (boardBegin, further down) from
    something on the bar that says so, never from a guess: the wrong pins on
    the wrong board matter (on the RGB Controller, the P2's microphone clock
@@ -73,9 +73,9 @@
    pin is touched, and the page asks the owner which it is. Pins for the
    original Panda Status and the RGB Controller were read out of BTT's own
    V1.0.3 and V1.0.2 images (the RMT channel table and the LEDC channel
-   set-up), not guessed; the PopStatus's out of its v1.0.0 image the same way.
+   set-up), not guessed; the PopStatus's and the Panda Aura's out of their v1.0.0 images the same way.
    The numbers are kept in the settings store: a new board goes on the end. */
-enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_COUNT };
+enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_AURA, BD_AURA_MINI, BD_COUNT };
 struct BoardInfo {
   const char *id;      // in the API and the settings store, and in the tag of the per-board images of earlier versions
   const char *name;
@@ -98,6 +98,11 @@ static const BoardInfo BOARDS[BD_COUNT] = {
      (LEDs on GPIO 5, the ES8311 microphone on the same I2C and I2S pins, the button on GPIO 9) with 27 LEDs. Its stock
      image calls itself "u1_status_" and the date it was built, so only the start is compared. */
   {"popstatus", "PopStatus", "u1_status_*", "PopStatus", "PandaState-Setup"},
+  /* The Panda Aura, a light along the gantry of a Bambu Lab A1 or A1 mini, one image for each: its own code, not the
+     P2's. LEDs on GPIO 0 (60 on the A1's, 42 on the A1 mini's) and 9 more on GPIO 1, both sent green, red, blue. Its
+     speaker is left alone: Panda State plays no sound, and with nothing sent to it the amplifier has nothing to play. */
+  {"aura", "Panda Aura A1", "panda_aura_a1", "PandaAuraA1", "PandaState-Setup"},
+  {"auramini", "Panda Aura A1 mini", "panda_aura_a1mini", "PandaAuraA1mini", "PandaState-Setup"},
 };
 static uint8_t myBoard = BD_NONE;
 /* What said so (boardBegin). Kept beside the board, and given to the page by name. */
@@ -113,6 +118,7 @@ static inline bool isP2() { return myBoard == BD_P2; }
 static inline bool isRgb() { return myBoard == BD_RGB; }
 static inline bool isLux() { return myBoard == BD_LUX; }
 static inline bool isPop() { return myBoard == BD_POP; }
+static inline bool isAura() { return myBoard == BD_AURA || myBoard == BD_AURA_MINI; }
 /* The boards with the ES8311 microphone, and with it Music mode and the button's presses. */
 static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP; }
 /* The two boards whose strip is whatever is plugged in. */
@@ -124,8 +130,14 @@ static const char OLD_BOARD_TAG[] = "PANDA-STATE-BOARD:";
 extern "C" const char PANDA_BOARD_TAG[] __attribute__((section(".rodata_custom_desc"), used, aligned(4))) =
   "PANDA-STATE-IMAGE:all;" FW_VERSION " " __DATE__ " " __TIME__;
 
-/* The largest firmware image the bar takes: the last 64 KB block of each app slot holds the add-on library (0.7.23), and an update erases whole 64 KB blocks as it goes. */
-static const uint32_t LIB_IMAGE_LIMIT = 0x1F0000 - 0x10000;
+/* The last 64 KB block of each app slot holds the add-on library (0.7.23), and an update erases whole 64 KB blocks as it
+   goes, so an image may fill the slot up to that block. The slots are the stock firmware's: 1.94 MB on the P2 (the
+   largest image 1.87 MB), 1.63 MB on the Panda Aura (the largest 1.56 MB, read from its stock page's own limit). */
+static const uint32_t LIB_BLOCK = 0x10000;
+static uint32_t imageLimit() {
+  const esp_partition_t *spare = esp_ota_get_next_update_partition(nullptr);
+  return spare && spare->size > LIB_BLOCK ? spare->size - LIB_BLOCK : 0;
+}
 
 /* The name every bar answers to on the network unless its owner gives it another: pandastate.local, on every board. The board's stock name (PandaStatusP2 and the rest) and "pandastatus" keep answering beside it (keepOtherNames), so a bookmark from stock or from an earlier version still lands on the bar. */
 static const char *const DEFAULT_HOST = "pandastate";
@@ -149,6 +161,10 @@ static const uint8_t LED_PIN = 5;
 static const uint8_t LED_COUNT = 25;
 /* The PopStatus's own strip: 27 LEDs, the count its stock image uses throughout its LED code. */
 static const uint8_t POP_LEDS = 27;
+/* The Panda Aura's, read out of its stock images: the gantry light on GPIO 0, and 9 more LEDs on GPIO 1 that its stock
+   firmware lights with the same effects. */
+static const uint8_t AURA_PIN = 0, AURA_SIDE_PIN = 1;
+static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 /* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
 static const uint16_t STRIP_MAX = 300;
 static uint16_t stripLength = 25;
@@ -165,6 +181,8 @@ static const uint8_t PIN_BUTTON = 9;   // to ground when pressed; stock reads it
    has not been confirmed on the real LEDs yet (GRB is only the usual one). */
 /* Three bytes a LED as built; outBegin makes it four for the Lux, where the colour order setting still picks which of the three colours goes where and the white channel (last on the wire) stays off. Building this touches no pin: that waits for outBegin, and only for a board that has a strip. */
 static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
+/* The Panda Aura's second set of LEDs. Only begun on an Aura. */
+static Adafruit_NeoPixel strip2(AURA_SIDE_LEDS, AURA_SIDE_PIN, NEO_RGB + NEO_KHZ800);
 /* The library hands any POST that is not a form upload to the same upload function, with no upload behind it; this is how that function can tell (0.7.11 fell over on one). */
 struct PandaServer : WebServer {
   using WebServer::WebServer;
@@ -1577,7 +1595,7 @@ static void printerTask(void *) {
 static bool readStockPairing(String &ip, String &serial, String &code) {
   nvs_handle_t handle;
   if (nvs_open("app_nvs", NVS_READONLY, &handle) != ESP_OK) return false;
-  uint8_t blob[57];
+  uint8_t blob[192];   // 57 bytes on the P2, 169 on the Panda Aura: the same fields first, then more
   size_t length = sizeof blob;
   esp_err_t result = nvs_get_blob(handle, "bambu_mqtt_info", blob, &length);
   nvs_close(handle);
@@ -2431,9 +2449,28 @@ static void outBegin() {
   if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
   if (stripSettable()) strip.updateLength(stripLength);
   if (isPop()) strip.updateLength(POP_LEDS);
+  if (isAura()) {
+    strip.setPin(AURA_PIN);
+    strip.updateLength(myBoard == BD_AURA ? AURA_LEDS : AURA_MINI_LEDS);
+    strip2.begin();
+    strip2.clear();
+    strip2.show();
+  }
   strip.begin();
   strip.clear();
   strip.show();
+}
+
+/* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched. */
+static void outStrip(Adafruit_NeoPixel &s) {
+  const int n = s.numPixels();
+  for (int j = 0; j < n; j++) {
+    const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
+    uint8_t wire[3];
+    wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
+    s.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
+  }
+  s.show();
 }
 static void outShow() {
   if (myBoard == BD_NONE) return;
@@ -2453,15 +2490,8 @@ static void outShow() {
     return;
   }
   if (stripSettable() && strip.numPixels() != stripLength) { strip.clear(); strip.show(); strip.updateLength(stripLength); }
-  const int n = strip.numPixels();   // the P2's own 25, the PopStatus's 27, or the length set for a strip that is plugged in
-  for (int j = 0; j < n; j++) {
-    /* Nearest of the 25: a longer strip shows the same picture, stretched. */
-    const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
-    uint8_t wire[3];
-    wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
-    strip.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
-  }
-  strip.show();
+  outStrip(strip);   // the P2's own 25, the PopStatus's 27, the Aura's 60 or 42, or the length set for a strip that is plugged in
+  if (isAura()) outStrip(strip2);
 }
 
 static void renderProgress() {
@@ -2647,7 +2677,7 @@ static bool saveWifi(const char *ssid, const char *pass) {
 static bool readStockWifi(String &ssid, String &pass) {
   nvs_handle_t handle;
   if (nvs_open("app_nvs", NVS_READONLY, &handle) != ESP_OK) return false;
-  uint8_t blob[228];
+  uint8_t blob[256];   // 228 bytes on the P2, 244 on the Panda Aura: the same two fields first
   size_t length = sizeof blob;
   esp_err_t result = nvs_get_blob(handle, "wifi_info", blob, &length);
   nvs_close(handle);
@@ -4463,14 +4493,14 @@ static void handleFactory() {
   ESP.restart();
 }
 
-/* {"board":"p2|status|lux|rgb|popstatus"}: the owner says which board this is. For a bar with nothing on it that says, and
+/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini"}: the owner says which board this is. For a bar with nothing on it that says, and
    for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
    the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
 static void handleBoard() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
-  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb or popstatus");
+  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura or auramini");
   if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
@@ -4558,7 +4588,7 @@ static void handleUpdateChunk() {
       if (!imageFits(board) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, boardName());
       else if (!imageFits(board)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
     }
-    if (uploadOk && Update.progress() + upload.currentSize > LIB_IMAGE_LIMIT) { Update.abort(); uploadOk = false; barProgress = -1; }   // would reach the add-on library
+    if (uploadOk && Update.progress() + upload.currentSize > imageLimit()) { Update.abort(); uploadOk = false; barProgress = -1; }   // would reach the add-on library
     if (uploadOk && !Update.hasError()) Update.write(upload.buf, upload.currentSize);
     if (uploadOk && whole) barProgress = (int8_t)min<uint64_t>(99, (uint64_t)upload.totalSize * 100 / whole);
   } else if (upload.status == UPLOAD_FILE_END) {
@@ -4825,7 +4855,7 @@ static bool updInstall() {
   if (code != 200) return updFail("Download: " + f.error(code));
   const int total = f.http.getSize();
   if (total <= 0) return updFail("The download did not say how big it is");
-  if ((uint32_t)total > LIB_IMAGE_LIMIT) return updFail("The download is bigger than the bar takes (1.87 MB)");
+  if ((uint32_t)total > imageLimit()) return updFail("The download is bigger than this bar takes (" + String(imageLimit() / 1048576.0f, 2) + " MB)");
   if (!Update.begin(total)) return updFail(String("Will not fit: ") + Update.errorString());
 
   mbedtls_sha256_context sha;
@@ -5158,7 +5188,7 @@ static bool libSectorGood(const esp_partition_t *part, int slot, char *buf, LibH
 
 /* Whether the end of this app slot can hold the library: every sector blank or already the library's. */
 static bool libRoomIn(const esp_partition_t *part, uint32_t *buf) {
-  if (!part || part->size < LIB_IMAGE_LIMIT + LIB_SLOTS * LIB_SECTOR) return false;
+  if (!part || part->size < 2 * LIB_BLOCK) return false;
   for (int i = 0; i < LIB_SLOTS; i++) {
     if (esp_partition_read(part, libOffsetIn(part, i), buf, LIB_SECTOR) != ESP_OK) return false;
     if (buf[0] == LIB_MAGIC || buf[0] == LIB_MAGIC_OLD) continue;
@@ -5180,7 +5210,7 @@ static void libBegin() {
   }
   libPart = spare;
   /* The running slot held the library before the last update (or before going back a version): what is newer there comes across. */
-  const bool runningRoom = running && running->size >= LIB_IMAGE_LIMIT + LIB_SLOTS * LIB_SECTOR;
+  const bool runningRoom = running && running->size >= 2 * LIB_BLOCK;
   int copied = 0, count = 0;
   for (int i = 0; i < LIB_SLOTS; i++) {
     LibHead here, there;

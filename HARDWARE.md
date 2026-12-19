@@ -62,6 +62,29 @@ is lost:
 
 LED direction is not known; it can be flipped on the page.
 
+## The Panda Aura
+
+Read out of BIQU's Panda Aura v1.0.0 images (`panda_aura_a1` and
+`panda_aura_a1mini`, ESP-IDF 5.4.1), not off a real one. Its own code, not the
+P2's: a light along the gantry of a Bambu Lab A1 or A1 mini, with a speaker.
+
+| What | Value | Where it came from |
+|---|---|---|
+| LEDs | GPIO 0, RMT at 10 MHz, sent green, red, blue: 60 on the A1's, 42 on the A1 mini's | the channel set-up; the loops that fill the buffer and the bytes sent (180 / 126) |
+| More LEDs | GPIO 1, 9 more, also green, red, blue | the two-channel send |
+| Buttons | GPIO 9 and GPIO 2 | the button library's two buttons |
+| Speaker | I2S (MCLK 4, BCK 6, WS 5, DOUT 7), amplifier enable on GPIO 3; MP3s in a FAT partition `storage` | the board file; the mount and file names |
+| Stock Wi-Fi record | NVS `app_nvs`, key `wifi_info`, 244 bytes: name at 0 (33), password at 33 (64), as the P2's, then more | where the fields are used |
+| Stock pairing record | NVS `app_nvs`, key `bambu_mqtt_info`, 169 bytes: address at 0 (16), access code at 16 (9), serial at 25 (16), as the P2's, then more | the same |
+| Stock updater | `POST /ota` with `OTA-Type: ota_fw`, as the P2's; its page allows files up to 0x1A0000 bytes | the handler; the stock page's own size check |
+| .local name | `PandaAuraA1` / `PandaAuraA1mini` | the string beside its `_http._tcp` record |
+
+Its app slots are 0x1A0000 (1.63 MB), smaller than the P2's. Panda State keeps
+the last 64 KB of a slot for the add-on library, so an image may be up to
+1.56 MB; the release check refuses a bigger one. Panda State never touches the
+`storage` partition or the speaker's pins, so going back to stock keeps the
+sounds. GPIO 2 (the second button) is not used.
+
 ## Not found yet
 
 - **What stock's second kind of button press and its 5 s hold do.** This firmware's choices for those are its own.
