@@ -67,7 +67,7 @@ input[type=range]{width:100%;accent-color:var(--c)}
 button{height:34px;padding:0 14px;border-radius:999px;border:0;background:rgba(var(--ink),.09);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 button:hover{background:rgba(var(--ink),.17)}button.go{background:var(--text);color:var(--bg)}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.line label{font-size:13px;color:var(--t2)}
-.grow{flex:1;min-width:140px}#boardask.new .grow{flex-basis:100%}.msg{font-size:13px;color:var(--t2);min-height:18px;margin-top:10px}
+.grow{flex:1;min-width:140px}#boardask.new{display:block;margin-top:16px;padding:16px 16px 14px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}#boardask.new .grow{display:block;font-size:13px;line-height:1.5;color:var(--t2)}#boardask.new .grow b{display:block;margin-bottom:4px;font-size:15px;color:var(--text)}.nbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}@media(max-width:560px){.nbtns{display:grid;grid-template-columns:1fr 1fr}.nbtns .go{grid-column:1/-1;height:40px}}.msg{font-size:13px;color:var(--t2);min-height:18px;margin-top:10px}
 .head2{display:flex;align-items:center;gap:8px;margin-bottom:12px}.head2 h2{margin:0}.head2 .sp{margin-left:auto;display:flex;gap:8px}
 .tiles,.store{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
 .tile{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:20px;background:rgba(var(--ink),.045);border:1px solid var(--line);min-width:0}
@@ -585,7 +585,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="kick">On the bar now</div>
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
-  <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><button class="go" id="newsave" hidden>Save stock firmware</button><button id="newtell" hidden>Tell us on GitHub</button><button id="newback" hidden>Switch back to stock</button></div>
+  <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><span class="nbtns" id="newbtns" hidden><button class="go" id="newsave">Save stock firmware</button><button id="newtell">Tell us on GitHub</button><button id="newback">Switch back to stock</button></span></div>
   <div class="bar" id="bar"></div>
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
@@ -956,8 +956,10 @@ function build(s){
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
   /* A board Panda State does not know yet: the owner can help add it (a copy of the stock firmware shows how the board is wired), then go back. */
-  $('boardgo').hidden=!!alien; $('newsave').hidden=$('newtell').hidden=$('newback').hidden=!alien; newBoard=alien?os:null; $('boardask').classList.toggle('new',!!alien);
-  $('boardasktext').textContent=alien?'Panda State does not know this board yet (its stock firmware calls itself "'+alien+'"), so its lights are left off. You can help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.':'This bar could not tell which Panda board it is, so its lights are off until you say.';
+  $('boardgo').hidden=!!alien; $('newbtns').hidden=!alien; newBoard=alien?os:null; $('boardask').classList.toggle('new',!!alien);
+  if(alien){const t=document.createElement('b');t.textContent='A board Panda State does not know yet';
+    $('boardasktext').replaceChildren(t,'Its stock firmware calls itself "'+alien+'", so the lights are left off. To help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.');}
+  else $('boardasktext').textContent='This bar could not tell which Panda board it is, so its lights are off until you say.';
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
