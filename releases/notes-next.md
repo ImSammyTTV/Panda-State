@@ -28,6 +28,14 @@
   `pandastate` until you set your own under *Wi-Fi*, so you can always get
   back in without opening the case or finding the MAC address. If you keep
   the hotspot on all the time, the page suggests setting your own.
+- **The page opens by itself on the hotspot.** Join the bar's hotspot and
+  your phone or computer shows its page straight away, the way hotel Wi-Fi
+  shows its sign-in page. The hotspot also stays steady now: while the bar
+  was looking for a network that had gone, a phone kept losing the hotspot,
+  and a scan dropped it too. The network list loads at once, from a scan the
+  bar made before you joined.
+- **Enter works in the page's fields.** It does what the card's main button
+  does, such as Save and join or Pair.
 - **The hotspot no longer clashes with home networks on 192.168.4.x.**
   Some routers hand out the same addresses as the bar's hotspot, and the bar
   could drop off your network while its hotspot was on. Now the hotspot moves

@@ -32,6 +32,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <WebServer.h>
+#include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <mdns.h>
 #include <Preferences.h>
@@ -2590,7 +2591,13 @@ static void render() {
 
 static String wifiSsid, wifiPass;
 static bool apUp = false;
-static uint32_t scanHoldAt = 0;   // set while a scan has the saved network's retries held back (see handleWifiScan)
+static uint32_t scanHoldAt = 0;   // set while a scan has the saved network's retries held back (see scanStart)
+/* The last scan's answer, kept. While someone is on the hotspot they get this instead of a new scan: a scan takes the
+   radio off the hotspot's channel for a moment, and a phone on it lost the hotspot and closed the page. */
+static String scanCache;
+static uint32_t scanCacheAt = 0;
+static void scanStart();
+static void scanCollect();
 static bool apByButton = false;       // asked for by hand, so it is not taken down again just because Wi-Fi is fine
 static uint32_t connectedSince = 0;   // 0 while not connected
 static uint32_t lastTryAt = 0;
@@ -2718,6 +2725,34 @@ static void startAp() {
    hotspot, who would lose the page mid-step, unless that has gone on for two minutes: a device left on the hotspot must
    not keep the bar off its home network for good. It does not move back when Wi-Fi drops: that would only move it again
    when Wi-Fi returns. */
+/* The page opens by itself when a phone or computer joins the hotspot, as a hotel's Wi-Fi sign-in does. Joining a
+   network, a device asks a known address whether it has reached the internet. On the hotspot every name is answered
+   with the bar's own address, so that question reaches the bar, which answers it by sending the device to its page:
+   the device shows it at once. Only on the hotspot: a request that came in over the home network is never redirected. */
+static DNSServer portalDns;
+static uint32_t portalAt = 0;   // the address the name answers point to; 0 while they are off
+
+static void portalLoop() {
+  const uint32_t want = apUp ? (uint32_t)WiFi.softAPIP() : 0;
+  if (want != portalAt) {
+    if (portalAt) portalDns.stop();
+    if (want) portalDns.start(53, "*", WiFi.softAPIP());
+    portalAt = want;
+  }
+  if (portalAt) portalDns.processNextRequest();
+}
+
+/* A request that came over the hotspot for some other name (a device checking for the internet) is sent to the page. */
+static bool portalSend() {
+  if (!apUp || server.client().localIP() != WiFi.softAPIP()) return false;
+  const String ap = WiFi.softAPIP().toString();
+  if (server.hostHeader() == ap) return false;
+  server.sendHeader("Location", "http://" + ap + "/");
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(302, "text/plain", "");
+  return true;
+}
+
 static void apKeepClear() {
   static uint32_t clashSince = 0;
   if (!apUp || WiFi.status() != WL_CONNECTED || (uint32_t)WiFi.localIP() == 0
@@ -2967,10 +3002,26 @@ static void watchTrial() {
   /* A scan that held the retries back has finished (or never will): the saved network is tried again at once. */
   if (scanHoldAt && (WiFi.scanComplete() != WIFI_SCAN_RUNNING || millis() - scanHoldAt > 20000)) {
     scanHoldAt = 0;
-    WiFi.setAutoReconnect(true);
-    if (WiFi.status() != WL_CONNECTED && wifiSsid.length()) { WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); lastTryAt = millis(); }
+    WiFi.setAutoReconnect(!(apUp && WiFi.status() != WL_CONNECTED));
+    if (WiFi.status() != WL_CONNECTED && wifiSsid.length() && !(apUp && WiFi.softAPgetStationNum() > 0)) { WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); lastTryAt = millis(); }
   }
   const bool connected = WiFi.status() == WL_CONNECTED;
+  /* The setup hotspot shares the radio with the search for the saved network. The framework searches again the moment
+     an attempt fails, and every search hops across all the channels, taking the hotspot with it: a phone on the hotspot
+     was dropped, or could not join at all. So while the hotspot is up and the bar is off Wi-Fi, the saved network is
+     only tried every 30 seconds (below), and not at all while someone is on the hotspot: they are there to change it. */
+  static bool quiet = false;
+  const bool wantQuiet = apUp && !connected && !trySsid.length();   // a new network being tried keeps the usual retries for its 30 seconds
+  if (wantQuiet != quiet && !scanHoldAt) { quiet = wantQuiet; WiFi.setAutoReconnect(!quiet); }
+  const bool apInUse = apUp && WiFi.softAPgetStationNum() > 0;
+  /* While the setup hotspot is up and nobody is on it, the list of networks is kept fresh, so whoever joins gets one at once. */
+  scanCollect();
+  static uint32_t lastBgScan = 0;
+  if (apUp && !apInUse && !connected && !trySsid.length() && WiFi.scanComplete() != WIFI_SCAN_RUNNING
+      && (!scanCacheAt || millis() - scanCacheAt > 120000) && (!lastBgScan || millis() - lastBgScan > 120000)) {
+    lastBgScan = millis() | 1;
+    scanStart();
+  }
   /* When the network was last lost (or boot, if it has never been up). Kept apart from lastTryAt, which moves on every retry. */
   static uint32_t lostAt = 0;
   if (connected && !connectedSince) connectedSince = millis();
@@ -3012,7 +3063,7 @@ static void watchTrial() {
       startAp();
     }
     /* The same retry a proven build makes, below. Wi-Fi details given through the setup network are joined by one call, and that call can be refused while the radio is busy: without this they were never tried again before the trial ran out. */
-    if (onTrial && !scanHoldAt && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
+    if (onTrial && !scanHoldAt && !apInUse && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
       lastTryAt = millis();
       WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
     }
@@ -3023,7 +3074,7 @@ static void watchTrial() {
   /* With no network name saved at all (a bar flashed from new) there is nothing to wait for: the setup network comes up at once. */
   if (!apUp && (apAlways || (!connected && (millis() - lostAt > AP_AFTER_MS || !wifiSsid.length())))) startAp();
   if (connected && apUp && !apByButton && !apAlways && millis() - connectedSince > 60000) stopAp();
-  if (!scanHoldAt && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
+  if (!scanHoldAt && !apInUse && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
     lastTryAt = millis();
     WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
   }
@@ -4224,26 +4275,28 @@ static void handleAp() {
 /* Networks in range, for the Wi-Fi card and the set-up. The first call starts a scan; the page asks again until it has
    finished. A hidden network is heard too, but it sends no name and none can be learned from it: the answer gives only
    the strongest one's signal ("hidden"), and the page asks for the name. */
-static void handleWifiScan() {
-  const int16_t found = WiFi.scanComplete();
-  JsonDocument doc;
-  if (found == WIFI_SCAN_RUNNING) { doc["scanning"] = true; return sendJson(200, doc); }
-  if (found < 0 || server.hasArg("again")) {
-    WiFi.scanDelete();
-    /* Off Wi-Fi the radio keeps trying the saved network: the framework starts again the moment an attempt fails, and a
-       scan cannot start while one is under way, so on the setup hotspot the page only ever got "did not finish". The
-       retries are held back for the scan and start again as soon as it is done (watchTrial). Not while a new network
-       is being tried: that has its own 30 seconds. */
-    if (WiFi.status() != WL_CONNECTED && !trySsid.length()) {
-      WiFi.setAutoReconnect(false);
-      WiFi.disconnect();
-      delay(100);   // the attempt under way is called off before the scan asks for the radio
-      scanHoldAt = millis() | 1;
-    }
-    WiFi.scanNetworks(true, true);
-    doc["scanning"] = true;
-    return sendJson(200, doc);
+/* Starts a scan. Off Wi-Fi the radio keeps trying the saved network: the framework starts again the moment an attempt
+   fails, and a scan cannot start while one is under way, so on the setup hotspot the page only ever got "did not
+   finish". The retries are held back for the scan and start again as soon as it is done (watchTrial). Not while a new
+   network is being tried: that has its own 30 seconds. With the hotspot up each channel is listened to for less time,
+   so the radio is away from the hotspot's channel for about a second rather than four. */
+static void scanStart() {
+  if (WiFi.status() != WL_CONNECTED && !trySsid.length()) {
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect();
+    delay(100);   // the attempt under way is called off before the scan asks for the radio
+    scanHoldAt = millis() | 1;
   }
+  WiFi.scanDelete();
+  WiFi.scanNetworks(true, true, false, apUp ? 90 : 300);
+}
+
+/* A finished scan becomes the kept answer. A hidden network is heard too, but it sends no name and none can be learned
+   from it: the answer gives only the strongest one's signal ("hidden"), and the page asks for the name. */
+static void scanCollect() {
+  const int16_t found = WiFi.scanComplete();
+  if (found < 0) return;
+  JsonDocument doc;
   JsonArray list = doc["networks"].to<JsonArray>();
   for (int i = 0; i < found; i++) {
     const String ssid = WiFi.SSID(i);
@@ -4257,6 +4310,28 @@ static void handleWifiScan() {
     one["open"] = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
   }
   WiFi.scanDelete();
+  scanCache = "";
+  serializeJson(doc, scanCache);
+  scanCacheAt = millis() | 1;
+}
+
+/* Networks in range, for the Wi-Fi card and the set-up. The page asks until it has an answer; ?again asks for a new
+   scan. Someone on the hotspot gets the kept list (with its age, and "held") rather than a new scan, which would drop
+   them from it; anyone else gets a new one, or the kept one if it is under a minute old. */
+static void handleWifiScan() {
+  scanCollect();
+  JsonDocument doc;
+  if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) { doc["scanning"] = true; return sendJson(200, doc); }
+  const bool viaHotspot = apUp && server.client().localIP() == WiFi.softAPIP();
+  const uint32_t age = millis() - scanCacheAt;
+  if (scanCacheAt && (viaHotspot || (!server.hasArg("again") && age < 60000))) {
+    if (deserializeJson(doc, scanCache)) doc.clear();
+    doc["age"] = age / 1000;
+    if (viaHotspot) doc["held"] = true;
+    return sendJson(200, doc);
+  }
+  scanStart();
+  doc["scanning"] = true;
   sendJson(200, doc);
 }
 
@@ -6362,7 +6437,7 @@ void setup() {
   haLoad();
   if (haOn) haStart();
 
-  server.on("/", HTTP_GET, []() { server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", PAGE); });
+  server.on("/", HTTP_GET, []() { if (portalSend()) return; server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", PAGE); });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/state", HTTP_POST, handleState);
   server.on("/api/config", HTTP_POST, handleConfig);
@@ -6426,7 +6501,7 @@ void setup() {
   server.on("/api/bars/known", HTTP_GET, handleKnown);
   server.on("/api/bars/known", HTTP_POST, handleKnown);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
-  server.onNotFound([]() { sendResult(false, "Not found"); });
+  server.onNotFound([]() { if (portalSend()) return; sendResult(false, "Not found"); });
   server.beginQueued(12);
   {
     const String saved = prefs.getString("host", "");
@@ -6749,6 +6824,7 @@ static void handleLog() {
 
 void loop() {
   server.handleClient();
+  portalLoop();
   static uint32_t lastFrameAt = 0;
   /* Slower while an update is being written: the LED signal is bit-timed and shares the core with the flash writes, so a frame now and then may come out wrong. At this rate that is a flicker on a progress bar, nothing worse. */
   if (millis() - lastFrameAt >= (Update.isRunning() ? 150u : 25u)) {

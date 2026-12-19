@@ -1272,11 +1272,13 @@ function drawNets(){
   L.querySelectorAll('.netrow').forEach(b=>b.onclick=()=>{const n=nets[+b.dataset.i];netPick=n.ssid;$('ssid').value=n.ssid;$('pass').value='';$('pass').placeholder=n.open?'None needed':'';drawNets();if(!n.open)$('pass').focus();});
 }
 $('ssid').oninput=()=>{netPick=$('ssid').value;if(Array.isArray(nets))drawNets();};
+/* Said under a list the bar kept rather than made fresh: a new scan would take its hotspot off the air for a moment. */
+const heldNote=a=>'Found '+(a<90?'just now':Math.round(a/60)+' min ago')+'. The bar doesn\u2019t look again while you\u2019re on its hotspot: that would drop you from it.';
 async function scanNets(again){
   $('scan').disabled=true;nets='busy';drawNets();$('wifimsg').textContent='';
   /* The bar's radio leaves its channel while it scans, so a request now and then goes unanswered: keep asking. */
   for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
-    if(r.networks){const seen=new Set();nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);drawNets();$('scan').disabled=false;return;}
+    if(r.networks){const seen=new Set();nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);drawNets();$('scan').disabled=false;if(r.held)$('wifimsg').textContent=heldNote(r.age);return;}
     await new Promise(z=>setTimeout(z,800));}
   nets='failed';drawNets();$('scan').disabled=false;
 }
@@ -1413,13 +1415,13 @@ function suNets(){
   const heard=typeof SU.hidden==='number';
   const hid='<label class="surad"><input type="radio" name="sunet" value=""'+(SU.hid?' checked':'')+'><span class="sn"><b>'+(heard?'Hidden network':'Not listed?')+'</b><span>Type its name</span></span>'+(heard?'<span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(SU.hidden)?' class="on"':'')+'></i>').join('')+'</span>':'')+'</label>';
   if(SU.nets==='failed'||!SU.nets.length)L.innerHTML='<div class="sunone">'+(SU.nets==='failed'?'The scan did not finish. Try Scan again.':'No 2.4 GHz networks found. Try Scan again.')+'</div>'+hid;
-  else L.innerHTML=SU.nets.slice(0,8).map(n=>'<label class="surad"><input type="radio" name="sunet" value="'+esc(n.ssid)+'"'+(n.ssid===SU.net?' checked':'')+'><span class="sn"><b>'+esc(n.ssid)+'</b>'+(n.open?'<span>No password</span>':'')+'</span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span></label>').join('')+hid;
+  else L.innerHTML=(typeof SU.held==='number'?'<div class="sunone">'+heldNote(SU.held)+'</div>':'')+SU.nets.slice(0,8).map(n=>'<label class="surad"><input type="radio" name="sunet" value="'+esc(n.ssid)+'"'+(n.ssid===SU.net?' checked':'')+'><span class="sn"><b>'+esc(n.ssid)+'</b>'+(n.open?'<span>No password</span>':'')+'</span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(n.rssi)?' class="on"':'')+'></i>').join('')+'</span></label>').join('')+hid;
   for(const r of document.getElementsByName('sunet'))r.onchange=()=>{SU.hid=!r.value;SU.net=r.value;const f=$('suhidf');if(f){f.hidden=!SU.hid;if(SU.hid)$('suname').focus();}};
 }
 async function suScan(again){
   SU.nets='busy';suNets();
   for(let i=0;i<20;i++){let r={};try{r=await fetch('/api/wifi/scan'+(again&&i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
-    if(r.networks){const seen=new Set();SU.hidden=typeof r.hidden==='number'?r.hidden:null;SU.nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);suNets();return;}
+    if(r.networks){const seen=new Set();SU.held=r.held?r.age:null;SU.hidden=typeof r.hidden==='number'?r.hidden:null;SU.nets=r.networks.filter(n=>n.ssid&&!seen.has(n.ssid)&&seen.add(n.ssid)).sort((a,b)=>b.rssi-a.rssi);suNets();return;}
     await new Promise(z=>setTimeout(z,800));}
   SU.nets='failed';suNets();
 }
@@ -1805,6 +1807,13 @@ document.addEventListener('keydown',e=>{const k=e.key;
     /* Typing jumps to the first row that starts with what was typed, as the browser's own list does. */
     DD.ta=(Date.now()-DD.taAt<800?DD.ta:'')+k.toLowerCase();DD.taAt=Date.now();const i=DD.list.findIndex(o=>!o.disabled&&o.text.toLowerCase().startsWith(DD.ta));if(i>=0)ddHi(i,true);}},true);
 addEventListener('resize',()=>ddClose());
+/* Enter in a field does what its card's main button does, as in any form: Save and join for the Wi-Fi password, Pair
+   for the access code, and so on. Only a button that is showing and can be pressed. */
+const ENTER={wifi:['ssid','pass'],pair:['prip','prsn','prcode','klhost','klport','klkey'],hasave:['hahost','haport','hauser','hapass','haprefix'],
+  hostsave:['hostname'],apsave:['apssid','appass'],graddbtn:['graddr'],sunext:['suname','supw','suip','susn','sucode','suport','sukey']},ENTER_TO={};
+for(const b in ENTER)for(const f of ENTER[b])ENTER_TO[f]=b;
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;const b=ENTER_TO[e.target.id],B=b&&$(b);
+  if(B&&!B.disabled&&B.offsetParent!==null){e.preventDefault();B.click();}});
 document.addEventListener('scroll',e=>{if(DD.el&&!DD.el.contains(e.target))ddClose();},true);
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$('thm').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+THEME_ICONS[t]+'</svg>';$('thm').setAttribute('aria-label','Page theme: '+THEME_NAMES[t]);$('thm').title='Page theme: '+(t==='auto'?'following this device':THEME_NAMES[t].toLowerCase())+'. Click to change.';}
 $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',next=THEMES[(THEMES.indexOf(now)+1)%3];
