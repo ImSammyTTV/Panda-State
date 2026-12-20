@@ -298,6 +298,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .cf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
 .cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
+#mprev{flex:none;display:grid;grid-template-columns:repeat(25,5px);gap:2px;height:7px;margin:0 12px 0 0}#mprev i{border-radius:1.5px}@media(max-width:560px){#mprev{grid-template-columns:repeat(25,3px)}}
 .mown{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.mcf{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer}.mcf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.mcf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}.mcf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.mlv{display:flex;align-items:center;gap:10px;flex:none}.mlvt{width:72px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.mlvt i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#3b82f6,#22c55e,#eab308,#ef4444);transition:width .3s}#mic{font-size:13.5px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .f select{height:40px;border-radius:12px;background-color:var(--bg)}.fx .chips{display:none}
 .rng{display:flex;align-items:center;gap:12px;height:40px}.rng input{flex:1;min-width:0;accent-color:#3BA3FF}.rng b{min-width:42px;text-align:right;font-size:13.5px}
@@ -618,7 +619,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </details>
 
 <details class="card" id="fold-music">
-  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><i class="chev"></i></summary>
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><span class="sw" id="mprev" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><i class="chev"></i></summary>
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Style</b><span class="ds">Meter fills with the sound, Pulse flashes on each hit, Wave sends a band of light down a group of bars on each beat.</span></span><select id="mstyle" aria-label="Style"><option value="meter">Meter</option><option value="pulse">Pulse</option><option value="wave">Wave</option></select></div>
     <div class="srow2"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option><option value="own">Your own colours</option></select></div>
@@ -1435,6 +1436,20 @@ $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
 $('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('musicmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
 $('mstyle').onchange=()=>{busy=Date.now();post('/api/config',{music:{style:$('mstyle').value}});};
+/* The Music section's own little preview: a made-up song drawn the way the bar draws music, in the style and colours chosen. */
+(()=>{const dots=[...$('mprev').children],N=25;let lv=0,peak=0,hold=0,avg=0,pulse=0,since=1,wave=-9,t0=performance.now(),last=t0;
+ const hsl=(h)=>'hsl('+Math.round(((h%1)+1)%1*360)+',100%,55%)',meter=(a)=>{const st=[[0,0,255],[0,255,0],[255,255,0],[255,128,0],[255,0,0]],x=Math.min(1,Math.max(0,a))*4,i=Math.min(3,Math.floor(x)),f=x-i;return st[i].map((c,j)=>c+(st[i+1][j]-c)*f);};
+ const hex3=(h)=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+ setInterval(()=>{if(!$('fold-music').offsetParent)return;const now=performance.now(),t=(now-t0)/1000,dt=Math.min(.1,(now-last)/1000);last=now;
+  const beat=Math.pow(Math.max(0,Math.sin(t*Math.PI*2*1.9)),8),x=Math.min(1,Math.max(0,0.35+0.25*Math.sin(t*1.3)*Math.sin(t*0.6)+0.45*beat));
+  lv=x>lv?x:lv*0.88+x*0.12;if(lv>=peak){peak=lv;hold=.4;}else if((hold-=dt)<0)peak=Math.max(lv,peak-dt*.35);
+  since+=dt;if(lv>avg+.18&&lv>.3&&since>.18){pulse=1;since=0;wave=0;}avg+=(lv-avg)*Math.min(1,dt*3);pulse*=Math.exp(-dt*5);wave+=dt;
+  const sty=$('mstyle').value,col=$('mcols').value,c1=hex3($('mc1').value||'#00c8ff'),c2=hex3($('mc2').value||'#ff2a6d');
+  dots.forEach((d,i)=>{const a=i/(N-1);let rgb=col==='own'?c1.map((c,j)=>c+(c2[j]-c)*a):col==='across'?null:col==='cycle'?null:meter(a);
+   let v;if(sty==='pulse')v=.08+.92*Math.max(pulse,lv*.35);else if(sty==='wave'){const b=wave*N/.65-i;v=Math.max(b>-2&&b<8?(b<0?1+b/2:1-b/8):0,lv*.25);}
+   else{const l=lv*N-i;v=l>=1?1:l>0?l:0;if(peak>.04&&i===Math.min(N-1,Math.floor(peak*N)))v=1;}
+   const base=rgb?'rgb('+rgb.map(Math.round).join(',')+')':hsl(col==='across'?0.78*0.25*a:t*0.03+0.1*a);
+   d.style.background=v<.04?'':'color-mix(in srgb,'+base+' '+Math.round(Math.sqrt(v)*100)+'%,var(--off))';});},40);})();
 $('mcols').onchange=()=>{busy=Date.now();$('mownrow').hidden=$('mcols').value!=='own';post('/api/config',{music:{colours:$('mcols').value}});};
 const paintMcf=()=>{for(const id of ['mc1','mc2']){const l=$(id).parentNode;l.querySelector('i').style.background=$(id).value;l.querySelector('.hx').textContent=$(id).value.toUpperCase();}};
 for(const id of ['mc1','mc2'])$(id).oninput=paintMcf;
