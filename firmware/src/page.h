@@ -139,7 +139,7 @@ background:linear-gradient(160deg,color-mix(in srgb,var(--c) var(--tint),var(--c
 @media(max-width:560px){
 main{padding-bottom:104px}
 #now .bar{gap:3px;padding:12px}#now .bar i{height:24px;border-radius:5px}
-#moderow button,#mstyle button{flex:1;height:44px}#mstyle{flex:1}
+#moderow button{flex:1;height:44px}
 .stc .ctl{grid-template-columns:44px 44px minmax(0,1fr)}.stc .ctl .acts{grid-column:1/-1}.stc .ctl .acts button{flex:1;height:40px}
 .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;height:68px;padding-bottom:env(safe-area-inset-bottom);
 background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
@@ -592,11 +592,6 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="bar" id="bar"></div>
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
-  <div class="sub" id="mic"></div>
-  <div class="line" id="mtrow" hidden><span class="ml">Style</span><span class="seg" id="mstyle"><button data-v="meter">Meter</button><button data-v="pulse">Pulse</button><button data-v="wave">Wave</button></span></div>
-  <div class="line" id="mtrow2" hidden><label class="ml" for="mcols">Colours</label><select id="mcols" class="grow"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option></select></div>
-  <div class="line" id="mtrow3" hidden><label class="ml" for="mpart">This bar follows</label><select id="mpart" class="grow"><option value="auto">Its share of the sound</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
-  <div class="sub" id="mtsub" hidden></div>
 </section>
 
 <nav class="stat" aria-label="How things are">
@@ -621,6 +616,18 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="msg" id="cfgmsg"></div>
 </details>
 
+<details class="card" id="fold-music">
+  <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><i class="chev"></i></summary>
+  <div class="klist prsw setrows">
+    <div class="srow2"><span class="nm"><b>Style</b><span class="ds">Meter fills with the sound, Pulse flashes on each hit, Wave sends a band of light down a group of bars on each beat.</span></span><select id="mstyle" aria-label="Style"><option value="meter">Meter</option><option value="pulse">Pulse</option><option value="wave">Wave</option></select></div>
+    <div class="srow2"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option></select></div>
+    <div class="srow2" id="mtrow3"><span class="nm"><b>This bar follows</b><span class="ds">Linked bars share the sound out between them, low to high in name order.</span></span><select id="mpart" aria-label="This bar follows"><option value="auto">Its share</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
+    <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
+  </div>
+  <div class="msg" id="mtsub"></div>
+  <div class="msg" id="mic"></div>
+  <div class="msg" id="musicmsg"></div>
+</details>
 <details class="card" id="fold-addons" open>
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span class="tt"><h2>Add-ons</h2><span class="sum" id="adsum"></span></span><i class="chev"></i></summary>
   <div class="sub">Show something else on the bar when the printer has nothing to say.</div>
@@ -657,7 +664,6 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
     <div class="srow2"><span class="nm"><b>When Idle or Offline's time is up</b><span class="ds">Each look can have a time limit (under Looks). Idle and Offline then go dark, or dim to this. 0 is dark.</span></span><span class="unit"><input id="tuplvl" type="text" inputmode="numeric" aria-label="Brightness when Idle or Offline's time is up, in percent"><span>%</span></span></div>
     <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
-    <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="schmsg"></div>
 </details>
@@ -961,7 +967,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); $('moderow').hidden=!p2&&!grouped; $('idlerow').hidden=!p2&&!grouped;
+  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); $('moderow').hidden=!p2&&!grouped; $('fold-music').hidden=!p2&&!grouped;
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1425,9 +1431,9 @@ for(const id of ['updfrom','updto'])$(id).onchange=()=>{busy=Date.now();post('/a
 $('adwhen').onchange=()=>{busy=Date.now();post('/api/config',{addon:{when:$('adwhen').value}});};
 $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
-$('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+$('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('musicmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
-document.querySelectorAll('#mstyle button').forEach(b=>b.onclick=()=>{busy=Date.now();document.querySelectorAll('#mstyle button').forEach(x=>x.className=x===b?'go':'');post('/api/config',{music:{style:b.dataset.v}});});
+$('mstyle').onchange=()=>{busy=Date.now();post('/api/config',{music:{style:$('mstyle').value}});};
 $('mcols').onchange=()=>{busy=Date.now();post('/api/config',{music:{colours:$('mcols').value}});};
 $('mpart').onchange=()=>{busy=Date.now();post('/api/config',{musicPart:$('mpart').value});};
 /* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
@@ -1837,9 +1843,9 @@ async function tickOnce(){
   if(Date.now()-busy>3000){$('musicidle').checked=idleOn;const cool=!s.config.states.cooling||s.config.states.cooling.on!==false;$('coolon').checked=cool;$('coolrows').classList.toggle('off',!cool);}
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   /* Music together: the style and colours are the group's, which part this bar follows is its own. */
-  {const mg=s.musicGroup||{},on=musicMode||idleOn;for(const id of ['mtrow','mtrow2','mtrow3','mtsub'])$(id).hidden=!on;$('mtrow3').hidden=!on||mg.of<2;
-   if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';}
-   document.querySelectorAll('#mstyle button').forEach(b=>b.className=b.dataset.v===(s.config.music.style||'meter')?'go':'');
+  {const mg=s.musicGroup||{},sty=s.config.music.style||'meter';$('mtrow3').hidden=mg.of<2;
+   if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';$('mstyle').value=sty;}
+   $('musicsum').textContent=(musicMode?'On':idleOn?'Between prints':'Off')+' \u00b7 '+sty[0].toUpperCase()+sty.slice(1);
    const part={bass:'the bass',mids:'the mids',highs:'the highs',whole:'the whole sound'}[mg.part];
    $('mtsub').textContent=mg.sound==='none'?'No sound coming: this bar needs a P2, PopStatus or Creator Status in its group to hear for it. It follows the printer meanwhile.'
      :mg.of<2?'Alone, the bar follows the whole sound. Link bars under Group and each follows its own part, low to high.'
