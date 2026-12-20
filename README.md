@@ -305,7 +305,7 @@ pio run    # .pio/build/panda/firmware.bin, for every board
 
 The bar talks to your printer and, for updates and the add-on store, to GitHub. Nothing else, unless you choose to count it.
 
-**Anonymous reports** are off until you choose. The page asks once, with *No thanks* and *Share reports* side by side, and *Firmware → Share anonymous reports* changes it any time. They are there to find and fix crashes, and to test new releases on the boards and printers people really use. If you say yes, once a day the bar sends these to `app-data.imsammy.com`, and only these:
+**Crash and usage reports** are off until you choose. The page asks once, with *No thanks* and *Share reports* side by side, and *Firmware → Share crash and usage reports* changes it any time. They are there to find and fix crashes, and to test new releases on the boards and printers people really use. If you say yes, once a day the bar sends these to `app-data.imsammy.com`, and only these:
 
 - a random ID made on the bar (not from its MAC address), so it is only counted once
 - the board, how Panda State worked it out, and the firmware version
