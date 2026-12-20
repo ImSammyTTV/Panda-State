@@ -515,8 +515,8 @@ static bool musicIdle = false;
    first in name order follows the lowest two parts, the next the two above, and so on; alone, a bar follows the whole
    sound. A board without a microphone dances too, while sound is coming from a bar in its group. The style and the
    colours are shared with the group; which part a bar follows is its own choice (automatic unless the owner picks). */
-enum MusicStyle : uint8_t { MS_METER, MS_PULSE, MS_WAVE, MS_COUNT };
-static const char *MS_NAMES[MS_COUNT] = {"meter", "pulse", "wave"};
+enum MusicStyle : uint8_t { MS_METER, MS_PULSE, MS_WAVE, MS_CENTRE, MS_FLOW, MS_RIPPLE, MS_SPARKLE, MS_GLOW, MS_COUNT };
+static const char *MS_NAMES[MS_COUNT] = {"meter", "pulse", "wave", "centre", "flow", "ripple", "sparkle", "glow"};
 static uint8_t musicStyle = MS_METER;
 enum MusicColours : uint8_t { MC_METER, MC_ACROSS, MC_CYCLE, MC_OWN, MC_COUNT };
 static const char *MC_NAMES[MC_COUNT] = {"meter", "across", "cycle", "own"};
@@ -759,7 +759,7 @@ static const char *applyConfig(JsonVariantConst doc) {
   if (!doc["music"]["idle"].isNull()) musicIdle = doc["music"]["idle"].as<bool>();
   if (!doc["music"]["style"].isNull()) {
     const int at = findName(MS_NAMES, MS_COUNT, doc["music"]["style"].as<const char *>());
-    if (at < 0) return "Music style is meter, pulse or wave";
+    if (at < 0) return "Music style is meter, pulse, wave, centre, flow, ripple, sparkle or glow";
     musicStyle = at;
   }
   if (!doc["music"]["colours"].isNull()) {
@@ -2755,6 +2755,8 @@ static float sliceLevel(const float bands[BANDS], float from, float to) {
 /* What a frame of music works from, set once a frame by musicFrame. */
 static float mLevel = 0, mPeak = 0, mPulse = 0;
 static float mWaves[4] = {-100, -100, -100, -100};   // seconds since each recent beat on the low parts, for Wave
+static float mRings[4] = {9, 9, 9, 9};               // seconds since each recent hit in this bar's part, for Ripple
+static float mFlow[LED_COUNT], mSpark[LED_COUNT], mSoft = 0;   // Flow's history, Sparkle's LEDs, Glow's slow level
 static void musicFrame(float dt) {
   float bands[BANDS], from, to;
   musicBands(bands);
@@ -2769,7 +2771,22 @@ static void musicFrame(float dt) {
   /* A beat in this bar's part: a jump well above what the part has been doing lately. */
   static float avg = 0, since = 1;
   since += dt;
-  if (mLevel > avg + 0.18f && mLevel > 0.3f && since > 0.18f) { mPulse = 1; since = 0; }
+  for (float &g : mRings) g += dt;
+  if (mLevel > avg + 0.18f && mLevel > 0.3f && since > 0.18f) {
+    mPulse = 1; since = 0;
+    int oldest = 0;
+    for (int n = 1; n < 4; n++) if (mRings[n] > mRings[oldest]) oldest = n;
+    mRings[oldest] = 0;
+  }
+  /* Flow: the level goes in at the start and moves along, 25 LEDs a second. */
+  static float flowAcc = 0;
+  for (flowAcc += dt; flowAcc >= 0.04f; flowAcc -= 0.04f) { memmove(mFlow + 1, mFlow, sizeof(float) * (LED_COUNT - 1)); mFlow[0] = mLevel; }
+  /* Sparkle: LEDs catch at random, more of them the louder it is, and fade. */
+  for (int i = 0; i < LED_COUNT; i++) {
+    mSpark[i] *= expf(-dt * 6);
+    if ((esp_random() & 0xFFFF) / 65536.0f < mLevel * mLevel * dt * 14) mSpark[i] = 1;
+  }
+  mSoft += (mLevel - mSoft) * min(1.0f, dt * 4);
   avg += (mLevel - avg) * min(1.0f, dt * 3);
   mPulse *= expf(-dt * 5);
   /* Wave goes by the lowest parts for every bar alike, so the whole group sees the same beats. */
@@ -2805,6 +2822,26 @@ static void musicLed(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b, float &
   musicColour(i, t, r, g, b);
   switch (musicStyle) {
     case MS_PULSE: v = 0.08f + 0.92f * max(mPulse, mLevel * 0.35f); return;
+    case MS_CENTRE: {
+      const float lit = mLevel * (LED_COUNT / 2.0f + 0.5f) - fabsf(i - (LED_COUNT - 1) / 2.0f);
+      v = lit >= 1 ? 1 : lit > 0 ? lit : 0;
+      return;
+    }
+    case MS_FLOW: v = mFlow[i]; return;
+    case MS_RIPPLE: {
+      /* Each hit sends a ring out from the middle to both ends, fading as it goes. */
+      const float d = fabsf(i - (LED_COUNT - 1) / 2.0f);
+      float w = 0;
+      for (float age : mRings) {
+        if (age > 1.2f) continue;
+        const float off = fabsf(d - age * 20);
+        if (off < 1.5f) w = max(w, (1 - off / 1.5f) * (1 - age / 1.2f));
+      }
+      v = max(w, mLevel * 0.15f);
+      return;
+    }
+    case MS_SPARKLE: v = max(mSpark[i], mLevel * 0.1f); return;
+    case MS_GLOW: v = 0.06f + 0.94f * mSoft; return;
     case MS_WAVE: {
       /* Each beat sends a band of light down the group in name order, about two thirds of a second end to end; this bar draws its own stretch of it. */
       const float span = (float)LED_COUNT * musicOf, at = (float)LED_COUNT * musicPos + i, speed = span / 0.65f;
