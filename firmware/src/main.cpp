@@ -3479,6 +3479,7 @@ static void handleStatus() {
   doc["lightOff"] = (bool)haOff;
   groupStatusJson(doc);
   { JsonObject su = doc["setup"].to<JsonObject>(); su["done"] = prefs.getBool("setupdone", true); su["step"] = prefs.getUChar("setupstep", 1); }
+  { JsonObject co = doc["count"].to<JsonObject>(); co["asked"] = prefs.isKey("count"); co["on"] = prefs.getUChar("count", 0) == 1; }
   doc["said"] = ST_NAMES[current];
   doc["progress"] = fill;
   doc["previewing"] = source == SRC_PREVIEW;
@@ -4038,6 +4039,63 @@ static void mirrorLoop() {
   to.sin_family = AF_INET; to.sin_port = htons(MIRROR_PORT); to.sin_addr.s_addr = (uint32_t)addr;
   sendto(mirrorSock, ask, sizeof ask, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
 }
+/* The usage count. Off until the owner chooses: "count" is absent while they have not been asked, 0 for No thanks,
+   1 for Count my bar. The random ID is made the first time they say yes, from the chip's random numbers (nothing to
+   do with the MAC), and goes with a factory reset or when they say no. Once a day the fields below, and only these,
+   go to app-data.imsammy.com; the page shows them exactly. Saying no sends one last "forget this bar", so its
+   record is deleted there. Nothing else waits on it: if the receiver cannot be reached, that day is skipped. */
+static const char COUNT_URL[] = "https://app-data.imsammy.com/panda-state/count";
+static String bambuModel();
+static void countFields(JsonObject d) {
+  d["id"] = prefs.getString("cid", "");
+  d["board"] = boardId()[0] ? boardId() : "unknown";
+  d["version"] = FW_VERSION;
+  d["boardHow"] = boardHow;
+  const esp_reset_reason_t why = esp_reset_reason();
+  const bool crashed = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT;
+  d["crashed"] = crashed;
+  if (crashed && crashRecord.magic == CRASH_MAGIC && crashRecord.have) {
+    char at[12];
+    snprintf(at, sizeof at, "0x%08x", (unsigned)crashRecord.pc);
+    d["crashAt"] = at;
+  }
+  d["printer"] = prKind == PR_KLIPPER ? String("Klipper") : prIp.length() ? bambuModel() : String("none");
+}
+/* GET /api/count: the choice and exactly what is sent; POST {on:true|false}: the owner's choice. */
+static void handleCountGet() {
+  JsonDocument doc;
+  doc["asked"] = prefs.isKey("count");
+  doc["on"] = prefs.getUChar("count", 0) == 1;
+  doc["to"] = COUNT_URL;
+  if (prefs.getUChar("count", 0) == 1) countFields(doc["sends"].to<JsonObject>());
+  else {
+    JsonObject d = doc["sends"].to<JsonObject>();
+    countFields(d);
+    d["id"] = "(made when you say yes)";
+  }
+  String out;
+  serializeJson(doc, out);
+  server.send(200, "application/json", out);
+}
+static void handleCountPost() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (doc["on"].isNull()) return sendResult(false, "on is true or false");
+  const bool on = doc["on"].as<bool>();
+  prefs.putUChar("count", on ? 1 : 0);
+  if (on) {
+    prefs.remove("cforget");
+    if (!prefs.isKey("cid")) {
+      char id[17];
+      snprintf(id, sizeof id, "%08x%08x", (unsigned)esp_random(), (unsigned)esp_random());
+      prefs.putString("cid", id);
+    }
+  } else if (prefs.isKey("cid")) {
+    prefs.putBool("cforget", true);   // the online task tells the receiver, then lets the ID go
+  }
+  logLine("Usage count: %s", on ? "on" : "off");
+  sendResult(true, on ? "This bar is counted" : "This bar is not counted");
+}
 /* POST /api/setup: the first set-up guide's place. {step:n} where it has got to (so it carries on there after the
    bar joins Wi-Fi and the page is opened again on the new network), {done:true} finished or skipped, {again:true}
    from the start. */
@@ -4490,6 +4548,8 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
 {"call":"GET /api/bars/known","does":"The bars this one has found, kept across restarts, and any linked one: {known:[{id,name,ip,here}]}; here is false when the latest look missed it and it did not answer at its last address. ?again looks afresh, with scanning:true until done"},
 {"call":"POST /api/bars/known","body":{"forget":"a bar's id"},"does":"Take a bar off that list (a linked one stays until it leaves the group)"},
+{"call":"GET /api/count","does":"Whether the owner has chosen to count this bar, where the count goes, and exactly what it sends"},
+{"call":"POST /api/count","body":{"on":"true or false"},"does":"The owner's choice for the usage count. false also asks the receiver to delete this bar's record"},
 {"call":"POST /api/setup","body":{"step":"1-9","done":"true or false","again":"true"},"does":"Where the first set-up guide has got to, or that it is finished; again starts it over"},
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
 {"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
@@ -5190,6 +5250,28 @@ struct Fetch {
       /* Never from a secure connection to a plain one: what came back over it could not be trusted. It shows as the redirect it was. */
       if (!next.length() || (secure && !next.startsWith("https://"))) return code;
       url = next;
+    }
+    return -1;
+  }
+  /* A small JSON body sent with POST, no redirects followed: the usage count. Makes room beside the printer's link as begin() does. */
+  int post(const String &url, const String &json, uint32_t timeoutMs = 15000) {
+    if (!held && prKind == PR_BAMBU && prPaired()
+        && (holdFirst || ESP.getFreeHeap() < FETCH_FREE + (prConnected ? 0 : PR_LINK_BYTES) || ESP.getMaxAllocHeap() < FETCH_BLOCK)) hold();
+    const int hostAt = url.indexOf("://") + 3;
+    host = url.substring(hostAt, url.indexOf('/', hostAt));
+    for (int attempt = 0; attempt < 2; attempt++) {
+      http.end();
+      tls.stop();
+      tls.setCACertBundle(ROOT_BUNDLE);
+      tls.setHandshakeTimeout(12);
+      http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+      http.setTimeout(timeoutMs);
+      http.setUserAgent("panda-state/" FW_VERSION);
+      if (!http.begin(tls, url)) return -100;
+      http.addHeader("Content-Type", "application/json");
+      const int code = http.POST(json);
+      if (code >= 0 || held || prKind != PR_BAMBU || !prPaired()) return code;
+      hold();
     }
     return -1;
   }
@@ -6219,6 +6301,28 @@ static void onlineTask(void *) {
       dailyTriedAt = millis() | 1;
       updCheck();
     }
+    /* The usage count, if the owner said yes: once a day, a few minutes after joining Wi-Fi; a failed send is tried
+       again in an hour. A "no" is passed on once, then the random ID is let go. */
+    {
+      static uint32_t countSentAt = 0, countTriedAt = 0;
+      const bool forget = prefs.getBool("cforget", false);
+      const bool on = prefs.getUChar("count", 0) == 1;
+      if ((on || forget) && online && timeKnown() && onlineSince && millis() - onlineSince > 180000 && updPhase != UPD_DOWNLOADING
+          && (forget || !countSentAt || millis() - countSentAt > 86400000UL) && (!countTriedAt || millis() - countTriedAt > 3600000UL)) {
+        countTriedAt = millis() | 1;
+        JsonDocument doc;
+        if (forget) { doc["id"] = prefs.getString("cid", ""); doc["forget"] = true; }
+        else countFields(doc.to<JsonObject>());
+        String body;
+        serializeJson(doc, body);
+        int code;
+        { Fetch f; code = f.post(COUNT_URL, body); }
+        if (code == 200) {
+          if (forget) { prefs.remove("cforget"); prefs.remove("cid"); countSentAt = 0; logLine("Usage count: this bar's record was deleted"); }
+          else countSentAt = millis() | 1;
+        } else logLine("Usage count: not sent this time (%d)", code);
+      }
+    }
     /* At most one try an hour, so a download that keeps failing is not repeated on every pass. */
     {
       static uint32_t selfTriedAt = 0;
@@ -6998,6 +7102,8 @@ void setup() {
   server.on("/api/group/sync", HTTP_POST, handleGroupSync);
   server.on("/api/mirror", HTTP_POST, handleMirror);
   server.on("/api/setup", HTTP_POST, handleSetup);
+  server.on("/api/count", HTTP_GET, handleCountGet);
+  server.on("/api/count", HTTP_POST, handleCountPost);
   server.on("/api/bars", HTTP_GET, handleBars);
   server.on("/api/bars/known", HTTP_GET, handleKnown);
   server.on("/api/bars/known", HTTP_POST, handleKnown);
