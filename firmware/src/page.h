@@ -677,7 +677,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="sub" id="prstate" hidden></div>
   <div class="lkhead"><b>Connection</b><span id="prhelp">On the printer: Settings, then LAN Only or Network, shows the address and the access code.</span></div>
   <div class="klist prsw setrows">
-    <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper or Snapmaker U1</option></select></div>
+    <div class="srow2"><span class="nm"><b>Printer</b></span><select aria-label="Printer" id="prtype"><option value="bambu">Bambu Lab</option><option value="klipper">Klipper, Creality K2 or Snapmaker U1</option></select></div>
     <div class="grp" id="bbrow">
     <div class="grp" id="prfound"></div>
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
