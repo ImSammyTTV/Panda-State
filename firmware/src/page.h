@@ -787,7 +787,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prstats fwst" id="slots"></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">Says so here when there is one.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label><div class="srow2" id="updwin" hidden><span class="nm"><b>When</b><span class="ds">By the bar's clock. It can run past midnight.</span></span><span class="sutimes"><input type="time" id="updfrom" aria-label="Install from"> to <input type="time" id="updto" aria-label="Install until"></span></div></div>
   <div class="lkhead" style="margin-top:22px"><b>Help make Panda State better</b><span>Off unless you turn it on.</span></div>
-  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Share anonymous reports</b><span class="ds">Helps find and fix crashes, and test new releases on boards and printers like yours. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Share crash and usage reports</b><span class="ds">Helps find and fix crashes, and test new releases on boards and printers like yours. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option></select><button id="boardsave">Set</button></span></div>
@@ -1480,7 +1480,7 @@ async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).c
   return'<p>What would be shared:</p><table class="cntab">'+rows+'</table>'
     +'<p>Nothing about you or your network. Turn it off any time under <b>Firmware</b>.</p>';}
 async function countAsk(){countAsked=true;const body=await countShow();
-  ask({title:'Help make Panda State better',sub:'Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',ok:'Share reports',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
+  ask({title:'Help make Panda State better',sub:'Share crash and usage reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',ok:'Share reports',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
   $('mbody').innerHTML=body;$('mbody').className='notes';$('mok').className='';$('mcancel').textContent='No thanks';
   $('mcancel').onclick=async()=>{$('modal').hidden=true;$('modal').onclick=null;document.onkeydown=null;await post('/api/count',{on:false});};}
 function countCheck(s){if(!s.count)return;if(document.activeElement!==$('counton'))$('counton').checked=s.count.on;
@@ -1650,9 +1650,9 @@ function suLights(s){
   const next=()=>suGo(5);
   $('suback').onclick=next;$('sunext').onclick=next;
 }
-/* 5. Share: the anonymous reports, asked here so a new bar is asked once, at the end, and not by a pop-up later. */
+/* 5. Share: the crash and usage reports, asked here so a new bar is asked once, at the end, and not by a pop-up later. */
 async function suShare(s){
-  suSet('Help make Panda State better','Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',
+  suSet('Help make Panda State better','Share crash and usage reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',
     '<div class="notes" id="sushare">Loading…</div>','','No thanks','Share reports');
   $('sunext').parentNode.classList.add('eq');$('suprev').textContent='\u2190';$('suprev').setAttribute('aria-label','Back');
   const finish=async(on)=>{$('sunext').disabled=true;await post('/api/count',{on});countAsked=true;await post('/api/setup',{done:true});suClose();showTab('bar');};
