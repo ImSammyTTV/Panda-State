@@ -841,7 +841,7 @@ $('pintop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 /* What each state is for, said where it is set. */
 const NOTES={idle:'Shown when the printer has nothing to do.',preparing:'Heating, levelling and calibrating before the first layer.',printing:'Shown while a print is running. The fill follows the print\u2019s progress.',paused:'Shown while a print is paused.',finished:'Shown when a print ends, before the bed cools.',cooling:'After a print, while the bed cools. A fill drains as it does.',ready:'The print is done and cool, ready to take off. Idle takes over after two hours.',error:'Shown when the printer stops for a problem.',offline:'Shown when the bar cannot reach the printer.'};
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
-const fxName=(fx,name)=>fx==='fill'?(name==='cooling'?'Drains as the bed cools':'Fill with progress'):cap(fx);
+const fxName=(fx,name)=>fx==='marquee'?(name==='cooling'?'Drains, with a moving band':'Fill with a moving band'):fx==='fill'?(name==='cooling'?'Drains as the bed cools':'Fill with progress'):cap(fx);
 /* Ready-made looks: a colour for every state. Apply sends only the colours, so each state keeps its effect and speed. */
 const LOOKS={Classic:{idle:'#DCE3EE',preparing:'#C77DFF',printing:'#3BA3FF',paused:'#FFC83D',finished:'#35D07F',cooling:'#4FD8E8',ready:'#35D07F',error:'#FF5A5A',offline:'#3A4150'},
   Warm:{idle:'#FFB27A',preparing:'#FFD27A',printing:'#FF8A3D',paused:'#FFC83D',finished:'#FFE9A8',cooling:'#FFB27A',ready:'#FFE9A8',error:'#FF5A5A',offline:'#3A4150'},
@@ -922,14 +922,14 @@ function stateRow(s,name){
   const paintChips=()=>{const five=FIVE.includes(fx.value)?FIVE:[fx.value,...FIVE.slice(1)];
     chips.innerHTML=five.map(e=>'<button data-fx="'+e+'" aria-pressed="'+(e===fx.value)+'">'+(e==='fill'?'Fill':e)+'</button>').join('')+'<button class="all">All '+s.effects.length+' \u203a</button>';
     chips.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{fx.value=b.dataset.fx;fx.onchange();});chips.lastChild.onclick=()=>q('.fx').classList.toggle('showall');};
-  const paint=()=>{const bg=fx.value==='fill'&&!own,c2=bg?'#1A1D25':colour2.value;
+  const paint=()=>{const isF=fx.value==='fill'||fx.value==='marquee',bg=isF&&!own,c2=bg?'#1A1D25':colour2.value;
     lookStrip(sw,fx.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:fx.value,speed:+speed.value});
     ds.textContent=!on.checked?'Skipped: '+(INSTEAD[name]==='dark'?'the bar goes dark':'shows the '+INSTEAD[name]+' look instead')
       :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'')+(row.kindsOn?row.kindsOn():'');
     row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=c2;
     cfs[0].querySelector('i').style.background=colour.value;cfs[0].querySelector('.hx').textContent=colour.value.toUpperCase();
     cfs[1].querySelector('i').style.background=c2;cfs[1].querySelector('.hx').textContent=bg?'Not set':colour2.value.toUpperCase();
-    q('.c2l').textContent=fx.value==='fill'?'Behind the fill':'Second colour';q('.c1s').textContent=fx.value==='fill'?'The filled part':'The main colour';q('.c2s').textContent=fx.value==='fill'?'Behind the fill':'For two-colour effects';
+    q('.c2l').textContent=isF?'Behind the fill':'Second colour';q('.c1s').textContent=isF?'The filled part':'The main colour';q('.c2s').textContent=isF?'Behind the fill':'For two-colour effects';
     if(row.kindsPaint)row.kindsPaint();speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
     lvsel.value=String(level.value);q('.lvv').textContent=+level.value?level.value+'%':'The bar\u2019s own';limsel.value=limit.value;q('.limv').textContent=limit.selectedOptions[0].textContent.replace(/,.*/,'');level.nextSibling.textContent=+level.value?level.value+'%':'The bar\u2019s';paintChips();};
   const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
@@ -987,7 +987,7 @@ function lookStrip(sw,fx,a,b){const dim='#1a2029',hue=i=>'hsl('+Math.round(i*14.
   const at={solid:()=>a,breathe:i=>i%4<2?a:b,fill:i=>i<15?a:b?`color-mix(in srgb,${b} 40%,${dim})`:dim,flash:()=>a,chase:i=>i%8<2?a:dim,rainbow:hue,gradient:i=>i<12?a:b,waves:i=>i%5<3?a:b,scroll:i=>i%6<3?a:b,
     theatre:i=>i%3===0?a:b,scanner:i=>i>9&&i<15?a:dim,meteor:i=>i<9?(i>5?a:b):dim,fire:i=>['#ffe08a','#ffb347','#ff7a1a','#e53b10','#8a1b08','#3a0b04'][Math.min(5,Math.floor(i/4))],
     twinkle:i=>i%5===1?a:dim,sparkle:i=>i%4===2?'#ffffff':a,rain:i=>i%6===4?a:dim,aurora:i=>i%6<3?a:b,heartbeat:i=>i<12?a:b,strobe:i=>i%2?a:dim,candle:i=>i%3?a:b,ripple:i=>Math.abs(i-12)%4<2?a:b,stack:i=>i<10?a:b,fade:()=>a,plasma:i=>i%7<4?a:b,lava:i=>i%9<5?a:b,juggle:i=>i===4||i===13||i===20?a:dim,bounce:i=>i===2||i===9||i===17?a:dim,
-    dissolve:i=>(i*7)%5<2?b:a,fireworks:i=>i>=5&&i<=7||i>=16&&i<=18?(i<10?a:b):dim,lightning:i=>i>=8&&i<15?'#ffffff':b,highlight:i=>i%6===3?b:a,drip:i=>i===24||i===11?a:dim};
+    dissolve:i=>(i*7)%5<2?b:a,fireworks:i=>i>=5&&i<=7||i>=16&&i<=18?(i<10?a:b):dim,lightning:i=>i>=8&&i<15?'#ffffff':b,highlight:i=>i%6===3?b:a,drip:i=>i===24||i===11?a:dim,christmas:i=>i%8===5?'#ffffff':i%6<3?'#ff180c':'#14d22d',marquee:i=>i<15?(i>4&&i<9?a:`color-mix(in srgb,${a} 60%,${dim})`):b?`color-mix(in srgb,${b} 40%,${dim})`:dim};
   const f=at[fx]||(()=>a);[...sw.children].forEach((el,i)=>{el.style.background=f(i);});}
 const myZone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(e){return '';}})();
 function fixedZone(){const m=-new Date().getTimezoneOffset(),h=Math.trunc(Math.abs(m)/60),mm=Math.abs(m)%60;const label='UTC'+(m<0?'-':'+')+h+(mm?':'+String(mm).padStart(2,'0'):'');return [label+' (no daylight saving)','<'+(m<0?'-':'+')+String(h).padStart(2,'0')+(mm?String(mm).padStart(2,'0'):'')+'>'+(m<0?'':'-')+h+(mm?':'+String(mm).padStart(2,'0'):'')];}
@@ -1156,8 +1156,10 @@ function lookSim(look,fillPct){
         case 'breathe':v=(GLOW?0.10:0)+(GLOW?0.90:1)*(0.5-0.5*Math.cos(2*Math.PI*t*rate*0.5));break;
         case 'flash':v=((t*rate*2)%1)<0.5?1:(GLOW?0.15:0);break;
         case 'chase':{const lo=GLOW?0.2:0,head=(t*rate*N*0.5)%N,behind=(head-i+N)%N;v=Math.max(lo,behind<6?1-behind/6:lo);break;}
-        case 'fill':{const lo=GLOW?0.2:0,lit=(fillPct===undefined?60:fillPct)/100*N-i;v=lit>=1?1:lit>0?Math.max(lit,lo):lo;
-          if(look.colour2&&look.colour2!=='auto'){const k=Math.min(1,Math.max(0,lit));col=[0,1,2].map(j=>c1[j]*k+c2[j]*(1-k)*0.1225);v=1;}break;}
+        case 'fill':case 'marquee':{const lo=GLOW?0.2:0,to=(fillPct===undefined?60:fillPct)/100*N,lit=to-i;let m=1;
+          if(fx==='marquee'&&lit>0){const head=(t*rate*8)%(to+6)-3;m=0.55+0.45*Math.max(0,1-Math.abs(i-head)/3);}
+          v=lit>=1?m:lit>0?Math.max(lit*m,lo):lo;
+          if(look.colour2&&look.colour2!=='auto'){const k0=Math.min(1,Math.max(0,lit)),k=k0*m;col=[0,1,2].map(j=>c1[j]*k+c2[j]*(1-k0)*0.1225);v=1;}break;}
         case 'heartbeat':{const h=cyc(t*s*0.25,1),beat=(x,at)=>{const d=(x-at)/0.045;return Math.exp(-d*d);},b=Math.max(beat(h,0.08),0.7*beat(h,0.28));col=mix(c2,c1,b);v=Math.sqrt(0.04+0.96*b);break;}
         case 'strobe':{const on=cyc(t*s*0.6,1)<0.12;col=on?c1:c2;v=on?1:0;break;}
         case 'ripple':{const w=0.5+0.5*Math.sin(Math.abs(i-(N-1)/2)*0.9-cyc(t*s*1.6,2*Math.PI));col=mix(c2,c1,w);v=0.3+0.7*w;break;}
@@ -1166,6 +1168,7 @@ function lookSim(look,fillPct){
         case 'lava':{const raw=0.5+0.5*Math.sin(i*0.31+cyc(t*s*0.15,2*Math.PI))*Math.cos(i*0.13-cyc(t*s*0.11,2*Math.PI)),m=Math.min(1,Math.max(0,(raw-0.35)/0.3)),sm=m*m*(3-2*m);col=mix(c2,c1,sm);v=0.45+0.55*sm;break;}
         case 'juggle':case 'bounce':{let k=0;for(let n=0;n<3;n++){const p=fx==='juggle'?(N-1)*(0.5+0.5*Math.sin(cyc(t*s*(0.55+0.21*n)+n*2.1,2*Math.PI))):(N-1)*Math.abs(Math.sin(cyc(t*s*(0.45+0.13*n)+n*0.9,Math.PI)));
           const d=(i-p)/(fx==='juggle'?1.3:0.8),g=Math.exp(-d*d);if(g>k){k=g;col=along(n/3);}}v=Math.sqrt(k);break;}
+        case 'christmas':{const R=[255,24,12],G=[20,210,45],p=cyc(i/3+cyc(t*s*0.15,2),2),w=0.5-0.5*Math.cos(Math.PI*p);col=mix(R,G,w);v=0.85;const h=Math.sin(i*12.9898)*43758.5453,sd=h-Math.floor(h),tw=cyc(t*s*(0.12+0.05*sd)+sd*7,1);if(tw<0.06){const g=Math.sin(tw/0.06*Math.PI);col=mix(col,W,g);v=0.85+0.15*g;}break;}
         case 'drip':{const dp=cyc(t*s*0.2,1);let k=0;if(dp<0.5){if(i===N-1)k=Math.sqrt(dp*2);}else{const f=(dp-0.5)*2,pos=(N-1)*(1-f*f),b=i-pos;k=b<-0.5?0:b<0.5?1:b<3?1-b/3:0;if(f>0.9&&i<3){k=Math.max(k,(1-(f-0.9)*10)*(1-i/3));col=mix(c1,c2,0.5);}}v=Math.sqrt(Math.min(1,Math.max(0,k)));break;}
         case 'stack':{const st=cyc(t*s*0.12,2),edge=st<1?st*N:(2-st)*N,on=Math.min(1,Math.max(0,edge-i));col=mix(c2,c1,on);v=0.35+0.65*on;break;}
         case 'rainbow':col=hue((i/N+t*rate*0.2)%1);break;

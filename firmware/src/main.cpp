@@ -425,6 +425,8 @@ enum Effect : uint8_t {
   FX_GRADIENT, FX_WAVES, FX_SCROLL, FX_THEATRE, FX_SCANNER, FX_METEOR, FX_FIRE, FX_TWINKLE, FX_SPARKLE, FX_RAIN, FX_AURORA,
   FX_HEARTBEAT, FX_STROBE, FX_CANDLE, FX_RIPPLE, FX_STACK,   // 0.7.15; added at the end, as settings keep effects by name
   FX_FADE, FX_PLASMA, FX_LAVA, FX_JUGGLE, FX_BOUNCE, FX_DISSOLVE, FX_FIREWORKS, FX_LIGHTNING, FX_HIGHLIGHT, FX_DRIP,   // 0.7.21
+  FX_MARQUEE,   // 1.4.1: a fill with a brighter band running along the filled part (drawn with the bar's own, not a lamp effect)
+  FX_CHRISTMAS,   // 1.4.1: red and green drifting along, with white twinkles
   FX_COUNT
 };
 static const char *FX_NAMES[FX_COUNT] = {
@@ -432,6 +434,7 @@ static const char *FX_NAMES[FX_COUNT] = {
   "gradient", "waves", "scroll", "theatre", "scanner", "meteor", "fire", "twinkle", "sparkle", "rain", "aurora",
   "heartbeat", "strobe", "candle", "ripple", "stack",
   "fade", "plasma", "lava", "juggle", "bounce", "dissolve", "fireworks", "lightning", "highlight", "drip",
+  "marquee", "christmas",
 };
 
 /* Preparing (0.7.19) goes last among the looks: settings keep states by name, and "off" has to stay after every look. */
@@ -2290,6 +2293,7 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
   /* 0.7.21's. */
   const float fade = cyc(t * sd * 0.4, TAU), plasma1 = cyc(t * sd * 0.9, TAU), plasma2 = cyc(t * sd * 0.6, TAU), plasmaDrift = cyc(t * 0.03 * sd, 1);
   const float lava1 = cyc(t * sd * 0.15, TAU), lava2 = cyc(t * sd * 0.11, TAU), drip = cyc(t * sd * 0.2, 1);
+  const float xmasDrift = cyc(t * sd * 0.15, 2);
   float juggle[3], bounce[3];
   for (int n = 0; n < 3; n++) {
     juggle[n] = (N - 1) * (0.5f + 0.5f * sinf(cyc(t * sd * (0.55 + 0.21 * n) + n * 2.1, TAU)));
@@ -2420,6 +2424,17 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
           if (f > 0.9f && i < 3) { k = max(k, (1 - (f - 0.9f) * 10) * (1 - i / 3.0f)); mix(pal[0], pal[1], 0.5f, c); }
         }
         k = sqrtf(constrain(k, 0.0f, 1.0f));
+        break;
+      }
+      case FX_CHRISTMAS: {
+        /* Its own colours, like fire: red and green in soft bands of three drifting along, and now and then an LED flashes white. Each LED twinkles on its own rhythm, worked out from its number, so nothing random has to be kept. */
+        static const float RED[3] = {255, 24, 12}, GREEN[3] = {20, 210, 45};
+        const float p = fmodf(i / 3.0f + xmasDrift, 2), w = 0.5f - 0.5f * cosf(PI * p);
+        mix(RED, GREEN, w, c);
+        k = 0.85f;
+        const float h = sinf(i * 12.9898f) * 43758.5453f, seed = h - floorf(h);
+        const float tw = cyc(t * sd * (0.12 + 0.05 * seed) + seed * 7, 1);
+        if (tw < 0.06f) { const float g = sinf(tw / 0.06f * PI); mix(c, WHITE, g, c); k = 0.85f + 0.15f * g; }
         break;
       }
       default: break;   // the effects below are drawn for the whole bar at once
@@ -2682,7 +2697,7 @@ static void render() {
   lastFrameMs = millis();
   /* What an unlit LED shows: 0.2 squared below is a 4% glow (0.05 came out as nothing at all on the real LEDs, 0.1.0), or fully off when the owner turned the glow off (0.7.17: "the LEDs that should be off sit at 1%"). */
   const float unlit = glow ? 0.2f : 0;
-  const bool lampFx = !dark && look.effect >= FX_GRADIENT;
+  const bool lampFx = !dark && look.effect >= FX_GRADIENT && look.effect != FX_MARQUEE;
   if (lampFx) paintEffect(look.effect, look.colour, secondColour(look), look.speed, esp_timer_get_time() / 1e6, dt);   // microseconds since start in 64 bits: no wrap for centuries
 
   for (int i = 0; i < LED_COUNT; i++) {
@@ -2709,13 +2724,19 @@ static void render() {
       }
     } else switch (dark ? FX_SOLID : look.effect) {
       case FX_BREATHE: v = (glow ? 0.10f : 0) + (glow ? 0.90f : 1) * (0.5f - 0.5f * cosf(2 * PI * t * rate * 0.5f)); break;
-      case FX_FILL: {
+      case FX_FILL: case FX_MARQUEE: {
         /* The LED the edge is in is lit in proportion, so progress moves smoothly rather than a whole LED at a time. The rest stay faintly lit so the bar never looks switched off mid-print. */
         float lit = fillTo - i;
-        v = lit >= 1 ? 1 : lit > 0 ? max(lit, unlit) : unlit;
+        /* Marquee: the filled part sits a little lower and a band three LEDs either side runs through it from the start to the edge, faster with the speed. */
+        float m = 1;
+        if (look.effect == FX_MARQUEE && lit > 0) {
+          const float head = fmodf(t * rate * 8, fillTo + 6) - 3;
+          m = 0.55f + 0.45f * max(0.0f, 1 - fabsf(i - head) / 3.0f);
+        }
+        v = lit >= 1 ? m : lit > 0 ? max(lit * m, unlit) : unlit;
         /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
         if (look.colour2 != AUTO) {
-          const float k = constrain(lit, 0.0f, 1.0f), under = (1 - k) * 0.1225f;
+          const float k = constrain(lit, 0.0f, 1.0f) * m, under = (1 - constrain(lit, 0.0f, 1.0f)) * 0.1225f;
           r = baseR * k + ((look.colour2 >> 16) & 255) * under;
           g = baseG * k + ((look.colour2 >> 8) & 255) * under;
           b = baseB * k + (look.colour2 & 255) * under;
