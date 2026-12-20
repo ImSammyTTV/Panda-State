@@ -783,8 +783,8 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prog" id="updprog" hidden><i></i></div>
   <div class="prstats fwst" id="slots"></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">Says so here when there is one.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label><div class="srow2" id="updwin" hidden><span class="nm"><b>When</b><span class="ds">By the bar's clock. It can run past midnight.</span></span><span class="sutimes"><input type="time" id="updfrom" aria-label="Install from"> to <input type="time" id="updto" aria-label="Install until"></span></div></div>
-  <div class="lkhead" style="margin-top:22px"><b>Help fix bugs</b><span>Off unless you turn it on.</span></div>
-  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Report crashes and setup</b><span class="ds">Crashes, board and printer, once a day. Nothing personal. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
+  <div class="lkhead" style="margin-top:22px"><b>Help make Panda State better</b><span>Off unless you turn it on.</span></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Count this bar</b><span class="ds">Crashes, board and printer, once a day. Nothing personal. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option></select><button id="boardsave">Set</button></span></div>
@@ -1473,7 +1473,7 @@ async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).c
     +'<p>Sent once a day to <b>'+esc(c.to.replace(/^https:\/\//,'').split('/')[0])+'</b>:</p><table class="cntab">'+rows+'</table>'
     +'<p>Nothing about you or your network. Turn it off any time under <b>Firmware</b>.</p>';}
 async function countAsk(){countAsked=true;const body=await countShow();
-  ask({title:'Help fix bugs in Panda State',sub:'Once a day, your bar reports crashes and its board and printer. No personal details.',ok:'Yes, help fix bugs',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
+  ask({title:'Help make Panda State better',sub:'Once a day, your bar reports crashes and its board and printer. No personal details.',ok:'Count my bar',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
   $('mbody').innerHTML=body;$('mbody').className='notes';$('mok').className='';$('mcancel').textContent='No thanks';
   $('mcancel').onclick=async()=>{$('modal').hidden=true;$('modal').onclick=null;document.onkeydown=null;await post('/api/count',{on:false});};}
 function countCheck(s){if(!s.count)return;if(document.activeElement!==$('counton'))$('counton').checked=s.count.on;
