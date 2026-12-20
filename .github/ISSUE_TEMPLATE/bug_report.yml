@@ -30,7 +30,7 @@ body:
     id: board
     attributes:
       label: Board
-      placeholder: Panda Status P2, Panda Status, Panda Lux RGB or Panda RGB Controller
+      placeholder: Panda Status P2, Panda Status, Panda Lux RGB, Panda RGB Controller, PopStatus, Panda Aura or Creator Status
     validations:
       required: true
   - type: input
