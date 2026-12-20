@@ -31,6 +31,8 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 ## Quick start
 
+> **Keep a copy of stock first.** Installing Panda State leaves the stock firmware in the bar's other slot, but the *next* Panda State update writes over it. Before that, save it with *Save a copy* in the first set-up or *Firmware → Dump stock firmware*. More under [Back to stock](#back-to-stock).
+
 1. Download `panda-state-<version>.bin` from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board.
 2. Open the bar's page at `http://<bar address>/` (the stock app or your router shows the address), find the firmware update section, and upload the file.
 3. The bar restarts into Panda State in a few seconds, still on your Wi-Fi and still paired, and its page walks you through the rest.
@@ -57,6 +59,12 @@ From then on it updates itself: **Firmware → Check for updates → Install**.
 To use a name of your own, set *Name on the network* under *Wi-Fi*. The board's
 own name above keeps working.
 
+**Can't find the bar?**
+
+- **Use its number.** Your router's app or page lists it as PandaState or espressif; type the number it shows (like `192.168.1.45`) into the browser. Phones, Android especially, often can't open `.local` names.
+- **Join its hotspot.** If the bar can't reach your Wi-Fi, after a minute it starts `PandaP2-Setup` (`PandaState-Setup` on the other boards), password `pandastate`. Hold the button five seconds to start it by hand. The page opens by itself, or go to `http://192.168.4.1/`.
+- **More than one bar?** `pandastate.local` only reaches one of them. Give each its own name, then open the others from the name at the top right, or *Other bars → Find bars*.
+
 ---
 
 <a id="which-boards"></a>
@@ -66,10 +74,12 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, `panda-state-<version>.bin`, runs on all six. The bar works out
-which board it is from the firmware it replaces, and remembers it.
+One file, `panda-state-<version>.bin`, is built for all seven. The bar works out
+which board it is from the firmware it replaces, and remembers it. Three have been
+confirmed on real hardware; the other four are supported from their stock firmware
+but nobody has reported trying them yet.
 
-| Board | LEDs | Status |
+| Board | LEDs | Tested |
 |---|---|---|
 | **Panda Status P2** | 25, plus microphone and button | ✅ Made and tested on it |
 | **Panda Status** (original) | WS2812 strip, length set on the page | ✅ Works for an owner (A1 Mini, P1S, P2S, P3C) |
@@ -222,6 +232,7 @@ firmware* under *Firmware*), and you can put it back any time.
 
 </details>
 
+<a id="back-to-stock"></a>
 <details>
 <summary><b>↩️ Back to stock</b></summary>
 <br>
