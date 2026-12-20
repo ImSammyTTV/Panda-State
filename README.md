@@ -99,7 +99,8 @@ than the other boards and stays on its stock firmware: please open an issue.
 
 **On a Creator Status,** choose your printer under *LED options → Printer it fits*, so the right number of LEDs light.
 
-**On the Panda Status, Lux and RGB Controller:** Music mode needs a microphone, the button
+**On the Panda Status, Lux and RGB Controller:** Music mode works while a bar
+with a microphone (a P2, PopStatus or Creator Status) is linked to it, the button
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
 
@@ -143,8 +144,9 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
   look different. With Klipper, only printer faults.
 - **Over 30 effects**, from breathe and rainbow to fire, aurora and fireworks.
   *Try* shows any of them on the bar.
-- **Music mode**: a sound meter from the built-in microphone, all the time or
-  only between prints.
+- **Music mode**: eight styles, from a meter to ripples and sparkles, in your own
+  colours, all the time or only between prints. Linked bars share the sound out:
+  each follows its own part, from the bass on the first to the highs on the last.
 - **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
   printer's chamber light is off, if you turn that on.
 - **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning
