@@ -1474,7 +1474,7 @@ async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).c
     :k==='crash'?((RS[v.reason]||v.reason)+(v.part?', in '+v.part+', '+v.upFor+' after starting. Code addresses '+[v.at].concat(v.trace||[]).join(' ')+', '+v.memoryKB+' KB free':''))
     :String(v);
   const rows=Object.entries(c.sends||{}).map(([k,v])=>'<tr><td>'+esc((CN[k]||[k])[0])+'</td><td>'+esc(val(k,v))+'</td></tr>').join('');
-  return'<p>Here is exactly what would be shared from this bar:</p><table class="cntab">'+rows+'</table>'
+  return'<p>What would be shared:</p><table class="cntab">'+rows+'</table>'
     +'<p>Nothing about you or your network. Turn it off any time under <b>Firmware</b>.</p>';}
 async function countAsk(){countAsked=true;const body=await countShow();
   ask({title:'Help make Panda State better',sub:'Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',ok:'Share reports',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
