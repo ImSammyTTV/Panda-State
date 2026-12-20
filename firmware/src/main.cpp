@@ -523,6 +523,8 @@ static const char *MC_NAMES[MC_COUNT] = {"meter", "across", "cycle", "own"};
 static uint8_t musicColours = MC_METER;
 /* The owner's own pair: a blend from the first to the second, across the whole group in name order (along the bar when it is alone). */
 static uint32_t musicC1 = 0x00C8FF, musicC2 = 0xFF2A6D;
+/* How fast the music styles move and settle, 1-100; 50 is as they were made. Shared with the group. */
+static uint8_t musicSpeed = 50;
 enum MusicPart : uint8_t { MP_AUTO, MP_WHOLE, MP_BASS, MP_MIDS, MP_HIGHS, MP_COUNT };
 static const char *MP_NAMES[MP_COUNT] = {"auto", "whole", "bass", "mids", "highs"};
 static uint8_t musicPart = MP_AUTO;
@@ -675,6 +677,7 @@ static void configToJson(JsonDocument &doc) {
   doc["music"]["colours"] = MC_NAMES[musicColours];
   doc["music"]["colour"] = colourText(musicC1);
   doc["music"]["colour2"] = colourText(musicC2);
+  doc["music"]["speed"] = musicSpeed;
   doc["musicPart"] = MP_NAMES[musicPart];
   JsonObject states = doc["states"].to<JsonObject>();
   for (int i = 0; i < ST_OFF; i++) {
@@ -768,6 +771,11 @@ static const char *applyConfig(JsonVariantConst doc) {
     musicColours = at;
   }
   if (!doc["music"]["colour"].isNull() && !parseColour(doc["music"]["colour"].as<const char *>(), musicC1)) return "Music colour is #RRGGBB";
+  if (!doc["music"]["speed"].isNull()) {
+    int value;
+    if (!intIn(doc["music"]["speed"], 1, 100, value)) return "Music speed is 1-100";
+    musicSpeed = value;
+  }
   if (!doc["music"]["colour2"].isNull() && !parseColour(doc["music"]["colour2"].as<const char *>(), musicC2)) return "Second music colour is #RRGGBB";
   if (!doc["musicPart"].isNull()) {
     const int at = findName(MP_NAMES, MP_COUNT, doc["musicPart"].as<const char *>());
@@ -2764,6 +2772,8 @@ static float mWaves[4] = {-100, -100, -100, -100};   // seconds since each recen
 static float mRings[4] = {9, 9, 9, 9};               // seconds since each recent hit in this bar's part, for Ripple
 static float mFlow[LED_COUNT], mSpark[LED_COUNT], mSoft = 0;   // Flow's history, Sparkle's LEDs, Glow's slow level
 static void musicFrame(float dt) {
+  /* The styles' own movement runs at the chosen speed; telling a beat from the sound does not. */
+  const float ds = dt * (0.25f + musicSpeed / 100.0f * 1.5f);
   /* Music starting again after a while: last time's peak, trail and sparkles are let go. */
   static uint32_t lastAt = 0;
   if (!lastAt || millis() - lastAt > 1000) {
@@ -2782,11 +2792,11 @@ static void musicFrame(float dt) {
   /* The peak sits on the highest point reached and settles back slowly after a moment. */
   static float hold = 0;
   if (mLevel >= mPeak) { mPeak = mLevel; hold = 0.4f; }
-  else if ((hold -= dt) < 0) mPeak = max(mLevel, mPeak - dt * 0.35f);
+  else if ((hold -= ds) < 0) mPeak = max(mLevel, mPeak - ds * 0.35f);
   /* A beat in this bar's part: a jump well above what the part has been doing lately. */
   static float avg = 0, since = 1;
   since += dt;
-  for (float &g : mRings) g += dt;
+  for (float &g : mRings) g += ds;
   if (mLevel > avg + 0.18f && mLevel > 0.3f && since > 0.18f) {
     mPulse = 1; since = 0;
     int oldest = 0;
@@ -2795,21 +2805,21 @@ static void musicFrame(float dt) {
   }
   /* Flow: the level goes in at the start and moves along, 25 LEDs a second. */
   static float flowAcc = 0;
-  for (flowAcc += dt; flowAcc >= 0.04f; flowAcc -= 0.04f) { memmove(mFlow + 1, mFlow, sizeof(float) * (LED_COUNT - 1)); mFlow[0] = mLevel; }
+  for (flowAcc += ds; flowAcc >= 0.04f; flowAcc -= 0.04f) { memmove(mFlow + 1, mFlow, sizeof(float) * (LED_COUNT - 1)); mFlow[0] = mLevel; }
   /* Sparkle: LEDs catch at random, more of them the louder it is, and fade. */
-  const float sparkFade = expf(-dt * 6);
+  const float sparkFade = expf(-ds * 6);
   for (int i = 0; i < LED_COUNT; i++) {
     mSpark[i] *= sparkFade;
-    if ((esp_random() & 0xFFFF) / 65536.0f < mLevel * mLevel * dt * 14) mSpark[i] = 1;
+    if ((esp_random() & 0xFFFF) / 65536.0f < mLevel * mLevel * ds * 14) mSpark[i] = 1;
   }
-  mSoft += (mLevel - mSoft) * min(1.0f, dt * 4);
+  mSoft += (mLevel - mSoft) * min(1.0f, ds * 4);
   avg += (mLevel - avg) * min(1.0f, dt * 3);
-  mPulse *= expf(-dt * 5);
+  mPulse *= expf(-ds * 5);
   /* Wave goes by the lowest parts for every bar alike, so the whole group sees the same beats. */
   const float low = sliceLevel(bands, 0, 2);
   static float lowAvg = 0, lowSince = 1;
   lowSince += dt;
-  for (float &w : mWaves) w += dt;
+  for (float &w : mWaves) w += ds;
   if (low > lowAvg + 0.18f && low > 0.3f && lowSince > 0.25f) {
     lowSince = 0;
     int oldest = 0;
@@ -2830,7 +2840,7 @@ static void musicColour(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b) {
       b = (musicC1 & 255) + ((int)(musicC2 & 255) - (int)(musicC1 & 255)) * k;
       return;
     }
-    case MC_CYCLE: hsv(fmodf(t * 0.03f + 0.25f * musicPos / max(1, (int)musicOf) + 0.1f * along, 1), r, g, b); return;
+    case MC_CYCLE: hsv(fmodf(t * 0.03f * (0.25f + musicSpeed / 100.0f * 1.5f) + 0.25f * musicPos / max(1, (int)musicOf) + 0.1f * along, 1), r, g, b); return;
     default: meterColour(along, r, g, b); return;
   }
 }
@@ -4899,7 +4909,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
