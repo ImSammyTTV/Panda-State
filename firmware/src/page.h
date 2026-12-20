@@ -1469,11 +1469,10 @@ async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).c
     boardHow:['How the board was found','Whether the automatic board check is getting it right'],crashed:['Last restart was a crash','Crashes most people never report'],crashAt:['Where it crashed','The exact place in the code, so it can be fixed in the next release'],printer:['Printer model','Which printers to test new releases with']};
   const val=(k,v)=>k==='board'?(BN[v]||v):k==='boardHow'?(HW[v]||v):k==='crashed'?(v?'Yes':'No'):String(v);
   const rows=Object.entries(c.sends||{}).map(([k,v])=>'<tr><td>'+esc((CN[k]||[k])[0])+'</td><td>'+esc(val(k,v))+'</td></tr>').join('');
-  return '<p>Most crashes are never reported. This shows where they happen, so the next release can fix them.</p>'
-    +'<p>All your bar shares:</p><table class="cntab">'+rows+'</table>'
+  return'<p>All your bar shares:</p><table class="cntab">'+rows+'</table>'
     +'<p>Nothing about you or your network. Turn it off any time under <b>Firmware</b>.</p>';}
 async function countAsk(){countAsked=true;const body=await countShow();
-  ask({title:'Help make Panda State better',sub:'Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',ok:'Count my bar',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
+  ask({title:'Help make Panda State better',sub:'Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',ok:'Share reports',act:async()=>{const r=await post('/api/count',{on:true});if(!r.ok)throw new Error(r.message||'Not saved');}});
   $('mbody').innerHTML=body;$('mbody').className='notes';$('mok').className='';$('mcancel').textContent='No thanks';
   $('mcancel').onclick=async()=>{$('modal').hidden=true;$('modal').onclick=null;document.onkeydown=null;await post('/api/count',{on:false});};}
 function countCheck(s){if(!s.count)return;if(document.activeElement!==$('counton'))$('counton').checked=s.count.on;
