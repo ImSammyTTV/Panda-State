@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/ImSammyTTV/Panda-State/releases/latest"><img src="https://img.shields.io/github/v/release/ImSammyTTV/Panda-State?style=for-the-badge&color=3ba3ff&label=Download" alt="Latest release"></a>
   <a href="https://github.com/ImSammyTTV/Panda-State/releases"><img src="https://img.shields.io/github/downloads/ImSammyTTV/Panda-State/total?style=for-the-badge&color=35d07f&label=Downloads" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/ESP32--C3-6%20boards-2f2f35?style=for-the-badge" alt="ESP32-C3, six boards">
+  <a href="#boards"><img src="https://img.shields.io/badge/ESP32--C3-6%20boards-2f2f35?style=for-the-badge" alt="ESP32-C3, six boards"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-00c46a?style=for-the-badge" alt="GPL-3.0 license"></a>
   <a href="https://ko-fi.com/imsammyttv"><img src="https://img.shields.io/badge/Buy_me_a-drink-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Buy me a drink on Ko-fi"></a>
 </p>
@@ -60,6 +60,7 @@ own name above keeps working.
 
 <a id="which-boards"></a>
 
+<a id="boards"></a>
 <details>
 <summary><b>🔌 Boards</b></summary>
 <br>
