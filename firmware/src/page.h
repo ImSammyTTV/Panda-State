@@ -976,7 +976,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); $('moderow').hidden=!p2&&!grouped; $('fold-music').hidden=!p2&&!grouped;
+  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic;
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1448,7 +1448,7 @@ document.querySelectorAll('input[name=mstyle]').forEach(x=>x.onchange=()=>{busy=
 (()=>{const rows=[...document.querySelectorAll('.mst')].map(l=>({sty:l.querySelector('input').value,dots:[...l.querySelector('.mps').children]})),N=25;const flow=new Array(25).fill(0),spark=new Array(25).fill(0),rings=[9,9,9,9];let soft=0,facc=0;let lv=0,peak=0,hold=0,avg=0,pulse=0,since=1,wave=-9,t0=performance.now(),last=t0;
  const hsl=(h)=>'hsl('+Math.round(((h%1)+1)%1*360)+',100%,55%)',meter=(a)=>{const st=[[0,0,255],[0,255,0],[255,255,0],[255,128,0],[255,0,0]],x=Math.min(1,Math.max(0,a))*4,i=Math.min(3,Math.floor(x)),f=x-i;return st[i].map((c,j)=>c+(st[i+1][j]-c)*f);};
  const hex3=(h)=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
- setInterval(()=>{if(!$('fold-music').offsetParent)return;const now=performance.now(),t=(now-t0)/1000,dt=Math.min(.1,(now-last)/1000);last=now;
+ setInterval(()=>{if(!$('fold-music').open||!$('fold-music').offsetParent||document.hidden)return;const now=performance.now(),t=(now-t0)/1000,dt=Math.min(.1,(now-last)/1000);last=now;
   const beat=Math.pow(Math.max(0,Math.sin(t*Math.PI*2*1.9)),8),x=Math.min(1,Math.max(0,0.35+0.25*Math.sin(t*1.3)*Math.sin(t*0.6)+0.45*beat));
   lv=x>lv?x:lv*0.88+x*0.12;if(lv>=peak){peak=lv;hold=.4;}else if((hold-=dt)<0)peak=Math.max(lv,peak-dt*.35);
   since+=dt;for(let n=0;n<4;n++)rings[n]+=dt;if(lv>avg+.18&&lv>.3&&since>.18){pulse=1;since=0;wave=0;let o=0;for(let n=1;n<4;n++)if(rings[n]>rings[o])o=n;rings[o]=0;}
@@ -1463,7 +1463,7 @@ document.querySelectorAll('input[name=mstyle]').forEach(x=>x.onchange=()=>{busy=
    else if(sty==='glow')v=.06+.94*soft;else if(sty==='wave'){const b=wave*N/.65-i;v=Math.max(b>-2&&b<8?(b<0?1+b/2:1-b/8):0,lv*.25);}
    else{const l=lv*N-i;v=l>=1?1:l>0?l:0;if(peak>.04&&i===Math.min(N-1,Math.floor(peak*N)))v=1;}
    const base=rgb?'rgb('+rgb.map(Math.round).join(',')+')':hsl(col==='across'?0.78*0.25*a:t*0.03+0.1*a);
-   d.style.background=v<.04?'':'color-mix(in srgb,'+base+' '+Math.round(Math.sqrt(v)*100)+'%,var(--off))';});},40);})();
+   d.style.background=v<.04?'':'color-mix(in srgb,'+base+' '+Math.round(v*100)+'%,var(--off))';});},40);})();
 $('mcols').onchange=()=>{busy=Date.now();$('mownrow').hidden=$('mcols').value!=='own';post('/api/config',{music:{colours:$('mcols').value}});};
 const paintMcf=()=>{for(const id of ['mc1','mc2']){const l=$(id).parentNode;l.querySelector('i').style.background=$(id).value;l.querySelector('.hx').textContent=$(id).value.toUpperCase();}};
 for(const id of ['mc1','mc2'])$(id).oninput=paintMcf;
@@ -1876,7 +1876,7 @@ async function tickOnce(){
   if(Date.now()-busy>3000){$('musicidle').checked=idleOn;const cool=!s.config.states.cooling||s.config.states.cooling.on!==false;$('coolon').checked=cool;$('coolrows').classList.toggle('off',!cool);}
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   /* Music together: the style and colours are the group's, which part this bar follows is its own. */
-  {const mg=s.musicGroup||{},sty=s.config.music.style||'meter';$('mtrow3').hidden=mg.of<2;
+  {const mg=s.musicGroup||{},sty=s.config.music.style||'meter';$('mtrow3').hidden=(mg.of||1)<2;
    if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';document.querySelectorAll('input[name=mstyle]').forEach(x=>x.checked=x.value===sty);$('mc1').value=(s.config.music.colour||'#00c8ff').toLowerCase();$('mc2').value=(s.config.music.colour2||'#ff2a6d').toLowerCase();paintMcf();}
    $('mownrow').hidden=$('mcols').value!=='own';
    $('musicsum').textContent=(musicMode?'On':idleOn?'Between prints':'Off')+' \u00b7 '+sty[0].toUpperCase()+sty.slice(1);
