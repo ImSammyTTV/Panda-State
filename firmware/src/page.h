@@ -298,6 +298,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .cf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
 .cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
+.mown{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.mcf{position:relative;display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer}.mcf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.mcf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}.mcf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.mlv{display:flex;align-items:center;gap:10px;flex:none}.mlvt{width:72px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.mlvt i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#3b82f6,#22c55e,#eab308,#ef4444);transition:width .3s}#mic{font-size:13.5px;font-weight:600;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .f select{height:40px;border-radius:12px;background-color:var(--bg)}.fx .chips{display:none}
 .rng{display:flex;align-items:center;gap:12px;height:40px}.rng input{flex:1;min-width:0;accent-color:#3BA3FF}.rng b{min-width:42px;text-align:right;font-size:13.5px}
 .lrows{display:none}
@@ -620,12 +621,12 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><i class="chev"></i></summary>
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Style</b><span class="ds">Meter fills with the sound, Pulse flashes on each hit, Wave sends a band of light down a group of bars on each beat.</span></span><select id="mstyle" aria-label="Style"><option value="meter">Meter</option><option value="pulse">Pulse</option><option value="wave">Wave</option></select></div>
-    <div class="srow2"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option></select></div>
+    <div class="srow2"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option><option value="own">Your own colours</option></select></div>
+    <div class="srow2" id="mownrow"><span class="nm"><b>Your colours</b><span class="ds">A blend from the first to the second, along the bar, or across all the linked bars in name order.</span></span><span class="mown"><label class="mcf"><input type="color" id="mc1" aria-label="First music colour"><i></i><span class="hx"></span></label><label class="mcf"><input type="color" id="mc2" aria-label="Second music colour"><i></i><span class="hx"></span></label></span></div>
     <div class="srow2" id="mtrow3"><span class="nm"><b>This bar follows</b><span class="ds">Linked bars share the sound out between them, low to high in name order.</span></span><select id="mpart" aria-label="This bar follows"><option value="auto">Its share</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
+    <div class="srow2"><span class="nm"><b>Listening</b><span class="ds" id="mtsub"></span></span><span class="mlv"><span class="mlvt"><i id="mlvbar"></i></span><span id="mic"></span></span></div>
     <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
-  <div class="msg" id="mtsub"></div>
-  <div class="msg" id="mic"></div>
   <div class="msg" id="musicmsg"></div>
 </details>
 <details class="card" id="fold-addons" open>
@@ -1434,7 +1435,10 @@ $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
 $('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('musicmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
 $('mstyle').onchange=()=>{busy=Date.now();post('/api/config',{music:{style:$('mstyle').value}});};
-$('mcols').onchange=()=>{busy=Date.now();post('/api/config',{music:{colours:$('mcols').value}});};
+$('mcols').onchange=()=>{busy=Date.now();$('mownrow').hidden=$('mcols').value!=='own';post('/api/config',{music:{colours:$('mcols').value}});};
+const paintMcf=()=>{for(const id of ['mc1','mc2']){const l=$(id).parentNode;l.querySelector('i').style.background=$(id).value;l.querySelector('.hx').textContent=$(id).value.toUpperCase();}};
+for(const id of ['mc1','mc2'])$(id).oninput=paintMcf;
+for(const id of ['mc1','mc2'])$(id).onchange=()=>{busy=Date.now();paintMcf();post('/api/config',{music:{colour:$('mc1').value,colour2:$('mc2').value}});};
 $('mpart').onchange=()=>{busy=Date.now();post('/api/config',{musicPart:$('mpart').value});};
 /* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
 function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===$('sens').value?'true':'false'));}
@@ -1844,13 +1848,16 @@ async function tickOnce(){
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   /* Music together: the style and colours are the group's, which part this bar follows is its own. */
   {const mg=s.musicGroup||{},sty=s.config.music.style||'meter';$('mtrow3').hidden=mg.of<2;
-   if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';$('mstyle').value=sty;}
+   if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';$('mstyle').value=sty;$('mc1').value=(s.config.music.colour||'#00c8ff').toLowerCase();$('mc2').value=(s.config.music.colour2||'#ff2a6d').toLowerCase();paintMcf();}
+   $('mownrow').hidden=$('mcols').value!=='own';
    $('musicsum').textContent=(musicMode?'On':idleOn?'Between prints':'Off')+' \u00b7 '+sty[0].toUpperCase()+sty.slice(1);
    const part={bass:'the bass',mids:'the mids',highs:'the highs',whole:'the whole sound'}[mg.part];
    $('mtsub').textContent=mg.sound==='none'?'No sound coming: this bar needs a P2, PopStatus or Creator Status in its group to hear for it. It follows the printer meanwhile.'
      :mg.of<2?'Alone, the bar follows the whole sound. Link bars under Group and each follows its own part, low to high.'
      :'Bar '+mg.place+' of '+mg.of+' in name order, following '+(part||(mg.place===1?'the lowest part':mg.place===mg.of?'the highest part':'part '+mg.place+' from the bottom'))+(mg.sound==='group'?', with sound from another bar':'')+'. Rename bars to change the order.';}
-  $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
+  {const mg=s.musicGroup||{},hear=s.mic&&s.mic.running&&s.mic.found;
+   $('mic').textContent=s.mic.blocked?'Microphone off':hear?Math.round(s.mic.db)+' dB':mg.sound==='group'?'From the group':s.mic.running?'No microphone chip':s.board==='p2'||s.board==='popstatus'||s.board==='creator'?'Starting':'No sound';
+   const b=mg.bands&&mg.bands.length?Math.max(...mg.bands)/100:0;$('mlvbar').style.width=Math.round(100*(hear?Math.max(s.mic.level,b):b))+'%';}
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
   $('said').textContent=music&&s.source!=='preview'?(musicMode?'Music mode: the bar follows the sound in the room':'Music between prints: the bar follows the sound until the next print')
     :s.lightOff?'Switched off from Home Assistant'

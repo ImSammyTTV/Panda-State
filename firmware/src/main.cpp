@@ -518,9 +518,11 @@ static bool musicIdle = false;
 enum MusicStyle : uint8_t { MS_METER, MS_PULSE, MS_WAVE, MS_COUNT };
 static const char *MS_NAMES[MS_COUNT] = {"meter", "pulse", "wave"};
 static uint8_t musicStyle = MS_METER;
-enum MusicColours : uint8_t { MC_METER, MC_ACROSS, MC_CYCLE, MC_COUNT };
-static const char *MC_NAMES[MC_COUNT] = {"meter", "across", "cycle"};
+enum MusicColours : uint8_t { MC_METER, MC_ACROSS, MC_CYCLE, MC_OWN, MC_COUNT };
+static const char *MC_NAMES[MC_COUNT] = {"meter", "across", "cycle", "own"};
 static uint8_t musicColours = MC_METER;
+/* The owner's own pair: a blend from the first to the second, across the whole group in name order (along the bar when it is alone). */
+static uint32_t musicC1 = 0x00C8FF, musicC2 = 0xFF2A6D;
 enum MusicPart : uint8_t { MP_AUTO, MP_WHOLE, MP_BASS, MP_MIDS, MP_HIGHS, MP_COUNT };
 static const char *MP_NAMES[MP_COUNT] = {"auto", "whole", "bass", "mids", "highs"};
 static uint8_t musicPart = MP_AUTO;
@@ -671,6 +673,8 @@ static void configToJson(JsonDocument &doc) {
   doc["music"]["idle"] = musicIdle;
   doc["music"]["style"] = MS_NAMES[musicStyle];
   doc["music"]["colours"] = MC_NAMES[musicColours];
+  doc["music"]["colour"] = colourText(musicC1);
+  doc["music"]["colour2"] = colourText(musicC2);
   doc["musicPart"] = MP_NAMES[musicPart];
   JsonObject states = doc["states"].to<JsonObject>();
   for (int i = 0; i < ST_OFF; i++) {
@@ -760,9 +764,11 @@ static const char *applyConfig(JsonVariantConst doc) {
   }
   if (!doc["music"]["colours"].isNull()) {
     const int at = findName(MC_NAMES, MC_COUNT, doc["music"]["colours"].as<const char *>());
-    if (at < 0) return "Music colours are meter, across or cycle";
+    if (at < 0) return "Music colours are meter, across, cycle or own";
     musicColours = at;
   }
+  if (!doc["music"]["colour"].isNull() && !parseColour(doc["music"]["colour"].as<const char *>(), musicC1)) return "Music colour is #RRGGBB";
+  if (!doc["music"]["colour2"].isNull() && !parseColour(doc["music"]["colour2"].as<const char *>(), musicC2)) return "Second music colour is #RRGGBB";
   if (!doc["musicPart"].isNull()) {
     const int at = findName(MP_NAMES, MP_COUNT, doc["musicPart"].as<const char *>());
     if (at < 0) return "The part to follow is auto, whole, bass, mids or highs";
@@ -2784,6 +2790,13 @@ static void musicColour(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b) {
   switch (musicColours) {
     /* Across the group: each bar its own hue, from red at the low end of the sound to violet at the top. */
     case MC_ACROSS: hsv(0.78f * (musicPos + 0.25f * along) / max(1, (int)musicOf), r, g, b); return;
+    case MC_OWN: {
+      const float k = (musicPos + along) / max(1, (int)musicOf);
+      r = ((musicC1 >> 16) & 255) + ((int)((musicC2 >> 16) & 255) - (int)((musicC1 >> 16) & 255)) * k;
+      g = ((musicC1 >> 8) & 255) + ((int)((musicC2 >> 8) & 255) - (int)((musicC1 >> 8) & 255)) * k;
+      b = (musicC1 & 255) + ((int)(musicC2 & 255) - (int)(musicC1 & 255)) * k;
+      return;
+    }
     case MC_CYCLE: hsv(fmodf(t * 0.03f + 0.25f * musicPos / max(1, (int)musicOf) + 0.1f * along, 1), r, g, b); return;
     default: meterColour(along, r, g, b); return;
   }
