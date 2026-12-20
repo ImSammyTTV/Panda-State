@@ -84,7 +84,7 @@
    V1.0.3 and V1.0.2 images (the RMT channel table and the LEDC channel
    set-up), not guessed; the PopStatus's and the Panda Aura's out of their v1.0.0 images the same way.
    The numbers are kept in the settings store: a new board goes on the end. */
-enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_AURA, BD_AURA_MINI, BD_COUNT };
+enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_AURA, BD_AURA_MINI, BD_CREATOR, BD_COUNT };
 struct BoardInfo {
   const char *id;      // in the API and the settings store, and in the tag of the per-board images of earlier versions
   const char *name;
@@ -112,6 +112,12 @@ static const BoardInfo BOARDS[BD_COUNT] = {
      speaker is left alone: Panda State plays no sound, and with nothing sent to it the amplifier has nothing to play. */
   {"aura", "Panda Aura A1", "panda_aura_a1", "PandaAuraA1", "PandaState-Setup"},
   {"auramini", "Panda Aura A1 mini", "panda_aura_a1mini", "PandaAuraA1mini", "PandaState-Setup"},
+  /* The Creator Status, for Creality printers: built from the same code as the PopStatus's stock firmware, and the P2's
+     hardware (LEDs on GPIO 5, the ES8311 microphone on the same I2C and I2S pins, the button on GPIO 9). It comes in three
+     lengths, 24 LEDs for the K2, 29 for the K2 Pro and 34 for the K2 Plus, from one stock image, so its length is set on the page.
+     It follows the printer through Moonraker and keeps it in the PopStatus's 92-byte record. Its stock image calls
+     itself "creator_status_" and the date it was built. */
+  {"creator", "Creator Status", "creator_status_*", "CreatorStatus", "PandaState-Setup"},
 };
 static uint8_t myBoard = BD_NONE;
 /* What said so (boardBegin). Kept beside the board, and given to the page by name. */
@@ -126,11 +132,12 @@ static inline const char *boardHost() { return BOARDS[myBoard].host; }
 static inline bool isRgb() { return myBoard == BD_RGB; }
 static inline bool isLux() { return myBoard == BD_LUX; }
 static inline bool isPop() { return myBoard == BD_POP; }
+static inline bool isCreator() { return myBoard == BD_CREATOR; }
 static inline bool isAura() { return myBoard == BD_AURA || myBoard == BD_AURA_MINI; }
 /* The boards with the ES8311 microphone, and with it Music mode and the button's presses. */
-static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP; }
-/* The two boards whose strip is whatever is plugged in. */
-static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX; }
+static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP || myBoard == BD_CREATOR; }
+/* The boards whose strip length varies: whatever is plugged in, or the Creator Status's three lengths. */
+static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX || myBoard == BD_CREATOR; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
 /* What an image is, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, so without a tag a Lux image installed on a P2 without a word (0.7.13). This image is for every board and says "all". The per-board images of earlier versions carry the older tag, with the one board each was built for; those versions do not know this tag, and take this image as they take any file without one. */
 static const size_t BOARD_TAG_PREFIX = 18;   // the length of either
@@ -4805,14 +4812,14 @@ static void handleFactory() {
   ESP.restart();
 }
 
-/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini"}: the owner says which board this is. For a bar with nothing on it that says, and
+/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator"}: the owner says which board this is. For a bar with nothing on it that says, and
    for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
    the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
 static void handleBoard() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
-  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura or auramini");
+  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini or creator");
   if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
@@ -6892,6 +6899,8 @@ void setup() {
     prPort = prefs.getUShort("pport", 7125);
   } else if (isPop()) {
     if (readStockU1Pairing(prIp, prPort)) { prKind = PR_KLIPPER; logLine("Printer: kept the U1 the stock firmware was paired with"); }
+  } else if (isCreator()) {
+    if (readStockU1Pairing(prIp, prPort)) { prKind = PR_KLIPPER; logLine("Printer: kept the printer the stock firmware was paired with"); }
   } else if (myBoard == BD_NONE && readStockU1Pairing(prIp, prPort)) {
     /* A board not known yet, over stock firmware that pairs through Moonraker as the PopStatus's does: the printer it
        was following is kept, so the page shows it while the lights stay off. Read only, as every stock setting. */
