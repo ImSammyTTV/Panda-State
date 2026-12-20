@@ -331,7 +331,7 @@ Nothing about you, your Wi-Fi or your network, and nothing you type in. The time
 - **On what basis:** your choice to share. Turning it off sends one last message that deletes this bar's record.
 - **Where:** a server in Sydney, Australia, run by the author. The address a report comes from is not stored; it is only held in memory for a few minutes to stop floods.
 - **How long:** a bar not heard from in 90 days is dropped. Day-by-day totals are kept, with no IDs in them.
-- **Your rights:** to see or delete this bar's record, open an issue on GitHub with its random ID (*Firmware → See exactly what is sent* shows it). You can also complain to your data protection authority.
+- **Your control:** *Firmware → See exactly what is sent* shows everything the bar shares, and turning sharing off deletes this bar's record straight away. Privacy laws where you live may give you further rights over it.
 
 </details>
 
