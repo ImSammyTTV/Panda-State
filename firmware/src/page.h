@@ -457,7 +457,8 @@ body.insu{overflow:hidden}
 .sunote{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}
 .sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}
 .sufoot.eq #suback,.sufoot.eq #sunext{flex:1;min-width:0;height:50px;margin:0;padding:0 18px;border-radius:16px;font-size:16px;font-weight:650;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.32);text-decoration:none}
-.sufoot.eq #suback:hover,.sufoot.eq #sunext:hover{background:rgba(128,128,128,.2)}
+.sufoot.eq #suprev{flex:none;width:50px;height:50px;margin:0;padding:0;border-radius:16px;font-size:20px;line-height:1;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.32);text-decoration:none}
+.sufoot.eq #suprev:hover,.sufoot.eq #suback:hover,.sufoot.eq #sunext:hover{background:rgba(128,128,128,.2)}
 .sulink{height:44px;padding:0 8px;flex:none;border:0;background:none;color:var(--t2);font-size:14px;font-weight:600}
 .sugo{height:50px;min-width:180px;margin-left:auto;padding:0 24px;border-radius:16px;font-size:16px;font-weight:650}
 .sucard .msg:empty{display:none}
@@ -1494,7 +1495,7 @@ function suGo(n){SU.step=n;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post
 $('suskip').onclick=async()=>{await post('/api/setup',{done:true});suClose();};
 function suSet(title,sub,body,note,back,next){
   $('sut').textContent=title;$('susub').textContent=sub;$('subody').innerHTML=body;$('sunote').textContent=note||'';$('sunote').hidden=!note;
-  $('suback').textContent=back||'';$('suback').hidden=!back;$('suback').onclick=null;$('sunext').textContent=next;$('sunext').disabled=false;$('sunext').parentNode.classList.remove('eq');$('sunext').onclick=null;$('sumsg').textContent='';
+  $('suback').textContent=back||'';$('suback').hidden=!back;$('suback').onclick=null;$('sunext').textContent=next;$('sunext').disabled=false;$('sunext').parentNode.classList.remove('eq');$('suprev').textContent='Back';$('suprev').removeAttribute('aria-label');$('sunext').onclick=null;$('sumsg').textContent='';
 }
 function suDraw(){
   const s=last||{},n=SU.step;
@@ -1653,7 +1654,7 @@ function suLights(s){
 async function suShare(s){
   suSet('Help make Panda State better','Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',
     '<div class="notes" id="sushare">Loading…</div>','','No thanks','Share reports');
-  $('sunext').parentNode.classList.add('eq');
+  $('sunext').parentNode.classList.add('eq');$('suprev').textContent='\u2190';$('suprev').setAttribute('aria-label','Back');
   const finish=async(on)=>{$('sunext').disabled=true;await post('/api/count',{on});countAsked=true;await post('/api/setup',{done:true});suClose();showTab('bar');};
   $('suback').onclick=()=>finish(false);$('sunext').onclick=()=>finish(true);
   try{$('sushare').innerHTML=await countShow();}catch(e){$('sushare').textContent='';}
