@@ -1465,9 +1465,14 @@ let countAsked=false;
 async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).catch(()=>null);if(!c)return '';
   const BN={p2:'Panda Status P2',status:'Panda Status',lux:'Panda Lux RGB',rgb:'Panda RGB Controller',popstatus:'PopStatus',aura:'Panda Aura A1',auramini:'Panda Aura A1 mini',creator:'Creator Status'};
   const HW={stock:'Read from the stock firmware',panda:'Kept from an earlier Panda State',owner:'Chosen by you'};
-  const CN={id:['Random ID','So your bar is counted once, not every day it sends'],board:['Board','Which boards need fixes and testing first'],version:['Version','Whether a fix reached people, and when an old version can stop being supported'],
-    boardHow:['How the board was found','Whether the automatic board check is getting it right'],crashed:['Last restart was a crash','Crashes most people never report'],crashAt:['Where it crashed','The exact place in the code, so it can be fixed in the next release'],printer:['Printer model','Which printers to test new releases with']};
-  const val=(k,v)=>k==='board'?(BN[v]||v):k==='boardHow'?(HW[v]||v):k==='crashed'?(v?'Yes':'No'):String(v);
+  const CN={id:['Random ID'],board:['Board'],version:['Version'],boardHow:['How the board was found'],restart:['Last restart'],crashes:['Crashes since the last report'],
+    crash:['Last crash'],features:['Features turned on'],printer:['Printer model']};
+  const RS={'power on':'Power on',restart:'Normal restart',crash:'A crash',watchdog:'Froze, and was restarted',brownout:'Power dipped',other:'Other'};
+  const FN={music:'Music mode',homeAssistant:'Home Assistant',addOn:'An add-on',autoUpdate:'Installs updates by itself'};
+  const val=(k,v)=>k==='board'?(BN[v]||v):k==='boardHow'?(HW[v]||v):k==='restart'?(RS[v]||v)
+    :k==='features'?(Object.keys(v).filter(x=>v[x]).map(x=>FN[x]||x).join(', ')||'None')
+    :k==='crash'?((RS[v.reason]||v.reason)+(v.part?', in '+v.part+', '+v.upFor+' after starting. Code addresses '+[v.at].concat(v.trace||[]).join(' ')+', '+v.memoryKB+' KB free':''))
+    :String(v);
   const rows=Object.entries(c.sends||{}).map(([k,v])=>'<tr><td>'+esc((CN[k]||[k])[0])+'</td><td>'+esc(val(k,v))+'</td></tr>').join('');
   return'<p>All your bar shares:</p><table class="cntab">'+rows+'</table>'
     +'<p>Nothing about you or your network. Turn it off any time under <b>Firmware</b>.</p>';}

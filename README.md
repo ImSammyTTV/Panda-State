@@ -305,15 +305,22 @@ pio run    # .pio/build/panda/firmware.bin, for every board
 
 The bar talks to your printer and, for updates and the add-on store, to GitHub. Nothing else, unless you choose to count it.
 
-**The usage count** is off until you choose. The page asks once, with *No thanks* and *Count my bar* side by side, and *Firmware → Count this bar* changes it any time. If you say yes, once a day the bar sends these to `app-data.imsammy.com`, and only these:
+**Anonymous reports** are off until you choose. The page asks once, with *No thanks* and *Share reports* side by side, and *Firmware → Share anonymous reports* changes it any time. They are there to find and fix crashes, and to test new releases on the boards and printers people really use. If you say yes, once a day the bar sends these to `app-data.imsammy.com`, and only these:
 
 - a random ID made on the bar (not from its MAC address), so it is only counted once
-- the board, and how Panda State worked it out
-- the firmware version
-- whether the last restart was a crash, and where in the code
+- the board, how Panda State worked it out, and the firmware version
+- why it last restarted (power on, restart, crash, froze, power dipped), and how many crashes since the last report
+- for the last crash: its type, the part of the firmware that was running, a few code addresses, the build, roughly how long it had been running (under a minute, an hour, a day, or longer) and the free memory, rounded
+- which features are on: music mode, Home Assistant, an add-on, installing updates by itself (on or off only)
 - the printer model (for a Bambu printer, from the first three characters of its serial number; the serial itself is never sent)
 
-Nothing about you, your Wi-Fi or your network. The server does not store the address a count comes from, the totals are not published, and a bar not heard from in 90 days is dropped. Turning it off sends one last message that deletes this bar's record. *See exactly what is sent* under *Firmware* shows the real values from your bar.
+Nothing about you, your Wi-Fi or your network, and nothing you type in. The time of day it sends is random, so it says nothing about your day.
+
+- **Why:** to find and fix bugs, and to know which boards and printers to test on. Never sold, never published, never shared, and nothing else is done with it.
+- **On what basis:** your choice to share. Turning it off sends one last message that deletes this bar's record.
+- **Where:** a server in Sydney, Australia, run by the author. The address a report comes from is not stored; it is only held in memory for a few minutes to stop floods.
+- **How long:** a bar not heard from in 90 days is dropped. Day-by-day totals are kept, with no IDs in them.
+- **Your rights:** to see or delete this bar's record, open an issue on GitHub with its random ID (*Firmware → See exactly what is sent* shows it). You can also complain to your data protection authority.
 
 </details>
 

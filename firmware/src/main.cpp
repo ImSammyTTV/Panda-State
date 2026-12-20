@@ -4045,20 +4045,61 @@ static void mirrorLoop() {
    go to app-data.imsammy.com; the page shows them exactly. Saying no sends one last "forget this bar", so its
    record is deleted there. Nothing else waits on it: if the receiver cannot be reached, that day is skipped. */
 static const char COUNT_URL[] = "https://app-data.imsammy.com/panda-state/count";
+/* Why the bar last started, in a few plain groups. */
+static const char *restartKind(esp_reset_reason_t why) {
+  return why == ESP_RST_POWERON ? "power on" : why == ESP_RST_SW ? "restart" : why == ESP_RST_PANIC ? "crash"
+    : (why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT) ? "watchdog" : why == ESP_RST_BROWNOUT ? "brownout" : "other";
+}
+/* At each start, with the count on: a crash, a watchdog or a brownout is counted, and the last one's details are
+   kept in the settings until a report carrying them has gone. Without this a bar that crashes again before it has
+   been up long enough to send never reports at all, and those are the bars that matter most. Only code addresses,
+   the part of the firmware that was running, rounded memory and a rough uptime: nothing about the owner. */
+static void countNoteStart() {
+  if (prefs.getUChar("count", 0) != 1) return;
+  const esp_reset_reason_t why = esp_reset_reason();
+  const char *kind = restartKind(why);
+  if (strcmp(kind, "crash") && strcmp(kind, "watchdog") && strcmp(kind, "brownout")) return;
+  const uint8_t n = prefs.getUChar("ccount", 0);
+  if (n < 255) prefs.putUChar("ccount", n + 1);
+  JsonDocument c;
+  c["reason"] = kind;
+  const CrashRecord &r = crashRecord;
+  if (r.magic == CRASH_MAGIC && r.have && r.start + 1 == logStore.starts) {   // the record belongs to the start just ended
+    char a[12];
+    c["type"] = crashKind(r.kind);
+    c["part"] = r.task;
+    c["build"] = r.build;
+    snprintf(a, sizeof a, "0x%08x", (unsigned)r.pc); c["at"] = a;
+    JsonArray t = c["trace"].to<JsonArray>();
+    if (r.ra) { snprintf(a, sizeof a, "0x%08x", (unsigned)r.ra); t.add(a); }
+    for (uint32_t i = 0; i < r.stackCount && i < 3; i++) { snprintf(a, sizeof a, "0x%08x", (unsigned)r.stack[i]); t.add(a); }
+    const uint32_t up = r.uptime;
+    c["upFor"] = up < 60 ? "under a minute" : up < 3600 ? "under an hour" : up < 86400 ? "under a day" : "over a day";
+    c["memoryKB"] = (r.freeHeap + 512) / 1024;
+    c["largestKB"] = (r.largestBlock + 512) / 1024;
+  }
+  String out;
+  serializeJson(c, out);
+  prefs.putString("cpend", out);
+}
 static String bambuModel();
 static void countFields(JsonObject d) {
   d["id"] = prefs.getString("cid", "");
   d["board"] = boardId()[0] ? boardId() : "unknown";
   d["version"] = FW_VERSION;
   d["boardHow"] = boardHow;
-  const esp_reset_reason_t why = esp_reset_reason();
-  const bool crashed = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT;
-  d["crashed"] = crashed;
-  if (crashed && crashRecord.magic == CRASH_MAGIC && crashRecord.have) {
-    char at[12];
-    snprintf(at, sizeof at, "0x%08x", (unsigned)crashRecord.pc);
-    d["crashAt"] = at;
+  d["restart"] = restartKind(esp_reset_reason());
+  d["crashes"] = prefs.getUChar("ccount", 0);
+  const String pend = prefs.getString("cpend", "");
+  if (pend.length()) {
+    JsonDocument c;
+    if (!deserializeJson(c, pend)) d["crash"] = c;
   }
+  JsonObject f = d["features"].to<JsonObject>();
+  f["music"] = mode == MODE_MUSIC;
+  f["homeAssistant"] = prefs.getBool("haon", false);
+  f["addOn"] = addonShow[0] != 0;
+  f["autoUpdate"] = prefs.getBool("updself", false);
   d["printer"] = prKind == PR_KLIPPER ? String("Klipper") : prIp.length() ? bambuModel() : String("none");
 }
 /* GET /api/count: the choice and exactly what is sent; POST {on:true|false}: the owner's choice. */
@@ -4092,6 +4133,7 @@ static void handleCountPost() {
     }
   } else if (prefs.isKey("cid")) {
     prefs.putBool("cforget", true);   // the online task tells the receiver, then lets the ID go
+    prefs.remove("cpend"); prefs.remove("ccount");
   }
   logLine("Usage count: %s", on ? "on" : "off");
   sendResult(true, on ? "This bar is counted" : "This bar is not counted");
@@ -6305,9 +6347,10 @@ static void onlineTask(void *) {
        again in an hour. A "no" is passed on once, then the random ID is let go. */
     {
       static uint32_t countSentAt = 0, countTriedAt = 0;
+      static const uint32_t countDelay = 180000 + esp_random() % 3420000;   // 3 to 60 minutes after joining, different each start, so the time it arrives says nothing about the owner's day
       const bool forget = prefs.getBool("cforget", false);
       const bool on = prefs.getUChar("count", 0) == 1;
-      if ((on || forget) && online && timeKnown() && onlineSince && millis() - onlineSince > 180000 && updPhase != UPD_DOWNLOADING
+      if ((on || forget) && online && timeKnown() && onlineSince && millis() - onlineSince > countDelay && updPhase != UPD_DOWNLOADING
           && (forget || !countSentAt || millis() - countSentAt > 86400000UL) && (!countTriedAt || millis() - countTriedAt > 3600000UL)) {
         countTriedAt = millis() | 1;
         JsonDocument doc;
@@ -6319,7 +6362,7 @@ static void onlineTask(void *) {
         { Fetch f; code = f.post(COUNT_URL, body); }
         if (code == 200) {
           if (forget) { prefs.remove("cforget"); prefs.remove("cid"); countSentAt = 0; logLine("Usage count: this bar's record was deleted"); }
-          else countSentAt = millis() | 1;
+          else { countSentAt = millis() | 1; prefs.remove("cpend"); prefs.remove("ccount"); }
         } else logLine("Usage count: not sent this time (%d)", code);
       }
     }
@@ -7030,6 +7073,7 @@ void setup() {
   }
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
+  countNoteStart();
   xTaskCreate(onlineTask, "online", 14336, nullptr, 1, &taskOnline);
   groupLoad();
   xTaskCreate(groupTask, "group", 12288, nullptr, 1, nullptr);   // 12 KB: copies of the bar lists, with names of up to 128 bytes, sit on its stack (1.3)
