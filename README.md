@@ -298,6 +298,25 @@ pio run    # .pio/build/panda/firmware.bin, for every board
 
 </details>
 
+<details>
+<summary><b>🔒 Privacy</b></summary>
+
+<br>
+
+The bar talks to your printer and, for updates and the add-on store, to GitHub. Nothing else, unless you choose to count it.
+
+**The usage count** is off until you choose. The page asks once, with *No thanks* and *Count my bar* side by side, and *Firmware → Count this bar* changes it any time. If you say yes, once a day the bar sends these to `app-data.imsammy.com`, and only these:
+
+- a random ID made on the bar (not from its MAC address), so it is only counted once
+- the board, and how Panda State worked it out
+- the firmware version
+- whether the last restart was a crash, and where in the code
+- the printer model (for a Bambu printer, from the first three characters of its serial number; the serial itself is never sent)
+
+Nothing about you, your Wi-Fi or your network. The server does not store the address a count comes from, the totals are not published, and a bar not heard from in 90 days is dropped. Turning it off sends one last message that deletes this bar's record. *See exactly what is sent* under *Firmware* shows the real values from your bar.
+
+</details>
+
 ---
 
 ## Disclaimer
