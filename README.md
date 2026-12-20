@@ -21,8 +21,8 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 ## Highlights
 
+- 🔗 **Pairs by itself**, keeping stock's Wi-Fi and printer.
 - 🖨️ **Bambu Lab, Klipper, a Snapmaker U1 or a Creality K2.**
-- 🖨️ **Bambu Lab, Klipper or a Snapmaker U1.**
 - 🌡️ **A real cool-down**: *Ready* only once the bed is cool.
 - 🎨 **Over 30 effects** across nine states.
 - 🧩 **Add-ons**: filament colour, spool left, weather and more.
