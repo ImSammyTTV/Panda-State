@@ -4121,6 +4121,8 @@ static void handleCountGet() {
 static void handleCountPost() {
   JsonDocument doc;
   if (!readBody(doc)) return;
+  /* {reset:true}: forget the answer, so the page asks again. For trying the question; the random ID and its record are kept. */
+  if (doc["reset"].as<bool>()) { prefs.remove("count"); logLine("Usage count: asking again"); return sendResult(true, "The page will ask again"); }
   if (doc["on"].isNull()) return sendResult(false, "on is true or false");
   const bool on = doc["on"].as<bool>();
   prefs.putUChar("count", on ? 1 : 0);
