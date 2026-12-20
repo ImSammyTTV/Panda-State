@@ -139,7 +139,7 @@ background:linear-gradient(160deg,color-mix(in srgb,var(--c) var(--tint),var(--c
 @media(max-width:560px){
 main{padding-bottom:104px}
 #now .bar{gap:3px;padding:12px}#now .bar i{height:24px;border-radius:5px}
-#moderow button{flex:1;height:44px}
+#moderow button,#mstyle button{flex:1;height:44px}#mstyle{flex:1}
 .stc .ctl{grid-template-columns:44px 44px minmax(0,1fr)}.stc .ctl .acts{grid-column:1/-1}.stc .ctl .acts button{flex:1;height:40px}
 .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;height:68px;padding-bottom:env(safe-area-inset-bottom);
 background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
@@ -593,6 +593,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
   <div class="sub" id="mic"></div>
+  <div class="line" id="mtrow" hidden><span class="ml">Style</span><span class="seg" id="mstyle"><button data-v="meter">Meter</button><button data-v="pulse">Pulse</button><button data-v="wave">Wave</button></span></div>
+  <div class="line" id="mtrow2" hidden><label class="ml" for="mcols">Colours</label><select id="mcols" class="grow"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option></select></div>
+  <div class="line" id="mtrow3" hidden><label class="ml" for="mpart">This bar follows</label><select id="mpart" class="grow"><option value="auto">Its share of the sound</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
+  <div class="sub" id="mtsub" hidden></div>
 </section>
 
 <nav class="stat" aria-label="How things are">
@@ -957,7 +961,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator'; $('moderow').hidden=!p2; $('idlerow').hidden=!p2;
+  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); $('moderow').hidden=!p2&&!grouped; $('idlerow').hidden=!p2&&!grouped;
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1423,6 +1427,9 @@ $('mstatus').onclick=()=>{busy=Date.now();post('/api/config',{mode:'status'});};
 $('mmusic').onclick=()=>{busy=Date.now();post('/api/config',{mode:'music'});};
 $('musicidle').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{music:{idle:$('musicidle').checked}});$('schmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('sens').onchange=()=>{busy=Date.now();post('/api/config',{music:{sensitivity:$('sens').value}});};
+document.querySelectorAll('#mstyle button').forEach(b=>b.onclick=()=>{busy=Date.now();document.querySelectorAll('#mstyle button').forEach(x=>x.className=x===b?'go':'');post('/api/config',{music:{style:b.dataset.v}});});
+$('mcols').onchange=()=>{busy=Date.now();post('/api/config',{music:{colours:$('mcols').value}});};
+$('mpart').onchange=()=>{busy=Date.now();post('/api/config',{musicPart:$('mpart').value});};
 /* Music sensitivity as four buttons; the hidden list underneath still does the saving. */
 function paintSens(){document.querySelectorAll('#sensseg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===$('sens').value?'true':'false'));}
 document.querySelectorAll('#sensseg button').forEach(b=>b.onclick=()=>{$('sens').value=b.dataset.v;$('sens').onchange();paintSens();});
@@ -1829,6 +1836,14 @@ async function tickOnce(){
   $('mstatus').className=musicMode?'':'go'; $('mmusic').className=musicMode?'go':'';
   if(Date.now()-busy>3000){$('musicidle').checked=idleOn;const cool=!s.config.states.cooling||s.config.states.cooling.on!==false;$('coolon').checked=cool;$('coolrows').classList.toggle('off',!cool);}
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
+  /* Music together: the style and colours are the group's, which part this bar follows is its own. */
+  {const mg=s.musicGroup||{},on=musicMode||idleOn;for(const id of ['mtrow','mtrow2','mtrow3','mtsub'])$(id).hidden=!on;$('mtrow3').hidden=!on||mg.of<2;
+   if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mpart').value=s.config.musicPart||'auto';}
+   document.querySelectorAll('#mstyle button').forEach(b=>b.className=b.dataset.v===(s.config.music.style||'meter')?'go':'');
+   const part={bass:'the bass',mids:'the mids',highs:'the highs',whole:'the whole sound'}[mg.part];
+   $('mtsub').textContent=mg.sound==='none'?'No sound coming: this bar needs a P2, PopStatus or Creator Status in its group to hear for it. It follows the printer meanwhile.'
+     :mg.of<2?'Alone, the bar follows the whole sound. Link bars under Group and each follows its own part, low to high.'
+     :'Bar '+mg.place+' of '+mg.of+' in name order, following '+(part||(mg.place===1?'the lowest part':mg.place===mg.of?'the highest part':'part '+mg.place+' from the bottom'))+(mg.sound==='group'?', with sound from another bar':'')+'. Rename bars to change the order.';}
   $('mic').textContent=s.mic.blocked?'microphone left off: its last start on this build did not finish':!s.mic.running?'microphone starting':!s.mic.found?'the microphone chip did not answer':'microphone '+Math.round(s.mic.db)+' dB · meter '+Math.round(s.mic.level*100)+'%';
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
   $('said').textContent=music&&s.source!=='preview'?(musicMode?'Music mode: the bar follows the sound in the room':'Music between prints: the bar follows the sound until the next print')

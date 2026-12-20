@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.4.1"
+#define FW_VERSION "1.5.0"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -510,6 +510,28 @@ static uint8_t sensitivity = SENS_MEDIUM;
    busy with a print (idle, ready, finished or offline) and follows it again when a print starts. Boards with a
    microphone only; off unless the owner turns it on. */
 static bool musicIdle = false;
+/* Music together (1.5.0). A bar with a microphone splits the sound into eight parts from low to high (BANDS) and sends
+   them to the other bars in its group, about 30 times a second. Each bar follows its own share: with four bars, the
+   first in name order follows the lowest two parts, the next the two above, and so on; alone, a bar follows the whole
+   sound. A board without a microphone dances too, while sound is coming from a bar in its group. The style and the
+   colours are shared with the group; which part a bar follows is its own choice (automatic unless the owner picks). */
+enum MusicStyle : uint8_t { MS_METER, MS_PULSE, MS_WAVE, MS_COUNT };
+static const char *MS_NAMES[MS_COUNT] = {"meter", "pulse", "wave"};
+static uint8_t musicStyle = MS_METER;
+enum MusicColours : uint8_t { MC_METER, MC_ACROSS, MC_CYCLE, MC_COUNT };
+static const char *MC_NAMES[MC_COUNT] = {"meter", "across", "cycle"};
+static uint8_t musicColours = MC_METER;
+enum MusicPart : uint8_t { MP_AUTO, MP_WHOLE, MP_BASS, MP_MIDS, MP_HIGHS, MP_COUNT };
+static const char *MP_NAMES[MP_COUNT] = {"auto", "whole", "bass", "mids", "highs"};
+static uint8_t musicPart = MP_AUTO;
+static const int BANDS = 8;
+static volatile uint8_t bandOwn[BANDS];   // from this bar's microphone, 0-255 each
+static uint8_t bandIn[BANDS];             // from a bar in the group
+static uint32_t bandInAt = 0;             // when they last came, 0 for never
+static char bandFrom[14] = "";            // which bar they come from
+static bool bandInLive() { return bandInAt && millis() - bandInAt < 1500; }
+/* Where this bar sits in its group for music, worked out once a second: its place in name order, and how many. */
+static uint8_t musicPos = 0, musicOf = 1;
 
 /* What a controller last said, and when. */
 static State current = ST_OFFLINE;
@@ -647,6 +669,9 @@ static void configToJson(JsonDocument &doc) {
   doc["mode"] = MODE_NAMES[mode];
   doc["music"]["sensitivity"] = SENS_NAMES[sensitivity];
   doc["music"]["idle"] = musicIdle;
+  doc["music"]["style"] = MS_NAMES[musicStyle];
+  doc["music"]["colours"] = MC_NAMES[musicColours];
+  doc["musicPart"] = MP_NAMES[musicPart];
   JsonObject states = doc["states"].to<JsonObject>();
   for (int i = 0; i < ST_OFF; i++) {
     JsonObject one = states[ST_NAMES[i]].to<JsonObject>();
@@ -719,7 +744,7 @@ static const char *applyConfig(JsonVariantConst doc) {
     int at = findName(MODE_NAMES, MODE_COUNT, doc["mode"].as<const char *>());
     if (at < 0) return "Mode is status or music";
     /* Not turned away while the board is unknown: it may be a P2, and its mode is not to be lost in the meantime. */
-    if (at == MODE_MUSIC && myBoard != BD_NONE && !hasMic()) return "Music mode needs a microphone, which this board does not have";
+    /* Every board takes Music mode since 1.5.0: one without a microphone dances to sound from a bar in its group, and follows the printer while none is coming. Turning it away also refused a whole change sent from a linked bar. */
     mode = at;
   }
   if (!doc["music"]["sensitivity"].isNull()) {
@@ -728,6 +753,21 @@ static const char *applyConfig(JsonVariantConst doc) {
     sensitivity = at;
   }
   if (!doc["music"]["idle"].isNull()) musicIdle = doc["music"]["idle"].as<bool>();
+  if (!doc["music"]["style"].isNull()) {
+    const int at = findName(MS_NAMES, MS_COUNT, doc["music"]["style"].as<const char *>());
+    if (at < 0) return "Music style is meter, pulse or wave";
+    musicStyle = at;
+  }
+  if (!doc["music"]["colours"].isNull()) {
+    const int at = findName(MC_NAMES, MC_COUNT, doc["music"]["colours"].as<const char *>());
+    if (at < 0) return "Music colours are meter, across or cycle";
+    musicColours = at;
+  }
+  if (!doc["musicPart"].isNull()) {
+    const int at = findName(MP_NAMES, MP_COUNT, doc["musicPart"].as<const char *>());
+    if (at < 0) return "The part to follow is auto, whole, bass, mids or highs";
+    musicPart = at;
+  }
   JsonObjectConst states = doc["states"].as<JsonObjectConst>();
   for (JsonPairConst pair : states) {
     int at = findName(ST_NAMES, ST_OFF, pair.key().c_str());
@@ -1916,12 +1956,23 @@ static void audioTask(void *) {
 
   static int16_t block[512];   // 256 frames of left + right
   float floorDb = -60, peakDb = -30;
+  /* For the parts: a 256-point FFT in whole numbers (the chip has no hardware for fractions), on every other block, so about 31 a second. 16,000 samples a second makes each step 62.5 Hz. */
+  static int16_t twCos[128], twSin[128], hann[256];
+  for (int i = 0; i < 128; i++) { twCos[i] = (int16_t)(32767 * cosf(2 * PI * i / 256)); twSin[i] = (int16_t)(-32767 * sinf(2 * PI * i / 256)); }
+  for (int i = 0; i < 256; i++) hann[i] = (int16_t)(32767 * (0.5f - 0.5f * cosf(2 * PI * i / 255)));
+  /* The parts, as FFT steps: 62-125 Hz, 125-250, 250-440, 440-750, 750-1,250, 1,250-2,100, 2,100-3,600 and 3,600-8,000. */
+  static const uint8_t EDGE[BANDS + 1] = {1, 2, 4, 7, 12, 20, 34, 58, 128};
+  static int32_t re[256], im[256];
+  float bandFloor[BANDS], bandPeak[BANDS], bandNow[BANDS];
+  for (int k = 0; k < BANDS; k++) { bandFloor[k] = 0; bandPeak[k] = 30; bandNow[k] = 0; }
+  bool odd = false;
   for (;;) {
     size_t got = 0;
     if (i2s_read(I2S_NUM_0, block, sizeof block, &got, pdMS_TO_TICKS(250)) != ESP_OK || got < 8) continue;
     const int frames = got / 4;
     /* The chip is mono and which slot it answers in is not documented for this board, so both are measured and the louder one used. */
     float best = 0;
+    int bestChannel = 0;
     for (int channel = 0; channel < 2; channel++) {
       long sum = 0;
       for (int i = 0; i < frames; i++) sum += block[i * 2 + channel];
@@ -1929,7 +1980,7 @@ static void audioTask(void *) {
       float squares = 0;
       for (int i = 0; i < frames; i++) { const float s = block[i * 2 + channel] - mean; squares += s * s; }
       const float rms = sqrtf(squares / frames) / 32768.0f;
-      if (rms > best) best = rms;
+      if (rms > best) { best = rms; bestChannel = channel; }
     }
     const float db = 20.0f * log10f(best + 1e-6f);
     micDb = db;
@@ -1948,6 +1999,40 @@ static void audioTask(void *) {
     const float level = constrain((db - low) / (high - low), 0.0f, 1.0f);
     /* Up at once, down slowly: a meter that falls as fast as it rises just flickers. */
     musicLevel = level > musicLevel ? level : musicLevel * 0.88f + level * 0.12f;
+
+    odd = !odd;
+    if (odd || frames < 256) continue;
+    for (int i = 0; i < 256; i++) { re[i] = ((int32_t)block[i * 2 + bestChannel] * hann[i]) >> 15; im[i] = 0; }
+    for (int i = 1, j = 0; i < 256; i++) {   // bit-reversed order
+      int bit = 128;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { const int32_t a = re[i]; re[i] = re[j]; re[j] = a; }
+    }
+    for (int len = 2; len <= 256; len <<= 1) {
+      const int half = len >> 1, step = 256 / len;
+      for (int i = 0; i < 256; i += len)
+        for (int j = 0; j < half; j++) {
+          const int32_t wc = twCos[j * step], ws = twSin[j * step];
+          const int32_t xr = re[i + j + half], xi = im[i + j + half];
+          const int32_t tr = (int32_t)(((int64_t)xr * wc - (int64_t)xi * ws) >> 15), ti = (int32_t)(((int64_t)xr * ws + (int64_t)xi * wc) >> 15);
+          re[i + j + half] = re[i + j] - tr; im[i + j + half] = im[i + j] - ti;
+          re[i + j] += tr; im[i + j] += ti;
+        }
+    }
+    /* Each part's loudness in dB, measured against what that part has been doing lately: its quietest is empty, its loudest full. Silence by the sensitivity setting empties them all, so a quiet room does not dance to its own hiss. */
+    const bool silent = level < 0.03f;
+    for (int k = 0; k < BANDS; k++) {
+      int64_t power = 0;
+      for (int b = EDGE[k]; b < EDGE[k + 1]; b++) power += (int64_t)re[b] * re[b] + (int64_t)im[b] * im[b];
+      const float d = 10.0f * log10f((float)power / (EDGE[k + 1] - EDGE[k]) + 1);
+      bandFloor[k] = d < bandFloor[k] ? d : bandFloor[k] + 0.02f;
+      bandPeak[k] = d > bandPeak[k] ? d : bandPeak[k] - 0.04f;
+      if (bandPeak[k] < bandFloor[k] + 12) bandPeak[k] = bandFloor[k] + 12;
+      const float v = silent ? 0 : constrain((d - bandFloor[k] - 3) / (bandPeak[k] - bandFloor[k] - 3), 0.0f, 1.0f);
+      bandNow[k] = v > bandNow[k] ? v : bandNow[k] * 0.8f;
+      bandOwn[k] = (uint8_t)(bandNow[k] * 255);
+    }
   }
 }
 
@@ -2637,12 +2722,103 @@ static void renderProgress() {
   outShow();
 }
 
+/* ----------------------------------------------------- music together -- */
+/* The parts this bar follows, as a share of the eight: [from, to). */
+static void musicSlice(float &from, float &to) {
+  switch (musicPart) {
+    case MP_WHOLE: from = 0; to = BANDS; return;
+    case MP_BASS: from = 0; to = 2.5f; return;
+    case MP_MIDS: from = 2.5f; to = 5.5f; return;
+    case MP_HIGHS: from = 5.5f; to = BANDS; return;
+    default: from = (float)BANDS * musicPos / musicOf; to = (float)BANDS * (musicPos + 1) / musicOf; return;
+  }
+}
+/* The eight parts now, from this bar's microphone or the group's. */
+static void musicBands(float out[BANDS]) {
+  const bool own = hasMic() && audioRunning;
+  for (int k = 0; k < BANDS; k++) out[k] = (own ? bandOwn[k] : bandInLive() ? bandIn[k] : 0) / 255.0f;
+}
+static float sliceLevel(const float bands[BANDS], float from, float to) {
+  float sum = 0, weight = 0;
+  for (int k = 0; k < BANDS; k++) {
+    const float w = max(0.0f, min(to, k + 1.0f) - max(from, (float)k));
+    sum += bands[k] * w; weight += w;
+  }
+  return weight > 0 ? sum / weight : 0;
+}
+/* What a frame of music works from, set once a frame by musicFrame. */
+static float mLevel = 0, mPeak = 0, mPulse = 0;
+static float mWaves[4] = {-100, -100, -100, -100};   // seconds since each recent beat on the low parts, for Wave
+static void musicFrame(float dt) {
+  float bands[BANDS], from, to;
+  musicBands(bands);
+  musicSlice(from, to);
+  /* Alone and on its own microphone, the whole sound is the meter the bar always had. */
+  const bool whole = from <= 0 && to >= BANDS;
+  mLevel = whole && hasMic() && audioRunning ? musicLevel : sliceLevel(bands, from, to);
+  /* The peak sits on the highest point reached and settles back slowly after a moment. */
+  static float hold = 0;
+  if (mLevel >= mPeak) { mPeak = mLevel; hold = 0.4f; }
+  else if ((hold -= dt) < 0) mPeak = max(mLevel, mPeak - dt * 0.35f);
+  /* A beat in this bar's part: a jump well above what the part has been doing lately. */
+  static float avg = 0, since = 1;
+  since += dt;
+  if (mLevel > avg + 0.18f && mLevel > 0.3f && since > 0.18f) { mPulse = 1; since = 0; }
+  avg += (mLevel - avg) * min(1.0f, dt * 3);
+  mPulse *= expf(-dt * 5);
+  /* Wave goes by the lowest parts for every bar alike, so the whole group sees the same beats. */
+  const float low = sliceLevel(bands, 0, 2);
+  static float lowAvg = 0, lowSince = 1;
+  lowSince += dt;
+  for (float &w : mWaves) w += dt;
+  if (low > lowAvg + 0.18f && low > 0.3f && lowSince > 0.25f) {
+    lowSince = 0;
+    int oldest = 0;
+    for (int n = 1; n < 4; n++) if (mWaves[n] > mWaves[oldest]) oldest = n;
+    mWaves[oldest] = 0;
+  }
+  lowAvg += (low - lowAvg) * min(1.0f, dt * 3);
+}
+static void musicColour(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b) {
+  const float along = (float)i / (LED_COUNT - 1);
+  switch (musicColours) {
+    /* Across the group: each bar its own hue, from red at the low end of the sound to violet at the top. */
+    case MC_ACROSS: hsv(0.78f * (musicPos + 0.25f * along) / max(1, (int)musicOf), r, g, b); return;
+    case MC_CYCLE: hsv(fmodf(t * 0.03f + 0.25f * musicPos / max(1, (int)musicOf) + 0.1f * along, 1), r, g, b); return;
+    default: meterColour(along, r, g, b); return;
+  }
+}
+static void musicLed(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b, float &v) {
+  musicColour(i, t, r, g, b);
+  switch (musicStyle) {
+    case MS_PULSE: v = 0.08f + 0.92f * max(mPulse, mLevel * 0.35f); return;
+    case MS_WAVE: {
+      /* Each beat sends a band of light down the group in name order, about two thirds of a second end to end; this bar draws its own stretch of it. */
+      const float span = (float)LED_COUNT * musicOf, at = (float)LED_COUNT * musicPos + i, speed = span / 0.65f;
+      float w = 0;
+      for (float since : mWaves) {
+        const float behind = since * speed - at;
+        if (behind > -2 && behind < 8) w = max(w, behind < 0 ? 1 + behind / 2 : 1 - behind / 8);
+      }
+      v = max(w, mLevel * 0.25f);
+      return;
+    }
+    default: {
+      const float lit = mLevel * LED_COUNT - i;
+      v = lit >= 1 ? 1 : lit > 0 ? lit : 0;
+      if (mPeak > 0.04f && i == min(LED_COUNT - 1, (int)(mPeak * LED_COUNT))) v = 1;
+      return;
+    }
+  }
+}
+
 /* Whether the bar is dancing to music now: Music mode, or Music between prints while the printer is not busy with a
    print. A colour from Home Assistant and a look being tried from the page go over both. */
 static bool musicShowing(State state, Source source) {
   if (source == SRC_PREVIEW || haManual) return false;
-  if (mode == MODE_MUSIC) return true;
-  return musicIdle && hasMic() && (state == ST_IDLE || state == ST_READY || state == ST_FINISHED || state == ST_OFFLINE);
+  const bool sound = hasMic() || bandInLive();
+  if (mode == MODE_MUSIC) return sound;
+  return musicIdle && sound && (state == ST_IDLE || state == ST_READY || state == ST_FINISHED || state == ST_OFFLINE);
 }
 
 static void render() {
@@ -2697,7 +2873,8 @@ static void render() {
   lastFrameMs = millis();
   /* What an unlit LED shows: 0.2 squared below is a 4% glow (0.05 came out as nothing at all on the real LEDs, 0.1.0), or fully off when the owner turned the glow off (0.7.17: "the LEDs that should be off sit at 1%"). */
   const float unlit = glow ? 0.2f : 0;
-  const bool lampFx = !dark && look.effect >= FX_GRADIENT && look.effect != FX_MARQUEE;
+  const bool lampFx = !dark && !music && look.effect >= FX_GRADIENT && look.effect != FX_MARQUEE;
+  if (music) musicFrame(dt);
   if (lampFx) paintEffect(look.effect, look.colour, secondColour(look), look.speed, esp_timer_get_time() / 1e6, dt);   // microseconds since start in 64 bits: no wrap for centuries
 
   for (int i = 0; i < LED_COUNT; i++) {
@@ -2707,9 +2884,7 @@ static void render() {
       r = g = b = 255;
       v = i < noticeQuarters * LED_COUNT / 4 ? 0.7f : 0;
     } else if (music) {
-      meterColour((float)i / (LED_COUNT - 1), r, g, b);
-      const float lit = musicLevel * LED_COUNT - i;
-      v = lit >= 1 ? 1 : lit > 0 ? lit : 0;
+      musicLed(i, t, r, g, b, v);
     } else if (addon && addon->kind == ADDON_FRAME) {
       r = addon->pixels[i][0]; g = addon->pixels[i][1]; b = addon->pixels[i][2];
     } else if (meters) {
@@ -3543,6 +3718,14 @@ static void handleStatus() {
   mic["blocked"] = audioBlocked;
   mic["db"] = (float)micDb;
   mic["level"] = (float)musicLevel;
+  JsonObject mt = doc["musicGroup"].to<JsonObject>();
+  mt["place"] = musicPos + 1; mt["of"] = musicOf; mt["part"] = MP_NAMES[musicPart];
+  mt["sound"] = hasMic() && audioRunning ? "own" : bandInLive() ? "group" : "none";
+  if (bandInLive()) mt["from"] = bandFrom;
+  JsonArray bl = mt["bands"].to<JsonArray>();
+  float bands[BANDS];
+  musicBands(bands);
+  for (int k = 0; k < BANDS; k++) bl.add((int)(bands[k] * 100));
   doc["buttonDown"] = buttonDown;
 
   /* The bar's own printer link. The access code is never sent back out. */
@@ -4000,6 +4183,43 @@ static void groupStatusJson(JsonDocument &doc) {
   g["mirrorLive"] = mirrorLive();    // whether its frames are arriving
 }
 
+/* Music together: once a second, where this bar sits in name order; and, on a bar with a microphone in Music mode
+   (or Music between prints), its eight parts to every bar in the group, about 30 times a second: "PSM1B", its id in
+   14, then the eight levels, one byte each. Sent only while it has a group, and only inside the home network. */
+static void musicGroupLoop() {
+  static uint32_t placedAt = 0;
+  static uint32_t peerIp[GROUP_MAX];
+  static int ipCount = 0;
+  if (!placedAt || millis() - placedAt > 1000) {
+    placedAt = millis() | 1;
+    uint8_t before = 0;
+    groupLockTake();
+    ipCount = 0;
+    for (int i = 0; i < peerCount; i++) {
+      /* Name order, with the id to settle two of the same name. */
+      const int c = strcasecmp(peers[i].name, shownName());
+      if (c < 0 || (c == 0 && strcmp(peers[i].id, barId()) < 0)) before++;
+      IPAddress a;
+      if (a.fromString(peers[i].ip)) peerIp[ipCount++] = (uint32_t)a;
+    }
+    musicOf = min(peerCount + 1, BANDS);
+    groupLockGive();
+    musicPos = min((int)before, musicOf - 1);
+  }
+  if (mirrorSock < 0 || !ipCount || !hasMic() || !audioRunning || (mode != MODE_MUSIC && !musicIdle)) return;
+  static uint32_t sentAt = 0;
+  if (millis() - sentAt < 33) return;
+  sentAt = millis();
+  uint8_t pkt[5 + 14 + BANDS] = {};
+  memcpy(pkt, "PSM1B", 5); strncpy((char *)pkt + 5, barId(), 13);
+  for (int k = 0; k < BANDS; k++) pkt[19 + k] = bandOwn[k];
+  for (int i = 0; i < ipCount; i++) {
+    sockaddr_in to = {};
+    to.sin_family = AF_INET; to.sin_port = htons(MIRROR_PORT); to.sin_addr.s_addr = peerIp[i];
+    sendto(mirrorSock, pkt, sizeof pkt, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
+  }
+}
+
 /* The mirror's listening and asking, from the main loop. Asks are "PSM1S", the asker's id in 14, then the id of the
    bar it wants in 14; only a bar in this one's group is answered. */
 static void mirrorLoop() {
@@ -4036,12 +4256,23 @@ static void mirrorLoop() {
         if (!w.until || (int32_t)(w.until - millis()) <= 0) slot = &w;
       }
       slot->ip = from.sin_addr.s_addr; slot->port = ntohs(from.sin_port); slot->until = (millis() + 5000) | 1;
+    } else if (got == 5 + 14 + BANDS && !memcmp(buf, "PSM1B", 5)) {
+      /* Sound from a bar in the group: the first one heard is followed until it goes quiet for a second and a half. */
+      if (hasMic() && audioRunning) continue;
+      groupLockTake();
+      const bool linked = peerAt(who) >= 0;
+      groupLockGive();
+      if (!linked || (bandInLive() && strcmp(who, bandFrom))) continue;
+      memcpy(bandIn, buf + 19, BANDS);
+      strlcpy(bandFrom, who, sizeof bandFrom);
+      bandInAt = millis() | 1;
     } else if (got == 5 + 14 + (int)sizeof frame && !memcmp(buf, "PSM1F", 5)) {
       if (!mirrorId[0] || strcmp(who, mirrorId)) continue;
       memcpy(mirrorFrame, buf + 19, sizeof frame);
       mirrorAt = millis() | 1;
     }
   }
+  musicGroupLoop();
   static uint32_t askedAt = 0;
   if (!mirrorId[0] || millis() - askedAt < 2000) return;
   askedAt = millis();
