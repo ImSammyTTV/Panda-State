@@ -605,7 +605,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </nav>
 <nav class="setlist" aria-label="Settings">
   <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
-  <h2>The bar</h2><div class="grp"><button data-sub="fold-name"><span>Name</span><span class="v" id="sl-name"></span></button><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
+  <h2>The bar</h2><div class="grp"><button data-sub="fold-name"><span>Name</span><span class="v" id="sl-name"></span></button><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-music" id="sl-musicb"><span>Music</span><span class="v" id="sl-music"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
   <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
 
@@ -978,7 +978,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic;
+  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic; $('sl-musicb').hidden=!showMusic;
   $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
@@ -1883,7 +1883,7 @@ async function tickOnce(){
   {const mg=s.musicGroup||{},sty=s.config.music.style||'meter';$('mtrow3').hidden=(mg.of||1)<2;
    if(Date.now()-busy>3000){$('mcols').value=s.config.music.colours||'meter';$('mspeed').value=s.config.music.speed||50;$('mspeedv').textContent=$('mspeed').value;$('mpart').value=s.config.musicPart||'auto';document.querySelectorAll('input[name=mstyle]').forEach(x=>x.checked=x.value===sty);$('mc1').value=(s.config.music.colour||'#00c8ff').toLowerCase();$('mc2').value=(s.config.music.colour2||'#ff2a6d').toLowerCase();paintMcf();}
    $('mownrow').hidden=$('mcols').value!=='own';
-   $('musicsum').textContent=(musicMode?'On':idleOn?'Between prints':'Off')+' \u00b7 '+sty[0].toUpperCase()+sty.slice(1);
+   $('musicsum').textContent=(musicMode?'On':idleOn?'Between prints':'Off')+' \u00b7 '+sty[0].toUpperCase()+sty.slice(1);$('sl-music').textContent=$('musicsum').textContent;
    const part={bass:'the bass',mids:'the mids',highs:'the highs',whole:'the whole sound'}[mg.part];
    $('mtsub').textContent=mg.sound==='none'?'No sound coming: this bar needs a P2, PopStatus or Creator Status in its group to hear for it. It follows the printer meanwhile.'
      :mg.of<2?'Alone, the bar follows the whole sound. Link bars under Group and each follows its own part, low to high.'
