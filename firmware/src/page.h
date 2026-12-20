@@ -105,7 +105,7 @@ select.pill{width:auto;max-width:100%;height:34px;border:0;border-radius:999px;b
 select.pill:hover{background-color:rgba(var(--ink),.17)}
 /* The store's pop-up: the page behind is blurred, so the question is the only thing to look at. */
 .modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fadein .15s ease-out}
-.sheet{width:min(440px,100%);border-radius:24px;padding:22px 22px 18px;background:var(--card);border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.sheet{width:min(440px,100%);border-radius:24px;padding:22px 22px 18px;background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.45)}
 .sheet h3{margin:0 0 4px;font-size:18px;font-weight:600}.sheet .prog{margin-top:16px}.sheet .msg{min-height:18px}
 .field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.field label{font-size:13px;color:var(--t2)}.field .sub{font-size:12px}
 .field input{width:100%;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 12px;font:inherit;font-size:14px;color-scheme:var(--scheme)}
