@@ -1486,7 +1486,7 @@ $('counton').onchange=async()=>{busy=Date.now();const r=await post('/api/count',
 $('countsee').onclick=async(e)=>{e.preventDefault();e.stopPropagation();const body=await countShow();
   ask({title:'What the count sends, and why',ok:''});$('mbody').innerHTML=body;$('mbody').className='notes';$('mok').hidden=true;$('mcancel').textContent='Close';};
 function suCheck(s){if(!s.setup||SU.closed)return;if(!s.setup.done&&!SU.open)suOpen(s.setup.step||1);if(SU.open)suLive(s);}
-function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(4,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').prepend(document.querySelector('.glow'));$('su').hidden=false;document.body.classList.add('insu');suDraw();}
+function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(5,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').prepend(document.querySelector('.glow'));$('su').hidden=false;document.body.classList.add('insu');suDraw();}
 function suClose(){SU.open=false;SU.closed=true;$('pin').before(document.querySelector('.glow'));$('su').hidden=true;document.body.classList.remove('insu');}
 function suGo(n){SU.step=n;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post('/api/setup',{step:n});suDraw();$('su').scrollTop=0;}
 $('suskip').onclick=async()=>{await post('/api/setup',{done:true});suClose();};
@@ -1497,9 +1497,9 @@ function suSet(title,sub,body,note,back,next){
 function suDraw(){
   const s=last||{},n=SU.step;
   $('suver').textContent=s.version||'';
-  $('suprog').innerHTML=[1,2,3,4].map(i=>'<i'+(i<=n?' class="on"':'')+'></i>').join('');
-  $('sustep').textContent='Step '+n+' of 4 \u00b7 '+['Board','Wi-Fi','Printer','Lights'][n-1];
-  [suBoard,suWifi,suPrinter,suLights][n-1](s);
+  $('suprog').innerHTML=[1,2,3,4,5].map(i=>'<i'+(i<=n?' class="on"':'')+'></i>').join('');
+  $('sustep').textContent='Step '+n+' of 5 \u00b7 '+['Board','Wi-Fi','Printer','Lights','Share'][n-1];
+  [suBoard,suWifi,suPrinter,suLights,suShare][n-1](s);
   $('suprev').hidden=n===1;$('suprev').onclick=()=>suGo(n-1);
 }
 /* 1. Board: what the bar took itself for, to confirm or change; and, while the stock firmware is still in the other slot, a copy of it to keep. */
@@ -1644,8 +1644,16 @@ function suLights(s){
   const dark=()=>{busy=Date.now();post('/api/config',{schedule:{enabled:$('sudark').checked,from:$('sufrom').value||'22:00',to:$('suto').value||'07:00',level:sc.level||0}});};
   $('sudark').onchange=dark;$('sufrom').onchange=dark;$('suto').onchange=dark;
   if($('sumusic'))$('sumusic').onchange=()=>{busy=Date.now();post('/api/config',{mode:$('sumusic').checked?'music':'status'});};
-  const done=async()=>{await post('/api/setup',{done:true});suClose();showTab('bar');};
-  $('suback').onclick=done;$('sunext').onclick=done;
+  const next=()=>suGo(5);
+  $('suback').onclick=next;$('sunext').onclick=next;
+}
+/* 5. Share: the anonymous reports, asked here so a new bar is asked once, at the end, and not by a pop-up later. */
+async function suShare(s){
+  suSet('Help make Panda State better','Share anonymous reports from your bar, so crashes get found and fixed and new releases are tested on the boards and printers people really use.',
+    '<div class="notes" id="sushare">Loading…</div>','','No thanks','Share reports');
+  const finish=async(on)=>{$('sunext').disabled=true;await post('/api/count',{on});countAsked=true;await post('/api/setup',{done:true});suClose();showTab('bar');};
+  $('suback').onclick=()=>finish(false);$('sunext').onclick=()=>finish(true);
+  try{$('sushare').innerHTML=await countShow();}catch(e){$('sushare').textContent='';}
 }
 function SUSTRIP(hex){const S=$('sustrip');if(!S)return;[...S.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;});}
 $('suagain').onclick=async()=>{await post('/api/setup',{again:true});SU.closed=false;suOpen(1);};
