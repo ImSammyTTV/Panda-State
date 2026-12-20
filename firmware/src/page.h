@@ -663,6 +663,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
     <div class="srow2" id="striprow" hidden><span class="nm"><b>LEDs on the strip</b><span class="ds">The 25-LED picture is stretched over however many there are.</span></span><input id="striplen" type="text" inputmode="numeric" aria-label="LEDs on the strip"></div>
+    <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option></select></div>
     <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="ledmsg"></div>
@@ -961,7 +962,8 @@ function build(s){
     $('boardasktext').replaceChildren(t,'Its stock firmware calls itself "'+alien+'", so the lights are left off. To help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.');}
   else $('boardasktext').textContent='This bar could not tell which Panda board it is, so its lights are off until you say.';
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
-  if(s.board==='status'||s.board==='lux'||s.board==='creator'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
+  if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
+  $('k2row').hidden=s.board!=='creator';if(s.board==='creator'&&document.activeElement!==$('k2sel')){const v=String(s.config.stripLength);$('k2sel').value=['24','29','34'].includes(v)?v:'';}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
@@ -1688,6 +1690,7 @@ $('grleave').onclick=()=>ask({title:'Unlink this bar?',sub:'It keeps the looks i
 $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
+$('k2sel').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('k2sel').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('striplen').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('split').onchange=()=>{busy=Date.now();post('/api/config',{split:$('split').checked});};
 $('pair').onclick=async()=>{const k=$('prtype').value==='klipper';const r=await post('/api/printer',k?{type:'klipper',host:$('klhost').value,port:+($('klport').value||7125),key:$('klkey').value}:{ip:$('prip').value,serial:$('prsn').value,code:$('prcode').value});if(r.ok)$('klkey').value='';$('prmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('prcode').value='';};
