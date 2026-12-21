@@ -104,9 +104,10 @@ with a microphone (a P2, PopStatus or Creator Status) is linked to it, the butto
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
 
-**A bar still on 0.7.32 or earlier** can't update itself: it says the release
-has no firmware file. Download the `.bin` from the latest release and install
-it with *Firmware → Install file*.
+**A bar still on 0.7.32 or earlier** updates from its own page like any other:
+each release also carries copies named `panda-<board>-custom-<version>.bin` for
+those bars. Or download `panda-state-<version>.bin` and install it with
+*Firmware → Install file*.
 
 </details>
 
