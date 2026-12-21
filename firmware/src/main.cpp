@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.5.1"
+#define FW_VERSION "1.5.2"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -189,6 +189,7 @@ static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 /* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
 static const uint16_t STRIP_MAX = 300;
 static uint16_t stripLength = 25;
+static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
 static const uint8_t RGB_ENABLE_PINS[2] = {7, 8};
@@ -427,6 +428,7 @@ enum Effect : uint8_t {
   FX_FADE, FX_PLASMA, FX_LAVA, FX_JUGGLE, FX_BOUNCE, FX_DISSOLVE, FX_FIREWORKS, FX_LIGHTNING, FX_HIGHLIGHT, FX_DRIP,   // 0.7.21
   FX_MARQUEE,   // 1.4.1: a fill with a brighter band running along the filled part (drawn with the bar's own, not a lamp effect)
   FX_CHRISTMAS,   // 1.4.1: red and green drifting along, with white twinkles
+  FX_HALLOWEEN, FX_NEWYEAR,   // 1.5.2: orange and purple with flickers; gold with bursts
   FX_COUNT
 };
 static const char *FX_NAMES[FX_COUNT] = {
@@ -434,7 +436,7 @@ static const char *FX_NAMES[FX_COUNT] = {
   "gradient", "waves", "scroll", "theatre", "scanner", "meteor", "fire", "twinkle", "sparkle", "rain", "aurora",
   "heartbeat", "strobe", "candle", "ripple", "stack",
   "fade", "plasma", "lava", "juggle", "bounce", "dissolve", "fireworks", "lightning", "highlight", "drip",
-  "marquee", "christmas",
+  "marquee", "christmas", "halloween", "newyear",
 };
 
 /* Preparing (0.7.19) goes last among the looks: settings keep states by name, and "off" has to stay after every look. */
@@ -1496,7 +1498,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
     "/printer/objects/query?webhooks=state&print_stats=state,print_duration&display_status=progress&virtual_sdcard=progress&heater_bed=temperature,target"
     /* The head in use, and every head a printer may have: the Snapmaker U1 has four, extruder to extruder3. Klipper answers
        an object a printer does not have with an empty one, so asking for all of them costs a single printer nothing. */
-    "&toolhead=extruder&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target&extruder3=temperature,target"
+    "&toolhead=extruder,axis_maximum&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target&extruder3=temperature,target"
     /* The Snapmaker U1's own record of what is loaded in each of its four heads. Its presence is also how a U1 is known. */
     "&print_task_config=filament_color_rgba,filament_exist,filament_type";
   if (!http.begin(net, url)) { prConnected = false; prSetError("That address does not work"); prWait(15000); return; }
@@ -1535,6 +1537,17 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   prBed = st["heater_bed"]["temperature"].isNull() ? NAN : st["heater_bed"]["temperature"].as<float>();
   prBedTarget = st["heater_bed"]["target"].isNull() ? NAN : st["heater_bed"]["target"].as<float>();
   /* The nozzle is the head in use: "extruder" for the first, "extruder1" to "extruder3" for the others. */
+  /* A Creator Status not yet told which K2 it fits works it out from how wide the printer is: 260 mm for the K2, 300 for the
+     K2 Pro, 350 for the K2 Plus. Once one of the three lengths is set, here or on the page, it is left alone. */
+  if (isCreator() && stripLength != 24 && stripLength != 29 && stripLength != 34 && !st["toolhead"]["axis_maximum"].isNull()) {
+    const float width = st["toolhead"]["axis_maximum"][0] | 0.0f;
+    if (width > 200) {
+      stripLength = width < 280 ? 24 : width < 325 ? 29 : 34;
+      k2Found = true;
+      saveConfig();
+      logLine("LEDs: %u, for the K2 this printer looks like (%d mm wide)", (unsigned)stripLength, (int)width);
+    }
+  }
   const char *head = st["toolhead"]["extruder"] | "extruder";
   if (strncmp(head, "extruder", 8) != 0) head = "extruder";
   const int headIdx = head[8] ? atoi(head + 8) : 0;
@@ -2549,6 +2562,26 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
         const float h = sinf(i * 12.9898f) * 43758.5453f, seed = h - floorf(h);
         const float tw = cyc(t * sd * (0.12 + 0.05 * seed) + seed * 7, 1);
         if (tw < 0.06f) { const float g = sinf(tw / 0.06f * PI); mix(c, WHITE, g, c); k = 0.85f + 0.15f * g; }
+        break;
+      }
+      case FX_HALLOWEEN: {
+        /* Orange and purple in bands of four, drifting slowly, and now and then an LED flickers nearly out, like a candle in a pumpkin. */
+        static const float ORANGE[3] = {255, 80, 0}, PURPLE[3] = {110, 0, 190};
+        const float p = fmodf(i / 4.0f + cyc(t * sd * 0.1f, 2), 2), w = 0.5f - 0.5f * cosf(PI * p);
+        mix(ORANGE, PURPLE, w, c);
+        const float h = sinf(i * 78.233f) * 43758.5453f, seed = h - floorf(h);
+        const float fl = cyc(t * sd * (0.2f + 0.1f * seed) + seed * 5, 1);
+        k = fl < 0.08f ? 0.8f * (1 - 0.85f * sinf(fl / 0.08f * PI)) : 0.8f;
+        break;
+      }
+      case FX_NEWYEAR: {
+        /* A low gold glow, and each LED bursts bright on its own rhythm and fades, like sparklers. */
+        static const float GOLD[3] = {255, 175, 40};
+        const float h = sinf(i * 39.3467f) * 43758.5453f, seed = h - floorf(h);
+        const float b = cyc(t * sd * (0.15f + 0.08f * seed) + seed * 9, 1);
+        const float g = b < 0.15f ? 1 - b / 0.15f : 0;
+        mix(GOLD, WHITE, g * 0.6f, c);
+        k = 0.35f + 0.65f * g;
         break;
       }
       default: break;   // the effects below are drawn for the whole bar at once
@@ -3752,6 +3785,7 @@ static void handleStatus() {
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
+  doc["k2Found"] = (bool)k2Found;
 
   float fill;
   Source source;
@@ -7058,7 +7092,7 @@ static void haDiscovery(PubSubClient &mq) {
     c["ent_cat"] = "diagnostic";
     haAnnounce(mq, "sensor", "rssi", c);
   }
-  if (hasMic()) {
+  {   // on every board: one without a microphone dances to a linked bar's (1.5.0)
     JsonDocument c;
     c["name"] = "Mode";
     c["cmd_t"] = haBase + "/mode/set";
