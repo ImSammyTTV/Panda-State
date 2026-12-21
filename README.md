@@ -87,7 +87,7 @@ but nobody has reported trying them yet.
 | **Panda RGB Controller** | Two 12 V RGB channels | 🧪 Not tried yet: an issue saying how it went is welcome |
 | **PopStatus** (for the Snapmaker U1) | 27, plus microphone and button | 🧪 Not tried yet: an issue saying how it went is welcome |
 | **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | 🧪 Not tried yet: an issue saying how it went is welcome |
-| **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | 🧪 Not tried yet: an issue saying how it went is welcome |
+| **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | ✅ Works for an owner (K2 Pro) |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
