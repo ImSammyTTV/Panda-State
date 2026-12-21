@@ -460,7 +460,7 @@ body.insu{overflow:hidden}
 .sucard h1{margin:14px 0 0;font-size:32px;line-height:1.12;font-weight:650;letter-spacing:-.02em}
 .susub{margin:0 0 6px;font-size:15px;line-height:1.45;color:var(--t2)}
 .sunote{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}
-.sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}
+.sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}@media(max-width:560px){.sufoot:not(.eq){flex-wrap:wrap;justify-content:center;gap:6px 18px}.sufoot:not(.eq) #sunext{flex:1 0 100%;order:-1;margin-bottom:4px}}
 .sufoot.eq #suback,.sufoot.eq #sunext{flex:1;min-width:0;height:50px;margin:0;padding:0 18px;border-radius:16px;font-size:16px;font-weight:650;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.32);text-decoration:none}
 .sufoot.eq #suprev{flex:none;width:50px;height:50px;margin:0;padding:0;border-radius:16px;font-size:20px;line-height:1;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.32);text-decoration:none}
 .sufoot.eq #suprev:hover,.sufoot.eq #suback:hover,.sufoot.eq #sunext:hover{background:rgba(128,128,128,.2)}
