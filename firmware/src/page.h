@@ -298,6 +298,8 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .cf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
 .cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
+.cf.unset i,.dots i.unset{background:none;border:1.5px dashed var(--t3)}.c2x{position:relative;z-index:1;margin-left:auto;flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer}.c2x:hover{color:var(--text);background:rgba(128,128,128,.14)}
+.ledstep{flex:none;display:flex;align-items:center;height:40px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}.ledstep button{width:40px;height:100%;padding:0;border:0;border-radius:0;background:none;color:var(--text);font-size:18px;font-weight:500;line-height:1}.ledstep button:hover{background:rgba(128,128,128,.14)}.ledstep output{min-width:38px;text-align:center;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:38px}
 .suaddr{margin-top:12px;padding:14px;gap:12px}.suaddr p{margin:0 2px;font-size:14px;line-height:1.45;color:var(--t2)}.suaddr p b{color:var(--text);font-weight:600}.suaddrin{display:flex;align-items:center;height:46px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);transition:border-color .15s}.suaddrin:focus-within{border-color:var(--c)}.suaddrin input{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;box-shadow:none;outline:none;font-size:15px;font-weight:600;color:var(--text)}.suaddrin span{flex:none;font-size:15px;color:var(--t3)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100% - 32px));padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14.5px}#toast[hidden]{display:none}@media(max-width:560px){#toast{bottom:84px}}
 .mspd{display:flex;align-items:center;gap:12px;flex:0 1 260px}.mspd input{flex:1;min-width:0}.mspd b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
@@ -337,7 +339,7 @@ body.instate .str.open .strb{padding:18px 0 0}
 .strb .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.strb .fields .f:nth-child(n+3){grid-column:1/-1}
 .strb .fields .f:nth-child(-n+2) .fl{display:none}
 .cf{height:64px;border-radius:16px;background:var(--card);padding:0 14px;gap:12px}.cf i{width:34px;height:34px}.cf .hx{display:none}
-.cfd{display:flex;flex-direction:column;gap:2px;min-width:0}.cfd b{font-size:14px;font-weight:600}.cfd span{font-size:12px;color:var(--t2)}
+.cfd{display:flex;flex-direction:column;gap:2px;min-width:0}.cf{padding:0 12px;gap:10px}.cf i{width:30px;height:30px}.cfd b{white-space:nowrap}.cfd span{line-height:1.3}.c2x{position:absolute;top:10px;left:5px;width:20px;height:20px;margin:0;padding:0;border-radius:50%;font-size:0;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.4)}.c2x::after{content:'';position:absolute;inset:-10px}.c2x::before{content:'\00d7';display:block;font-size:14px;line-height:18px;color:var(--text)}.cfd b{font-size:14px;font-weight:600}.cfd span{font-size:12px;color:var(--t2)}
 .fx .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .chips button{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;text-transform:capitalize}
 .chips button[aria-pressed=true]{background:var(--text);color:var(--bg)}.chips .all{border-style:dashed;background:none;text-transform:none}
@@ -690,6 +692,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
     <div class="srow2" id="striprow" hidden><span class="nm"><b>LEDs on the strip</b><span class="ds">The 25-LED picture is stretched over however many there are.</span></span><input id="striplen" type="text" inputmode="numeric" aria-label="LEDs on the strip"></div>
     <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds" id="k2ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option></select></div>
+    <div class="srow2" id="k2nrow" hidden><span class="nm"><b>LEDs it lights</b><span class="ds">One LED at the end dark, or lit the wrong colour? Add or take away one.</span></span><span class="ledstep" role="group" aria-label="LEDs it lights"><button type="button" id="k2less" aria-label="One fewer">−</button><output id="k2n">–</output><button type="button" id="k2more" aria-label="One more">+</button></span></div>
     <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="ledmsg"></div>
@@ -931,7 +934,7 @@ function stateRow(s,name){
     +'<button class="nmb" aria-expanded="false"><span class="sq"></span><span class="nm"><b>'+cap(name)+'</b><span class="ds"></span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><span class="dots" aria-hidden="true"><i></i><i></i></span><span class="exp" aria-hidden="true"></span></button></div>'
     +'<div class="strb" hidden><div class="fields">'
     +'<label class="f"><span class="fl">Colour</span><span class="cf"><input type="color" aria-label="'+name+' colour"><i></i><span class="hx"></span><span class="cfd"><b>Colour</b><span class="c1s"></span></span></span></label>'
-    +'<label class="f"><span class="fl c2l"></span><span class="cf"><input type="color" aria-label="'+name+' second colour"><i></i><span class="hx"></span><span class="cfd"><b>Second colour</b><span class="c2s"></span></span></span></label>'
+    +'<label class="f"><span class="fl c2l"></span><span class="cf"><input type="color" aria-label="'+name+' second colour"><i></i><span class="hx"></span><span class="cfd"><b>Second colour</b><span class="c2s"></span></span><button type="button" class="c2x" aria-label="No second colour" title="No second colour">Not set</button></span></label>'
     +'<div class="f fx"><span class="fl">Effect</span><span class="chips"></span><select aria-label="'+name+' effect"></select></div>'
     +'<div class="f"><span class="fl">Speed</span><span class="rng"><input type="range" min="1" max="100" aria-label="'+name+' speed"><b></b></span></div>'
     +'<div class="f"><span class="fl">Brightness</span><span class="rng"><input type="range" min="0" max="100" step="5" aria-label="'+name+' brightness"><b></b></span></div>'
@@ -944,25 +947,25 @@ function stateRow(s,name){
   limsel.innerHTML=q('.lim').innerHTML;
   colour.value=look.colour.toLowerCase();colour2.value=look.colour2.toLowerCase();fx.value=look.effect;speed.value=look.speed;level.value=look.level||0;limit.value=String(look.limit||0);on.checked=look.on!==false;
   /* The second colour counts only once it has been chosen: until then it follows the first, and a fill shows the strip's dark behind it. */
-  let own=!look.colour2Auto;
+  let own=!look.colour2Auto&&!look.colour2None,none=!!look.colour2None;
   const paintChips=()=>{const five=FIVE.includes(fx.value)?FIVE:[fx.value,...FIVE.slice(1)];
     chips.innerHTML=five.map(e=>'<button data-fx="'+e+'" aria-pressed="'+(e===fx.value)+'">'+(e==='fill'?'Fill':e)+'</button>').join('')+'<button class="all">All '+s.effects.length+' \u203a</button>';
     chips.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{fx.value=b.dataset.fx;fx.onchange();});chips.lastChild.onclick=()=>q('.fx').classList.toggle('showall');};
-  const paint=()=>{const isF=fx.value==='fill'||fx.value==='marquee',bg=isF&&!own,c2=bg?'#1A1D25':colour2.value;
-    lookStrip(sw,fx.value,colour.value,bg?null:colour2.value);sw.sim=lookSim({colour:colour.value,colour2:bg?null:colour2.value,effect:fx.value,speed:+speed.value});
+  const paint=()=>{const isF=fx.value==='fill'||fx.value==='marquee',bg=isF&&(!own||none),c2=bg?'#1A1D25':none?colour.value:colour2.value,c2v=bg?null:none?colour.value:colour2.value;
+    lookStrip(sw,fx.value,colour.value,c2v);sw.sim=lookSim({colour:colour.value,colour2:c2v,effect:fx.value,speed:+speed.value});
     ds.textContent=!on.checked?'Skipped: '+(INSTEAD[name]==='dark'?'the bar goes dark':'shows the '+INSTEAD[name]+' look instead')
       :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'')+(row.kindsOn?row.kindsOn():'');
-    row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=c2;
+    row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=none||bg?'':c2;dots[1].classList.toggle('unset',none||bg);
     cfs[0].querySelector('i').style.background=colour.value;cfs[0].querySelector('.hx').textContent=colour.value.toUpperCase();
-    cfs[1].querySelector('i').style.background=c2;cfs[1].querySelector('.hx').textContent=bg?'Not set':colour2.value.toUpperCase();
-    q('.c2l').textContent=isF?'Behind the fill':'Second colour';q('.c1s').textContent=isF?'The filled part':'The main colour';q('.c2s').textContent=isF?'Behind the fill':'For two-colour effects';
+    cfs[1].querySelector('i').style.background=none||bg?'':c2;cfs[1].classList.toggle('unset',none||bg);cfs[1].querySelector('.hx').textContent=none||bg?'Not set':colour2.value.toUpperCase();
+    q('.c2l').textContent=isF?'Behind the fill':'Second colour';q('.c1s').textContent=isF?'The filled part':'The main colour';q('.c2s').textContent=none||bg?(isF?'Dark behind':'Main colour only'):isF?'Behind the fill':'Two-colour effects';q('.c2x').hidden=none||bg;
     if(row.kindsPaint)row.kindsPaint();speed.nextSibling.textContent=speed.value;q('.sq').style.color=colour.value;
     lvsel.value=String(level.value);q('.lvv').textContent=+level.value?level.value+'%':'The bar\u2019s own';limsel.value=limit.value;q('.limv').textContent=limit.selectedOptions[0].textContent.replace(/,.*/,'');level.nextSibling.textContent=+level.value?level.value+'%':'The bar\u2019s';paintChips();};
   const save=async(one)=>{busy=Date.now();paint();const r=await post('/api/config',{states:{[name]:one}});$('cfgmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-  colour.onchange=()=>{save({colour:colour.value});markPresets();};fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;save({colour2:colour2.value});};
+  colour.onchange=()=>{save({colour:colour.value});markPresets();};fx.onchange=()=>save({effect:fx.value});speed.onchange=()=>save({speed:+speed.value});colour2.onchange=()=>{own=true;none=false;save({colour2:colour2.value});};q('.c2x').onclick=e=>{e.preventDefault();e.stopPropagation();none=true;save({colour2:'none'});};
   level.onchange=()=>save({level:+level.value});limit.onchange=()=>save({limit:+limit.value});on.onchange=()=>save({on:on.checked});
   lvsel.onchange=()=>{level.value=lvsel.value;level.onchange();};limsel.onchange=()=>{limit.value=limsel.value;limit.onchange();};
-  speed.oninput=paint;level.oninput=paint;colour.oninput=paint;colour2.oninput=()=>{own=true;paint();};
+  speed.oninput=paint;level.oninput=paint;colour.oninput=paint;colour2.oninput=()=>{own=true;none=false;paint();};
   q('.try').onclick=()=>post('/api/preview',{state:name,progress:60,seconds:8});
   copy.onchange=async()=>{const to=copy.value;copy.value='';if(!to)return;const one={colour:colour.value,effect:fx.value,speed:+speed.value};if(own)one.colour2=colour2.value;
     busy=Date.now();const r=await post('/api/config',{states:{[to]:one}});if(r.ok)ROWS[to].set(one);$('cfgmsg').textContent=r.ok?'Copied to '+cap(to):(r.message||'Not saved');};
@@ -994,7 +997,7 @@ function build(s){
   else $('boardasktext').textContent='This bar could not tell which Panda board it is, so its lights are off until you say.';
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
-  $('k2row').hidden=s.board!=='creator';$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';if(s.board==='creator'&&document.activeElement!==$('k2sel')){const v=String(s.config.stripLength);$('k2sel').value=['24','29','34'].includes(v)?v:'';}
+  $('k2row').hidden=s.board!=='creator';$('k2nrow').hidden=s.board!=='creator';if(s.board==='creator'&&Date.now()-busy>1500)$('k2n').textContent=s.config.stripLength;$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';if(s.board==='creator'&&document.activeElement!==$('k2sel')){const n=s.config.stripLength,v=n===25?'':String([24,29,34].reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a));$('k2sel').value=v;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
@@ -1799,6 +1802,9 @@ $('grleave').onclick=()=>ask({title:'Unlink this bar?',sub:'It keeps the looks i
 $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
+const k2step=async d=>{const n=Math.max(1,Math.min(300,(+$('k2n').textContent||s0len())+d));busy=Date.now();$('k2n').textContent=n;const r=await post('/api/config',{stripLength:n});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+function s0len(){return last&&last.config?last.config.stripLength:25;}
+$('k2less').onclick=()=>k2step(-1);$('k2more').onclick=()=>k2step(1);
 $('k2sel').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('k2sel').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('striplen').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
 $('split').onchange=()=>{busy=Date.now();post('/api/config',{split:$('split').checked});};
@@ -1987,7 +1993,7 @@ async function tickOnce(){
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
-  $('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&![24,29,34].includes(s.config.stripLength)?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
+  $('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&s.config.stripLength===25?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'')+(s.board==='creator'?', '+s.config.stripLength+' LEDs':'');
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
 }

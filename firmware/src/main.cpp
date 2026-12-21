@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.5.2"
+#define FW_VERSION "1.5.3"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -190,6 +190,7 @@ static const uint8_t AURA_PIN = 0, AURA_SIDE_PIN = 1;
 static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 /* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
 static const uint16_t STRIP_MAX = 300;
+static const uint16_t STRIP_SPARE = 6;   // dark LEDs sent past a set length (see outStrip)
 static uint16_t stripLength = 25;
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
@@ -449,6 +450,8 @@ static const uint8_t ST_INSTEAD[ST_COUNT] = {ST_OFF, ST_IDLE, ST_PRINTING, ST_RE
 
 /* colour2 is the second colour the two-colour effects use. AUTO means "work one out from the first", so a look set before 0.5.0 (or with only one colour given) still has a sensible partner. */
 static const uint32_t AUTO = 0xFFFFFFFF;
+/* NONE: the owner wants no second colour. Two-colour effects use the first for both, and a fill or marquee has the dark strip behind it. */
+static const uint32_t NONE = 0xFFFFFFFE;
 /* A constructor rather than a default on the member: this toolchain's C++11 will not brace-initialise a struct that has one. */
 struct Look {
   uint32_t colour; uint8_t effect; uint8_t speed; uint32_t colour2;
@@ -628,7 +631,7 @@ static uint32_t partnerOf(uint32_t colour) {
   return ((uint32_t)(rr * 255) << 16) | ((uint32_t)(gg * 255) << 8) | (uint32_t)(bb * 255);
 }
 
-static uint32_t secondColour(const Look &look) { return look.colour2 == AUTO ? partnerOf(look.colour) : look.colour2; }
+static uint32_t secondColour(const Look &look) { return look.colour2 == AUTO ? partnerOf(look.colour) : look.colour2 == NONE ? look.colour : look.colour2; }
 
 static String colourText(uint32_t colour) {
   char text[8];
@@ -690,6 +693,7 @@ static void configToJson(JsonDocument &doc) {
     /* Always the colour actually used, so the page's picker shows it; "colour2Auto" says it was worked out, not chosen. */
     one["colour2"] = colourText(secondColour(looks[i]));
     one["colour2Auto"] = looks[i].colour2 == AUTO;
+    if (looks[i].colour2 == NONE) one["colour2None"] = true;
     one["effect"] = FX_NAMES[looks[i].effect];
     one["speed"] = looks[i].speed;
     one["level"] = looks[i].level;
@@ -798,14 +802,17 @@ static const char *applyConfig(JsonVariantConst doc) {
     }
     /* An automatic second colour is stored as the colour it worked out, with colour2Auto beside it. The flag is what keeps it automatic after a restart; a colour2 that is not the first colour's partner is one somebody chose, and wins. */
     uint32_t partner;
-    if (one["colour2Auto"].as<bool>() && (one["colour2"].isNull() || (parseColour(one["colour2"].as<const char *>(), partner) && partner == partnerOf(looks[at].colour)))) {
+    if (one["colour2None"].as<bool>() && one["colour2"].isNull()) looks[at].colour2 = NONE;
+    else if (one["colour2None"].as<bool>() && strcasecmp(one["colour2"] | "", colourText(looks[at].colour).c_str()) == 0) looks[at].colour2 = NONE;
+    else if (one["colour2Auto"].as<bool>() && (one["colour2"].isNull() || (parseColour(one["colour2"].as<const char *>(), partner) && partner == partnerOf(looks[at].colour)))) {
       looks[at].colour2 = AUTO;
     } else if (!one["colour2"].isNull()) {
       const char *text = one["colour2"].as<const char *>();
       uint32_t colour;
       if (text && strcasecmp(text, "auto") == 0) looks[at].colour2 = AUTO;
+      else if (text && strcasecmp(text, "none") == 0) looks[at].colour2 = NONE;
       else if (parseColour(text, colour)) looks[at].colour2 = colour;
-      else return "Second colour must be #RRGGBB or auto";
+      else return "Second colour must be #RRGGBB, auto or none";
     }
     if (!one["effect"].isNull()) {
       int fx = findName(FX_NAMES, FX_COUNT, one["effect"].as<const char *>());
@@ -896,8 +903,8 @@ static void pruneLooks(JsonDocument &doc) {
     if (one.isNull()) continue;
     const Look &l = looks[i], &d = lookDefaults[i];
     if (l.colour == d.colour) one.remove("colour");
-    if (l.colour2 == d.colour2) { one.remove("colour2"); one.remove("colour2Auto"); }
-    else if (l.colour2 == AUTO) one.remove("colour2");   // colour2Auto alone says it
+    if (l.colour2 == d.colour2) { one.remove("colour2"); one.remove("colour2Auto"); one.remove("colour2None"); }
+    else if (l.colour2 == AUTO || l.colour2 == NONE) { one.remove("colour2"); if (l.colour2 == NONE) one.remove("colour2Auto"); }   // the flag alone says it
     else one.remove("colour2Auto");
     if (l.effect == d.effect) one.remove("effect");
     if (l.speed == d.speed) one.remove("speed");
@@ -1540,8 +1547,8 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   prBedTarget = st["heater_bed"]["target"].isNull() ? NAN : st["heater_bed"]["target"].as<float>();
   /* The nozzle is the head in use: "extruder" for the first, "extruder1" to "extruder3" for the others. */
   /* A Creator Status not yet told which K2 it fits works it out from how wide the printer is: 260 mm for the K2, 300 for the
-     K2 Pro, 350 for the K2 Plus. Once one of the three lengths is set, here or on the page, it is left alone. */
-  if (isCreator() && stripLength != 24 && stripLength != 29 && stripLength != 34 && !st["toolhead"]["axis_maximum"].isNull()) {
+     K2 Pro, 350 for the K2 Plus. Only from the length it starts with: any other, set here or on the page, is left alone. */
+  if (isCreator() && stripLength == 25 && !st["toolhead"]["axis_maximum"].isNull()) {
     const float width = st["toolhead"]["axis_maximum"][0] | 0.0f;
     if (width > 200) {
       stripLength = width < 280 ? 24 : width < 325 ? 29 : 34;
@@ -2725,7 +2732,7 @@ static void outBegin() {
     return;
   }
   if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
-  if (stripSettable()) strip.updateLength(stripLength);
+  if (stripSettable()) strip.updateLength(stripLength + STRIP_SPARE);
   if (isPop()) strip.updateLength(POP_LEDS);
   if (isAura()) {
     strip.setPin(AURA_PIN);
@@ -2739,9 +2746,11 @@ static void outBegin() {
   strip.show();
 }
 
-/* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched. */
+/* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched.
+   A strip whose length is set is sent a few more LEDs than that, always dark: a strip longer than the length set would otherwise
+   leave its last LEDs showing whatever they last caught. */
 static void outStrip(Adafruit_NeoPixel &s) {
-  const int n = s.numPixels();
+  const int n = stripSettable() && &s == &strip ? stripLength : s.numPixels();
   for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
@@ -2767,7 +2776,7 @@ static void outShow() {
     }
     return;
   }
-  if (stripSettable() && strip.numPixels() != stripLength) { strip.clear(); strip.show(); strip.updateLength(stripLength); }
+  if (stripSettable() && strip.numPixels() != stripLength + STRIP_SPARE) { strip.clear(); strip.show(); strip.updateLength(stripLength + STRIP_SPARE); }
   outStrip(strip);   // the P2's own 25, the PopStatus's 27, the Aura's 60 or 42, or the length set for a strip that is plugged in
   if (isAura()) outStrip(strip2);
 }
@@ -3030,7 +3039,7 @@ static void render() {
         }
         v = lit >= 1 ? m : lit > 0 ? max(lit * m, unlit) : unlit;
         /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
-        if (look.colour2 != AUTO) {
+        if (look.colour2 != AUTO && look.colour2 != NONE) {
           const float k = constrain(lit, 0.0f, 1.0f) * m, under = (1 - constrain(lit, 0.0f, 1.0f)) * 0.1225f;
           r = baseR * k + ((look.colour2 >> 16) & 255) * under;
           g = baseG * k + ((look.colour2 >> 8) & 255) * under;
