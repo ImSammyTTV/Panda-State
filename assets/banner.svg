@@ -38,5 +38,5 @@
   <rect class="led" x="1004" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-4.84s"/>
   <rect class="led" x="1042" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.06s"/>
   <rect class="led" x="1080" y="232" width="32" height="38" rx="8" filter="url(#bloom)" style="animation-delay:-5.28s"/>
-  <text x="640" y="326" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#6B7382">ONE FIRMWARE FILE · SIX BOARDS · OPEN SOURCE</text>
+  <text x="640" y="326" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#6B7382">ONE FIRMWARE FILE · SEVEN BOARDS · OPEN SOURCE</text>
 </svg>
