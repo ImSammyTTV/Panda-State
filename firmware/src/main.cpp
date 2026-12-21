@@ -1089,6 +1089,7 @@ static volatile bool prRestart = false;       // settings changed: drop the link
 static volatile bool prPaused = false;
 /* Set for the few seconds an add-on or update download needs the memory the printer link's secure session holds. */
 static volatile bool prHold = false;
+static volatile uint32_t prHeldAt = 0;   // when the printer link was last let go for a download: the bar keeps showing what it showed
 static volatile bool prHoldAck = false;      // the printer task has dropped its secure session and is waiting: the memory is free now
 static volatile bool prConnected = false;
 static volatile uint32_t prDownSince = 0;   // when the saved address stopped answering at all (no connection, or no answer to the sign-in); 0 while it answers
@@ -2287,11 +2288,15 @@ static State stateSwitchedOn(State state) {
 
 /* What to show, how full "fill" is, and who decided. A controller that is speaking wins over the bar's own printer link: it is assumed to know more. */
 static State shownAsTold(float &fill, Source &source) {
+  static State lastState = ST_OFFLINE;
+  static float lastFill = 0;
   if (previewUntil && millis() < previewUntil) { fill = previewProgress; source = SRC_PREVIEW; return previewState; }
   previewUntil = 0;
   State state;
   if (everPushed && millis() - lastPushAt <= LINK_TIMEOUT_MS) { fill = progress; source = SRC_CONTROLLER; state = current; }
-  else if (printerFresh()) { source = SRC_PRINTER; state = printerState(fill); }
+  else if (printerFresh()) { source = SRC_PRINTER; state = printerState(fill); lastFill = fill; lastState = state; }
+  /* The link let go on purpose for a download (an update check) is not the printer going away: what was shown stays until it is back, up to half a minute after. */
+  else if (lastState != ST_OFFLINE && (prHold || (prHeldAt && millis() - prHeldAt < 30000))) { fill = lastFill; source = SRC_PRINTER; state = lastState; }
   else { fill = 0; source = SRC_NONE; state = ST_OFFLINE; }
   return stateSwitchedOn(state);
 }
@@ -5671,7 +5676,7 @@ struct Fetch {
     if (tlsCode) why += " (secure connection: " + String(tlsWhy) + ")";
     return why;
   }
-  ~Fetch() { http.end(); tls.stop(); if (held) { prHold = false; prHoldAck = false; } }
+  ~Fetch() { http.end(); tls.stop(); if (held) { prHold = false; prHoldAck = false; prHeldAt = millis() | 1; } }
 };
 
 /* "v0.6.1" against "0.6.0": numbers compared part by part. */
