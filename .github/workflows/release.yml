@@ -54,8 +54,8 @@ jobs:
           # the add-on library. An image past that would install on a P2 and be turned away by every Aura.
           SIZE=$(stat -c %s "panda-state-$VERSION.bin")
           [ "$SIZE" -le $((0x1A0000 - 0x10000)) ] || { echo "panda-state-$VERSION.bin is $SIZE bytes, too big for a Panda Aura (1638400 at most)"; exit 1; }
-          COPIES=""
-          [ "$VERSION" = "1.0.0" ] && COPIES="p2 status lux rgb"
+          # Copies under the old per-board names, for bars on 0.7.32 or earlier: their updater looks only for those.
+          COPIES="p2 status lux rgb"
           for board in $COPIES; do
             test -f "panda-$board-custom-$VERSION.bin" || { echo "Missing panda-$board-custom-$VERSION.bin"; exit 1; }
             cmp -s "panda-state-$VERSION.bin" "panda-$board-custom-$VERSION.bin" || { echo "panda-$board-custom-$VERSION.bin is not a copy of the image"; exit 1; }
@@ -77,5 +77,5 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest \
             "releases/panda-state-$VERSION.bin" \
-            $(if [ "$VERSION" = "1.0.0" ]; then for b in p2 status lux rgb; do printf 'releases/panda-%s-custom-%s.bin ' "$b" "$VERSION"; done; fi) \
+            $(for b in p2 status lux rgb; do printf 'releases/panda-%s-custom-%s.bin ' "$b" "$VERSION"; done) \
             releases/SHA256SUMS.txt
