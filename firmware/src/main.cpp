@@ -1544,7 +1544,9 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
      filament's colour work as they do with an AMS. Other Klipper printers do not say what is loaded. */
   JsonObjectConst task = st["print_task_config"];
   if (!task.isNull() && task.size()) {
-    if (strcmp(prProduct, "Snapmaker U1") != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, "Snapmaker U1", sizeof prProduct); xSemaphoreGive(prLock); }
+    /* A Creality K2 answers with the same record (its filament system), so on a Creator Status it is the K2. */
+    const char *name = isCreator() ? "Creality K2" : "Snapmaker U1";
+    if (strcmp(prProduct, name) != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, name, sizeof prProduct); xSemaphoreGive(prLock); }
     JsonArrayConst colours = task["filament_color_rgba"], exists = task["filament_exist"], types = task["filament_type"];
     for (int i = 0; i < 4; i++) {
       uint32_t colour = 0;

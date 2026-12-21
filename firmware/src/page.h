@@ -687,7 +687,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
     <div class="srow2" id="striprow" hidden><span class="nm"><b>LEDs on the strip</b><span class="ds">The 25-LED picture is stretched over however many there are.</span></span><input id="striplen" type="text" inputmode="numeric" aria-label="LEDs on the strip"></div>
-    <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option></select></div>
+    <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option></select></div>
     <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="ledmsg"></div>
@@ -1969,7 +1969,7 @@ async function tickOnce(){
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
-  $('ledsum').textContent=$('sl-led').textContent=(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
+  $('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&![24,29,34].includes(s.config.stripLength)?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'');
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
 }
