@@ -161,6 +161,8 @@ static char hostName[33] = "pandastate";
    Empty: the bar goes by hostName, as before. Up to 32 characters, so up to 128 bytes of UTF-8. */
 static const size_t BAR_NAME_MAX = 129;
 static char barName[BAR_NAME_MAX] = "";
+/* Another bar already answering to this one's .local name, as the last look found it: its name, and a free address to offer instead. Empty when there is none. */
+static char clashWith[BAR_NAME_MAX] = "", clashFree[33] = "";
 static inline const char *shownName() { return barName[0] ? barName : hostName; }  // what the bar answers to on the network, without ".local": DEFAULT_HOST, or the owner's own
 /* Whether a name ends in ".local", in any case: mDNS names are not case-sensitive, and "printer.LOCAL" was sent to ordinary DNS, which cannot answer it. */
 static bool endsWithLocal(const String &name) {
@@ -3786,6 +3788,7 @@ static void handleStatus() {
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
   doc["k2Found"] = (bool)k2Found;
+  if (clashWith[0]) { doc["nameClash"]["with"] = clashWith; doc["nameClash"]["free"] = clashFree; }
 
   float fill;
   Source source;
@@ -4026,7 +4029,7 @@ static char groupJobArg[40];
 static char groupMsg[96] = "";
 static volatile bool barScanWanted = false, barScanning = false;
 static bool barScanDone = false;
-struct FoundBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char version[24]; };
+struct FoundBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char version[24]; char host[33]; };
 static FoundBar foundBars[12];
 static int foundCount = 0;
 /* Bars this one has found, kept across restarts for the menu under the board's name at the top of the page: one found
@@ -4579,6 +4582,28 @@ static int groupFind() {
     strlcpy(b.name, MDNS.txt(i, "name").length() ? MDNS.txt(i, "name").c_str() : MDNS.hostname(i).c_str(), sizeof b.name);
     strlcpy(b.ip, MDNS.IP(i).toString().c_str(), sizeof b.ip);
     strlcpy(b.version, MDNS.txt(i, "ver").c_str(), sizeof b.version);
+    String host = MDNS.hostname(i);
+    if (host.endsWith(".local")) host.remove(host.length() - 6);
+    strlcpy(b.host, host.c_str(), sizeof b.host);
+  }
+  /* Two bars on one .local name: the page opens whichever answers first. The owner is told, with a free name to take. */
+  int clash = -1;
+  for (int i = 0; i < kept && clash < 0; i++) if (!strcasecmp(seen[i].host, hostName)) clash = i;
+  if (clash < 0) { clashWith[0] = 0; clashFree[0] = 0; }
+  else {
+    char base[33];
+    strlcpy(base, hostName, sizeof base);
+    char *dash = strrchr(base, '-');
+    if (dash && dash[1] >= '2' && dash[1] <= '9' && !dash[2]) *dash = 0;   // pandastate-2 offers pandastate-3, not pandastate-2-2
+    for (int n = 2; n <= 9; n++) {
+      char cand[33];
+      snprintf(cand, sizeof cand, "%.29s-%d", base, n);
+      bool taken = !strcasecmp(cand, hostName);
+      for (int i = 0; i < kept && !taken; i++) if (!strcasecmp(seen[i].host, cand)) taken = true;
+      if (!taken) { strlcpy(clashFree, cand, sizeof clashFree); break; }
+    }
+    if (strcmp(clashWith, seen[clash].name)) logLine("Name: another bar (%s) is also at %s.local", seen[clash].name, hostName);
+    strlcpy(clashWith, seen[clash].name, sizeof clashWith);
   }
   groupLockTake();
   memcpy(foundBars, seen, sizeof(FoundBar) * kept);
@@ -4698,7 +4723,10 @@ static void groupTask(void *) {
     if (WiFi.status() != WL_CONNECTED) { onlineAt = 0; continue; }
     if (!onlineAt) onlineAt = millis() | 1;
     if (!lookedOnce && millis() - onlineAt > 15000) { lookedOnce = true; if (!barScanning) barScanWanted = true; }
-    if (barScanWanted) { barScanWanted = false; barScanning = true; groupFind(); knownCheck(); barScanning = false; barScanDone = true; }
+    /* A fresh look every ten minutes as well, so a second bar on the same address is noticed without anyone asking. */
+    static uint32_t lookedAt = 0;
+    if (lookedOnce && millis() - lookedAt > 600000 && !barScanning) barScanWanted = true;
+    if (barScanWanted) { lookedAt = millis(); barScanWanted = false; barScanning = true; groupFind(); knownCheck(); barScanning = false; barScanDone = true; }
     switch (groupJob) {
       case GJ_ADD: groupDoAdd(); groupJob = GJ_NONE; break;
       case GJ_REMOVE: groupDoRemove(false); groupJob = GJ_NONE; break;
@@ -7593,6 +7621,7 @@ static void handleHostName() {
   keepOtherNames(true);
   MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());   // without a bar name, other bars list it by this
   const String now = String("Now at http://") + hostName + ".local";
+  clashWith[0] = 0; clashFree[0] = 0; barScanWanted = true;   // looked at again with the new name
   if (!saved) return sendResult(false, (now + ", but the bar could not save the name: it goes back at a restart").c_str());
   sendResult(true, now.c_str());
 }

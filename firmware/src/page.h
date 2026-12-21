@@ -298,6 +298,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .cf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
 .cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
+.suhost{display:flex;align-items:center;gap:10px}.suhost input{flex:1;min-width:0}.suhost b{color:var(--t2);font-weight:500}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100% - 32px));padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14.5px}#toast[hidden]{display:none}@media(max-width:560px){#toast{bottom:84px}}
 .mspd{display:flex;align-items:center;gap:12px;flex:0 1 260px}.mspd input{flex:1;min-width:0}.mspd b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
 .mst{cursor:pointer}.mst input{position:absolute;opacity:0;pointer-events:none}.mps{flex:none;display:grid;grid-template-columns:repeat(25,5px);gap:2px;height:7px}.mps i{border-radius:1.5px;background:var(--off)}.mchk{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}.mst input:checked~.mchk{border-color:var(--acc,#3b82f6);background:var(--acc,#3b82f6)}.mst input:checked~.mchk::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}.mst input:focus-visible~.mchk{outline:2px solid var(--acc,#3b82f6);outline-offset:2px}@media(max-width:560px){.mps{grid-template-columns:repeat(25,3px)}}
@@ -776,6 +777,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="msg" id="wifimsg"></div>
   <div class="lkhead" style="margin-top:22px"><b>Name on the network</b><span id="hosthint"></span></div>
   <div class="klist prsw setrows">
+    <div class="srow2" id="clashrow" hidden><span class="nm"><b>Another bar has this address</b><span class="ds" id="clashds"></span></span><button class="go" id="clashfix"></button></div>
     <div class="srow2 stack"><span class="nm"><b>Open the page at</b></span><span class="inb"><span class="unit wide"><input id="hostname" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Name on the network"><em>.local</em></span><button id="hostsave">Save</button></span></div>
   </div>
   <div class="lkhead" style="margin-top:22px"><b>Address</b><span id="fixhint">Off, the router gives the bar its address.</span></div>
@@ -1102,6 +1104,7 @@ $('pwoff').onclick=async()=>{busy=Date.now();const r=await post('/api/password',
 $('namesave').onclick=async()=>{const v=$('barname').value.trim();
   if([...v].length>32){$('namemsg').textContent='A name is up to 32 characters';return;}
   busy=Date.now();const r=await post('/api/name',{name:v});$('namemsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
+$('clashfix').onclick=async()=>{const n=last&&last.nameClash&&last.nameClash.free;if(!n)return;busy=Date.now();const r=await post('/api/hostname',{name:n});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok){$('clashrow').hidden=true;location.href='http://'+n+'.local'+location.pathname;}};
 $('hostsave').onclick=async()=>{busy=Date.now();const r=await post('/api/hostname',{name:$('hostname').value.trim()});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('adup').onclick=()=>$('adfile').click();
 $('adfile').onchange=async()=>{const file=$('adfile').files[0];$('adfile').value='';if(!file)return;let obj;
@@ -1585,11 +1588,20 @@ function suBoard(s){
 /* 2. Wi-Fi: the network the bar is on, to keep; or a list to join one from. */
 function suWifi(s){
   if(s.wifiConnected&&!SU.wifiJoin){
-    suSet('Your Wi-Fi is already set','The bar is on this network. Nothing to type.',
+    suSet('Your Wi-Fi is already set',s.nameClash?'The bar is on this network. One thing to change: its address.':'The bar is on this network. Nothing to type.',
       '<div class="sulist"><div class="suok">'+SUTICK+'<span class="sn"><b>'+esc(s.wifiName||'Your network')+'</b><span class="okt">Connected</span></span><span class="bars" aria-hidden="true">'+[1,2,3,4].map(b=>'<i'+(b<=sigBars(s.rssi)?' class="on"':'')+'></i>').join('')+'</span></div>'
-      +'<div class="surow"><span>Signal</span><b>'+sigWord(s.rssi)+'</b></div><div class="surow"><span>Password</span><b>Saved on the bar, hidden</b></div></div>','','Use another','Keep this network');
+      +'<div class="surow"><span>Signal</span><b>'+sigWord(s.rssi)+'</b></div><div class="surow"><span>Password</span><b>Saved on the bar, hidden</b></div></div>'
+      /* Another bar already answers to this one's address: it gets its own here, before the page is opened by name again. */
+      +(s.nameClash?'<label class="sufld"><span>'+esc(s.nameClash.with||'Another bar')+' is already at '+esc(s.hostname)+'.local. Give this one its own address:</span><span class="suhost"><input id="suhost" type="text" value="'+esc(s.nameClash.free||'')+'" autocomplete="off" spellcheck="false" autocapitalize="off"><b>.local</b></span></label>':''),'','Use another','Keep this network');
     $('suback').onclick=()=>{SU.wifiJoin=true;suDraw();};
-    $('sunext').onclick=()=>suGo(3);
+    $('sunext').onclick=async()=>{
+      const h=$('suhost')&&$('suhost').value.trim();
+      if(!h||h===s.hostname){suGo(3);return;}
+      $('sunext').disabled=true;await post('/api/setup',{step:3});
+      const r=await post('/api/hostname',{name:h});
+      if(!r.ok){$('sumsg').textContent=r.message||'Not saved';$('sunext').disabled=false;return;}
+      location.href='http://'+h+'.local'+location.pathname;
+    };
     return;
   }
   const host=(s.hostname||'pandastate')+'.local';
@@ -1870,6 +1882,7 @@ async function tickOnce(){
   $('capboard').textContent=s.barName||s.boardName||'Panda board';
   {const t=s.barName?s.barName+' \u00b7 Panda State':'Panda State';if(document.title!==t)document.title=t;}
   $('sl-name').textContent=s.barName||'';$('namesum').textContent=s.barName?s.barName:'Goes by '+(s.hostname||'its network name');
+  {const c=s.nameClash;$('clashrow').hidden=!c;if(c){$('clashds').textContent=(c.with||'Another bar')+' is also at '+s.hostname+'.local, so that address opens whichever answers first. Give this one its own.';$('clashfix').textContent=c.free?'Use '+c.free+'.local':'Choose below';$('clashfix').disabled=!c.free;}}
   $('barname').placeholder=s.hostname||'';if(document.activeElement!==$('barname')&&Date.now()-busy>3000)$('barname').value=s.barName||''; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
   {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=[s.barName?s.boardName:'',can?'Other bars on your network':''].filter(Boolean).join(' \u00b7 ');if(!can&&BM.open)bmOpen(false);}
   /* Four bars like a phone's, coloured by how usable the link is: -60 dBm and better is solid, below -80 the page and updates start to struggle. */
@@ -1942,7 +1955,7 @@ async function tickOnce(){
    const f=p.filament,tiles=p.paired&&p.connected?[['Printer says',st||'\u2014'],['Bed',p.bed!==undefined?Math.round(p.bed)+'\u00b0C':'\u2014'],['Filament',f?'<i style="background:'+esc(f.colour)+'"></i>'+esc(f.type||'Filament')+(f.loaded?'':', last used'):'None loaded'],['Address',esc(p.ip)]]:[];
    const html=tiles.map(t=>'<div class="pst"><span>'+t[0]+'</span><b>'+t[1]+'</b></div>').join('');if(html!==$('prstats').dataset.h){$('prstats').dataset.h=html;$('prstats').innerHTML=html;}
    $('prsum').textContent=!p.paired?'Not paired':nm+(p.connected?(st?' \u00b7 '+st.toLowerCase():'')+(p.bed!==undefined?' \u00b7 bed '+Math.round(p.bed)+'\u00b0':''):' \u00b7 not connected');}
-  $('wifisum').textContent=$('wifititle').textContent+(s.ap.up?' · hotspot on':'')+(s.address&&s.address.fixed?' · fixed address':'')+(s.pagePassword?' · password':'');
+  $('wifisum').textContent=s.nameClash?'Another bar is also at '+s.hostname+'.local':$('wifititle').textContent+(s.ap.up?' · hotspot on':'')+(s.address&&s.address.fixed?' · fixed address':'')+(s.pagePassword?' · password':'');
   if(s.address){const a=s.address,was=fixShown,key=a.fixed+'|'+(a.ip||'')+'|'+(a.trying||'');a.key=key;fixShown=a;
     /* Filled in from the bar only when what it uses changes, so typing is never written over. */
     if(!was||key!==was.key){
@@ -1969,7 +1982,7 @@ async function tickOnce(){
    $('st-prs').textContent=!on?'Pair it to follow its prints':p.connected?'Paired and talking':'Paired, not linked';$('sl-pr').textContent=!on?'Not paired':p.connected?'Paired':'Not linked';}
   {const r=s.rssi||-200,w=!s.wifiConnected?'Not connected':r>=-60?'Strong signal':r>=-70?'Good signal':r>=-80?'Weak signal':'Poor signal';
    /* The header shows the signal, so the tile names the network. */
-   $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?'Connected':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=w;}
+   $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?'Connected':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=s.nameClash?'Address in use':w;if(s.nameClash)$('st-wifis').textContent='Another bar has its address';}
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
