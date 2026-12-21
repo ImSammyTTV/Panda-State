@@ -33,7 +33,7 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 > **Keep a copy of stock first.** Installing Panda State leaves the stock firmware in the bar's other slot, but the *next* Panda State update writes over it. Before that, save it with *Save a copy* in the first set-up or *Firmware → Dump stock firmware*. More under [Back to stock](#back-to-stock).
 
-1. Download `panda-state-<version>.bin` from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board.
+1. Download `panda-state-<version>.bin` from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board. Ignore the `panda-<board>-custom` files next to it: they are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.
 2. Open the bar's page at `http://<bar address>/` (the stock app or your router shows the address), find the firmware update section, and upload the file.
 3. The bar restarts into Panda State in a few seconds, still on your Wi-Fi and still paired, and its page walks you through the rest.
 
