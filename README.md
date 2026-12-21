@@ -63,7 +63,7 @@ own name above keeps working.
 
 - **Use its number.** Your router's app or page lists it as PandaState or espressif; type the number it shows (like `192.168.1.45`) into the browser. Phones, Android especially, often can't open `.local` names.
 - **Join its hotspot.** If the bar can't reach your Wi-Fi, after a minute it starts `PandaP2-Setup` (`PandaState-Setup` on the other boards), password `pandastate`. Hold the button five seconds to start it by hand. The page opens by itself, or go to `http://192.168.4.1/`.
-- **More than one bar?** `pandastate.local` only reaches one of them. Give each its own name, then open the others from the name at the top right, or *Other bars → Find bars*.
+- **More than one bar?** `pandastate.local` only reaches one of them. A bar that finds another on its address says so under *Wi-Fi* and offers a free one, like `pandastate-2.local`. Open the others from the name at the top right, or *Other bars → Find bars*.
 
 ---
 
