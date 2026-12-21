@@ -71,6 +71,8 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          # The same note under every release: which file to take.
+          printf '\n---\n\n**Which file?** Install the `panda-state` file. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.\n' >> "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" \
             --target "$(git rev-parse HEAD)" \
             --title "Panda State $VERSION" \

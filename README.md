@@ -74,7 +74,7 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, `panda-state-<version>.bin`, is built for all seven. The bar works out
+One file, the `panda-state` file, is built for all seven. The bar works out
 which board it is from the firmware it replaces, and remembers it. Three have been
 confirmed on real hardware; the other four are supported from their stock firmware
 but nobody has reported trying them yet.
@@ -105,8 +105,8 @@ only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and the Lux's white LEDs are not used yet.
 
 **A bar still on 0.7.32 or earlier** updates from its own page like any other:
-each release also carries copies named `panda-<board>-custom-<version>.bin` for
-those bars. Or download `panda-state-<version>.bin` and install it with
+each release also carries copies named `panda-<board>-custom` for
+those bars. Or download the `panda-state` file and install it with
 *Firmware → Install file*.
 
 </details>
@@ -194,7 +194,7 @@ network.
 <br>
 
 **First install.** Open `http://<bar address>/`, find the firmware update
-section and upload `panda-state-<version>.bin`. Or from a terminal:
+section and upload the `panda-state` file. Or from a terminal, with the file's full name:
 
 ```sh
 curl -X POST http://<bar address>/ota -H "OTA-Type: ota_fw" \
