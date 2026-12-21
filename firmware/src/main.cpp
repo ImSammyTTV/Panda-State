@@ -1635,6 +1635,8 @@ static void printerTask(void *) {
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
     if (prPaused) { prConnected = false; prHoldAck = true; prSetError("Paused while a firmware update downloads"); prWait(1000); continue; }
     if (prHold) { prConnected = false; prHoldAck = true; prSetError("Let go for a moment while the bar downloads from the internet"); prWait(250); continue; }
+    /* A few seconds before linking again: the download's secure connection is still being given back, and the page asks for its picture straight after. Both at once with the printer's own handshake was the lowest the memory went. */
+    if (prHeldAt && millis() - prHeldAt < 3000) { prWait(250); continue; }
     if (!ip.length() || (kind == PR_BAMBU && !serial.length())) { prConnected = false; prSetError(""); prWait(2000); continue; }
     if (WiFi.status() != WL_CONNECTED) { prConnected = false; prSetError("Waiting for Wi-Fi"); prWait(2000); continue; }
     /* Klipper's link stays "connected" between polls, so it is not reset at the top of each pass. */
@@ -3647,6 +3649,7 @@ static void haToJson(JsonDocument &doc);       // in the Home Assistant section,
 
 static void sendJson(int code, JsonDocument &doc) {
   String text;
+  text.reserve(measureJson(doc) + 1);   // one block of the right size, not one regrown as it fills
   serializeJson(doc, text);
   server.send(code, "application/json", text);
 }
@@ -5779,7 +5782,7 @@ static bool updInstall() {
   mbedtls_sha256_init(&sha);
   mbedtls_sha256_starts_ret(&sha, 0);
   WiFiClient *stream = f.http.getStreamPtr();
-  static uint8_t buf[2048];
+  static uint8_t buf[1024];
   int written = 0;
   uint32_t lastByteAt = millis();
   while (written < total) {
@@ -7392,7 +7395,7 @@ void setup() {
     readStockPairing(prIp, prSerial, prCode);
   }
   /* Its own task: a TLS handshake blocks for seconds, and the LEDs and the page must not freeze while it does. */
-  xTaskCreate(printerTask, "printer", 12288, nullptr, 1, &taskPrinter);
+  xTaskCreate(printerTask, "printer", 10240, nullptr, 1, &taskPrinter);
   /* The microphone runs all the time, not only in Music mode: it is a few percent of the processor, and the page can then show the level for setting the sensitivity. */
   if (hasMic()) {
     /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
@@ -7403,13 +7406,13 @@ void setup() {
       audioBlocked = true;
     } else {
       if (!tried) prefs.putString("audiotry", BUILD_ID);
-      xTaskCreate(audioTask, "audio", 6144, nullptr, 1, &taskAudio);
+      xTaskCreate(audioTask, "audio", 4096, nullptr, 1, &taskAudio);
     }
   }
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
   countNoteStart();
-  xTaskCreate(onlineTask, "online", 14336, nullptr, 1, &taskOnline);
+  xTaskCreate(onlineTask, "online", 11264, nullptr, 1, &taskOnline);
   groupLoad();
   xTaskCreate(groupTask, "group", 12288, nullptr, 1, nullptr);   // 12 KB: copies of the bar lists, with names of up to 128 bytes, sit on its stack (1.3)
   haLock = xSemaphoreCreateMutex();
