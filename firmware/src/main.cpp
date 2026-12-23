@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.5.5"
+#define FW_VERSION "1.6.0"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -84,7 +84,7 @@
    V1.0.3 and V1.0.2 images (the RMT channel table and the LEDC channel
    set-up), not guessed; the PopStatus's and the Panda Aura's out of their v1.0.0 images the same way.
    The numbers are kept in the settings store: a new board goes on the end. */
-enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_AURA, BD_AURA_MINI, BD_CREATOR, BD_COUNT };
+enum { BD_NONE, BD_P2, BD_STATUS, BD_LUX, BD_RGB, BD_POP, BD_AURA, BD_AURA_MINI, BD_CREATOR, BD_OWN, BD_COUNT };
 struct BoardInfo {
   const char *id;      // in the API and the settings store, and in the tag of the per-board images of earlier versions
   const char *name;
@@ -118,6 +118,9 @@ static const BoardInfo BOARDS[BD_COUNT] = {
      It follows the printer through Moonraker and keeps it in the PopStatus's 92-byte record. Its stock image calls
      itself "creator_status_" and the date it was built. */
   {"creator", "Creator Status", "creator_status_*", "CreatorStatus", "PandaState-Setup"},
+  /* The owner's own ESP32-C3 board with a strip of addressable LEDs on it (1.6): only ever chosen, never guessed. Which pin the
+     strip is on, and whether its LEDs have a white channel, is kept with the board (ownPin); its length is a setting. */
+  {"custom", "My own board", "", "PandaState", "PandaState-Setup"},
 };
 static uint8_t myBoard = BD_NONE;
 /* What said so (boardBegin). Kept beside the board, and given to the page by name. */
@@ -134,10 +137,11 @@ static inline bool isLux() { return myBoard == BD_LUX; }
 static inline bool isPop() { return myBoard == BD_POP; }
 static inline bool isCreator() { return myBoard == BD_CREATOR; }
 static inline bool isAura() { return myBoard == BD_AURA || myBoard == BD_AURA_MINI; }
+static inline bool isOwn() { return myBoard == BD_OWN; }
 /* The boards with the ES8311 microphone, and with it Music mode and the button's presses. */
 static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP || myBoard == BD_CREATOR; }
 /* The boards whose strip length varies: whatever is plugged in, or the Creator Status's three lengths. */
-static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX || myBoard == BD_CREATOR; }
+static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX || myBoard == BD_CREATOR || myBoard == BD_OWN; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
 /* What an image is, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, so without a tag a Lux image installed on a P2 without a word (0.7.13). This image is for every board and says "all". The per-board images of earlier versions carry the older tag, with the one board each was built for; those versions do not know this tag, and take this image as they take any file without one. */
 static const size_t BOARD_TAG_PREFIX = 18;   // the length of either
@@ -180,6 +184,12 @@ static void handleBarName();
 
 /* Measured, not assumed. GPIO 5 is the strip on both the P2 and the original Panda Status. */
 static const uint8_t LED_PIN = 5;
+/* The owner's own board: the pin its strip is on, and whether each LED has a white channel too (four bytes a LED, as the Lux's). */
+static uint8_t ownPin = LED_PIN;
+static bool ownWhite = false;
+/* The pins of an ESP32-C3 a strip may be put on. Not 11 to 17 (the flash the firmware runs from), 18 and 19 (USB, the way
+   back in over a cable) or 9 (the button, which also decides how the chip starts). */
+static bool ownPinOk(int pin) { return (pin >= 0 && pin <= 8) || pin == 10 || pin == 20 || pin == 21; }
 /* The bar everything is drawn on: 25 LEDs, the P2's own. Other boards show the same 25-LED picture, stretched over their strip or averaged onto their PWM channels. */
 static const uint8_t LED_COUNT = 25;
 /* The PopStatus's own strip: 27 LEDs, the count its stock image uses throughout its LED code. */
@@ -2752,8 +2762,9 @@ static void outBegin() {
     }
     return;
   }
-  if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
+  if (isLux() || (isOwn() && ownWhite)) strip.updateType(NEO_RGBW + NEO_KHZ800);
   strip.updateLength(sentLeds());
+  if (isOwn()) strip.setPin(ownPin);
   if (isAura()) {
     strip.setPin(AURA_PIN);
     strip2.begin();
@@ -3414,7 +3425,8 @@ static void otherSlotTag(const esp_partition_t *part, char *board, size_t boardS
 /* Whether an image description's project name is a board's stock one: the whole name, or for one ending in '*' its start. */
 static bool stockIs(const char *project, size_t size, const char *stock) {
   const size_t len = strlen(stock);
-  if (len && stock[len - 1] == '*') return !strncmp(project, stock, min(len - 1, size));
+  if (!len) return false;   // the owner's own board has no stock firmware
+  if (stock[len - 1] == '*') return !strncmp(project, stock, min(len - 1, size));
   return !strncmp(project, stock, size);
 }
 
@@ -3454,6 +3466,17 @@ static int boardKept(uint8_t kept) {
   const int is = kept & 15;
   return is == BOARD_IN_BDX ? prefs.getUChar("bdx", 0) : is;
 }
+/* The owner's own board: its pin, and 128 more for a white channel. Kept beside the board and through a reset of the settings,
+   as the board is: it is how the board is wired. */
+static const uint8_t OWN_WHITE = 128, OWN_UNSET = 255;
+static bool ownSave(int pin, bool white) { return prefs.putUChar("bdown", pin | (white ? OWN_WHITE : 0)) == 1; }
+static bool ownLoad() {
+  const uint8_t kept = prefs.getUChar("bdown", OWN_UNSET);
+  if (kept == OWN_UNSET || !ownPinOk(kept & 127)) return false;
+  ownPin = kept & 127;
+  ownWhite = kept & OWN_WHITE;
+  return true;
+}
 
 /* Panda State before 0.7.14 said nothing in its image about the board it was built for. Every image of those
    versions is known, though, and each carries the hash of its own build in its description: the first four bytes
@@ -3480,6 +3503,16 @@ static const OldBuild OLD_BUILDS[] = {
   {{0xad, 0xab, 0x4e, 0xd1}, BD_RGB}, {{0xbd, 0x95, 0x72, 0xc6}, BD_RGB}, {{0x32, 0x7f, 0xf8, 0x23}, BD_RGB}, {{0xcc, 0x0e, 0x2d, 0x43}, BD_RGB},
   {{0x0b, 0x7e, 0x00, 0x84}, BD_RGB},
 };
+/* Whether the other slot holds an earlier Panda State, rather than something else, normally stock. The project's name does not
+   tell: it is the build tool's own, the same in other people's firmware made with it. Every Panda State since 0.7.14 says so in
+   its tag, and the ones before are known by their hash. */
+static bool slotIsPanda(const esp_partition_t *part, const esp_app_desc_t &desc) {
+  char board[16], build[48];
+  otherSlotTag(part, board, sizeof board, build, sizeof build);
+  if (board[0]) return true;
+  for (const OldBuild &old : OLD_BUILDS) if (!memcmp(desc.app_elf_sha256, old.hash, sizeof old.hash)) return true;
+  return false;
+}
 
 /* Which board this is. Settled once and kept in the settings store, where a reset of the settings leaves it:
  *   - the other slot holds BTT's own firmware, which names its board: so on the first start after an install from stock;
@@ -3521,6 +3554,8 @@ static void boardBegin() {
     if (found == BD_NONE) how = HOW_NONE;
     else boardSaved = boardSave(found, how);
   }
+  /* The owner's own board without a pin to drive is a board not known: the page asks again. */
+  if (found == BD_OWN && !ownLoad()) { found = BD_NONE; how = HOW_NONE; boardSaved = false; }
   myBoard = found;
   myBoardHow = how;
   boardHow = HOW_NAMES[how];
@@ -3528,6 +3563,7 @@ static void boardBegin() {
   if (isLux()) stripLength = 16;
   strlcpy(hostName, DEFAULT_HOST, sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
+  if (isOwn()) logLine("Board: the strip is on GPIO %u%s", (unsigned)ownPin, ownWhite ? ", with a white channel" : "");
   /* Worked out again from the other slot at every start until it can be kept, and that slot is written over by the next update. */
   if (found != BD_NONE && !boardSaved) logLine("Board: could not be kept, the settings store is full");
 }
@@ -3818,6 +3854,7 @@ static void handleStatus() {
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
+  if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["rgbw"] = ownWhite; }
   doc["k2Found"] = (bool)k2Found;
   if (clashWith[0]) { doc["nameClash"]["with"] = clashWith; doc["nameClash"]["free"] = clashFree; }
 
@@ -3949,9 +3986,7 @@ static void handleStatus() {
     char board[16], build[48];
     otherSlotTag(other, board, sizeof board, build, sizeof build);
     if (board[0]) { otherDoc["board"] = board; otherDoc["panda"] = build; }
-    // Whether it is this firmware again (an older Panda State) or something else, normally stock: the page offers the backup for the latter.
-    const esp_app_desc_t *mine = esp_ota_get_app_description();
-    otherDoc["ours"] = mine && strcmp(mine->project_name, desc.project_name) == 0;
+    otherDoc["ours"] = slotIsPanda(other, desc);   // the page offers the backup when it is not
   } else {
     otherDoc["label"] = other ? other->label : "?";
     otherDoc["project"] = nullptr;
@@ -5035,7 +5070,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
-{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all four"},
+{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO, 0-8, 10, 20 or 21","rgbw":"custom only: true for LEDs with a white channel","leds":"custom only, 1-300: how many LEDs"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own ESP32-C3 board with a strip on it"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -5337,11 +5372,12 @@ static void handleFactory() {
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
   /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
-  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0);
+  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0), own = prefs.getUChar("bdown", OWN_UNSET);
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
   if (is) prefs.putUChar("bd", is);
   if (isx) prefs.putUChar("bdx", isx);
+  if (own != OWN_UNSET) prefs.putUChar("bdown", own);
   /* Dark first: the owner's own number of LEDs goes with the settings, and any past the bar's own would stay lit as they were. */
   memset(frame, 0, sizeof frame);
   outShow();
@@ -5350,15 +5386,22 @@ static void handleFactory() {
   ESP.restart();
 }
 
-/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator"}: the owner says which board this is. For a bar with nothing on it that says, and
+/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator"}, or {"board":"custom","pin":2,"rgbw":false,"leds":60}: the owner says which board this is. For a bar with nothing on it that says, and
    for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
    the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
 static void handleBoard() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
-  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini or creator");
-  if (to == myBoard && boardSaved) return sendResult(true, "That is what it is set as already");
+  if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini, creator or custom");
+  /* An own board says how it is wired: the pin always, the white channel and the number of LEDs if given. */
+  int pin = ownPin, leds = 0;
+  const bool white = doc["rgbw"] | false;
+  if (to == BD_OWN) {
+    if (!intIn(doc["pin"], 0, 21, pin) || !ownPinOk(pin)) return sendResult(false, "The strip's pin is GPIO 0 to 8, 10, 20 or 21: the others are the chip's own");
+    if (!doc["leds"].isNull() && !intIn(doc["leds"], 1, STRIP_MAX, leds)) return sendResult(false, "The strip is 1-300 LEDs");
+  }
+  if (to == myBoard && boardSaved && (to != BD_OWN || (pin == ownPin && white == ownWhite && (!leds || leds == litLeds())))) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
     bool codec = codecFound;
@@ -5372,7 +5415,7 @@ static void handleBoard() {
       return sendResult(false, "This bar has a microphone chip, which a Panda RGB Controller does not have, so it is not one. Its pins would drive that chip's lines.");
     }
   }
-  if (!boardSave(to, HOW_OWNER)) return sendResult(false, "That could not be saved: the settings store is full");
+  if ((to == BD_OWN && !ownSave(pin, white)) || !boardSave(to, HOW_OWNER)) return sendResult(false, "That could not be saved: the settings store is full");
   logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, boardName());
   memset(frame, 0, sizeof frame);
   outShow();   // dark on the pins it has been using, before they stop being the lights
@@ -5386,6 +5429,7 @@ static void handleBoard() {
   myBoard = to;   // nothing draws between here and the restart: this is the loop's own task
   if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
   if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
+  if (leds) { stripLength = leds; ledOverride = 0; }
   saveConfig();
   sendResult(true, "Saved. Restarting.");
   delay(500);
@@ -6738,8 +6782,7 @@ static bool updOtherIsStock() {
   const esp_partition_t *other;
   esp_app_desc_t desc;
   if (!otherSlot(other, desc)) return false;
-  const esp_app_desc_t *mine = esp_ota_get_app_description();
-  return !(mine && strcmp(mine->project_name, desc.project_name) == 0);
+  return !slotIsPanda(other, desc);
 }
 static bool updMayInstallNow() {
   if (!updSelf || updPhase != UPD_AVAILABLE || onTrial || !timeKnown()) return false;
@@ -7632,8 +7675,8 @@ static void keepOtherNames(bool force = false) {
      that is when they need its page, to say which it is. */
   const char *others[BD_COUNT];
   int count = 0;
-  if (myBoard == BD_NONE) for (int i = BD_NONE + 1; i < BD_COUNT; i++) others[count++] = BOARDS[i].host;
-  else others[count++] = boardHost();
+  if (myBoard == BD_NONE) for (int i = BD_NONE + 1; i < BD_COUNT; i++) { if (i != BD_OWN) others[count++] = BOARDS[i].host; }
+  else if (!isOwn()) others[count++] = boardHost();   // an own board never had another name
   others[count++] = "pandastatus";
   for (int i = 0; i < count; i++) {
     // mDNS names ignore case, so the owner's own name standing in for one of these is not added twice.

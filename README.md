@@ -74,10 +74,10 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, the `panda-state` file, is built for all seven. The bar works out
-which board it is from the firmware it replaces, and remembers it. Three have been
-confirmed on real hardware; the other four are supported from their stock firmware
-but nobody has reported trying them yet.
+One file, the `panda-state` file, is built for all of them. The bar works out
+which board it is from the firmware it replaces, and remembers it. The table says
+which have been confirmed on real hardware; the others are supported from their
+stock firmware, but nobody has reported trying them yet.
 
 | Board | LEDs | Tested |
 |---|---|---|
@@ -88,6 +88,7 @@ but nobody has reported trying them yet.
 | **PopStatus** (for the Snapmaker U1) | 27, plus microphone and button | 🧪 Not tried yet: an issue saying how it went is welcome |
 | **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | 🧪 Not tried yet: an issue saying how it went is welcome |
 | **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | ✅ Works for an owner (K2 Pro) |
+| **Your own ESP32-C3 board** | A strip of 1 to 300, on a pin you choose | 🧪 Not tried on another board yet: an issue saying how it went is welcome |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
@@ -96,6 +97,20 @@ installing again.
 Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller. A long
 strip needs its own power: the original Panda Status takes 5V strips and gives them
 about 1.5A at most.
+
+**Your own board** needs an ESP32-C3 with at least 4 MB of flash and a strip of
+addressable LEDs (WS2812, SK6812 and the like, with or without a white channel).
+Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
+
+1. Download the `panda-state-…-usb.zip` file and unzip it.
+2. Plug the board into a computer and open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge. This writes over everything on the board.
+3. Press *Connect*, choose the unzipped `.bin`, set the flash address to `0x0`, and press *Program*.
+4. Unplug it and plug it in again, join the Wi-Fi network `PandaState-Setup` (password `pandastate`), and open `http://192.168.4.1/`.
+5. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
+
+The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
+for, and its own power if it is long. After that it updates from its own page like
+any bar.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.

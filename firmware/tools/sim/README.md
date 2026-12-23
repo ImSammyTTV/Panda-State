@@ -47,7 +47,7 @@ python3 compare.py
 ```
 
 Without the emulator, `host.py` checks the second of the two on any computer
-with a C++ compiler, for all eight boards: it compiles the drawing code as it
+with a C++ compiler, for all nine boards: it compiles the drawing code as it
 stands in `main.cpp` against a stand-in for the LED drivers, and leaves the
 same `one-<board>.lights` files for `compare.py`:
 

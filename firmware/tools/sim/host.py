@@ -62,6 +62,7 @@ int main(int, char **argv) {
   myBoard = atoi(argv[1]);
   if (isRgb()) strcpy(order, "RGB");   // as boardBegin
   if (isLux()) stripLength = 16;
+  if (isOwn()) { ownPin = 3; ownWhite = argv[2][0] == 'w'; }   // as ownLoad
   puts("SIM outBegin");
   outBegin();
   simLights();
@@ -76,8 +77,8 @@ source = (STAND_IN
           + part("static void simShow(", "#endif", False).replace("for (;;) delay(1000);", "")
           + START)
 open("host.cpp", "w", encoding="utf-8").write(source)
-subprocess.check_call([os.environ.get("CXX", "g++"), "-std=gnu++17", "-Wall", "-Wextra", "-fsanitize=address,undefined", "-g", "-o", "host", "host.cpp"])
-for at, board in enumerate(("p2", "status", "lux", "rgb", "popstatus", "aura", "auramini", "creator"), 1):
-    out = subprocess.run([os.path.join(".", "host"), str(at)], check=True, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")).stdout
+subprocess.check_call([os.environ.get("CXX", "g++"), "-std=gnu++17", "-Wall", "-Wextra", "-Wno-unused-function", "-fsanitize=address,undefined", "-g", "-o", "host", "host.cpp"])
+for at, board in enumerate(("p2", "status", "lux", "rgb", "popstatus", "aura", "auramini", "creator", "custom", "customw"), 1):
+    out = subprocess.run([os.path.join(".", "host"), str(min(at, 9)), "w" if board == "customw" else "-"], check=True, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")).stdout
     open("one-" + board + ".lights", "w").write(out)
     print(board, len(out.splitlines()), "lines")

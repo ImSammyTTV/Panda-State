@@ -22,7 +22,8 @@ def pwm(order, split, reversed_):
         n = max(1, b - a)
         duties += wire(order, [sum(P[i][c] for i in range(a, b)) // n for c in range(3)])
     return duties
-OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25}
+OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25, "custom": 25, "customw": 25}
+PIN = {"aura": 0, "auramini": 0, "custom": 3, "customw": 3}   # the rest on 5; host.py puts an own board's strip on 3
 SPARE = 6   # dark LEDs past a set length
 def expected(board, old):
     """The driver calls each case should make, as the capture prints them. old: a build of 0.7.32, without the spare dark LEDs and without the owner's own number."""
@@ -33,7 +34,7 @@ def expected(board, old):
             e[case] = ["pwm write channel=%d duty=%d" % (c, d) for c, d in enumerate(pwm(o, sp, rv))]
         e["dark"] = ["pwm write channel=%d duty=0" % c for c in range(6)]
         return e
-    own, white, aura, plugged = OWN[board], board == "lux", board in ("aura", "auramini"), board in ("status", "lux", "creator")
+    own, white, aura, plugged, on = OWN[board], board in ("lux", "customw"), board in ("aura", "auramini"), board in ("status", "lux", "creator", "custom", "customw"), PIN.get(board, 5)
     size = 4 if white else 3
     call = lambda pin, n, data: "strip pin=%d 800kHz=1 bytes=%d %s" % (pin, n * size, data)
     def sent(lit, own_now):
@@ -44,8 +45,8 @@ def expected(board, old):
     def show(case, lit, o="GRB", rv=0, own_now=None):
         n = sent(lit, own if own_now is None else own_now); calls = []
         # A change of length first sends darkness down the length it was, so no LED past the new end is left lit.
-        if n != now[0]: calls.append(call(0 if aura else 5, now[0], "00" * now[0] * size)); now[0] = n
-        calls.append(call(0 if aura else 5, n, strip(lit, o, rv, white) + "00" * (n - lit) * size))
+        if n != now[0]: calls.append(call(on, now[0], "00" * now[0] * size)); now[0] = n
+        calls.append(call(on, n, strip(lit, o, rv, white) + "00" * (n - lit) * size))
         if aura: calls.append(call(1, 9, strip(9, o, rv, white)))
         wires[case] = calls
     show("as built", own); show("reversed", own, rv=1); show("colour order BRG", own, "BRG")
@@ -54,7 +55,7 @@ def expected(board, old):
     if not old:
         show("set to 40 LEDs", 40); show("set to 12 LEDs", 12); show("set to 8 LEDs", 8); show("set to 8 LEDs, reversed", 8, rv=1); show("back to its own number", own)
     n = sent(own, own)
-    wires["dark"] = [call(0 if aura else 5, n, "00" * n * size)] + ([call(1, 9, "00" * 27)] if aura else [])
+    wires["dark"] = [call(on, n, "00" * n * size)] + ([call(1, 9, "00" * 27)] if aura else [])
     return wires
 START = {"rgb": ["pin 7 mode=3", "pin 7 write=1"] + sum((["pwm setup channel=%d hz=5000 bits=8" % c, "pwm pin=%d channel=%d" % (p, c), "pwm write channel=%d duty=0" % c] for c, p in ((0, 10), (1, 1), (2, 4))), [])
                 + ["pin 8 mode=3", "pin 8 write=1"] + sum((["pwm setup channel=%d hz=5000 bits=8" % c, "pwm pin=%d channel=%d" % (p, c), "pwm write channel=%d duty=0" % c] for c, p in ((3, 6), (4, 0), (5, 5))), [])}
@@ -68,7 +69,7 @@ def read(name):
         else: cases[cur].append(l)
     return lines[:begin], start, cases
 ok = True
-for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None)):
+for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), ("custom", None), ("customw", None)):
     for build in (["old-" + env] if env else []) + ["one-" + board]:
         exp = expected(board, build.startswith("old-"))
         if not os.path.exists(where(build)): print("%-12s (no capture yet)" % build); continue
@@ -76,7 +77,7 @@ for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb"
         bad = [c for c in exp if cases.get(c) != exp[c]] + [c for c in cases if c not in exp]
         if board == "rgb": startok = start == START["rgb"]
         elif board in ("aura", "auramini"): startok = start == ["pin 1 mode=3", "pin 1 write=0", "strip pin=1 800kHz=1 bytes=27 " + "00" * 27, "pin 0 mode=3", "pin 0 write=0", "strip pin=0 800kHz=1 bytes=%d %s" % (OWN[board] * 3, "00" * OWN[board] * 3)]
-        else: startok = start[:2] == ["pin 5 mode=3", "pin 5 write=0"] and len(start) == 3 and start[2].startswith("strip pin=5 800kHz=1 bytes=") and set(start[2].split()[-1]) == {"0"}
+        else: startok = start[:2] == ["pin %d mode=3" % PIN.get(board, 5), "pin %d write=0" % PIN.get(board, 5)] and len(start) == 3 and start[2].startswith("strip pin=%d 800kHz=1 bytes=" % PIN.get(board, 5)) and set(start[2].split()[-1]) == {"0"}
         ok &= not bad and startok and not before
         print("%-12s start-up %s | %d pictures, %s | pins touched before the lights start: %s" % (build, "as expected" if startok else "NOT as expected: %s" % start, len(cases), "all as worked out" if not bad else "WRONG: %s" % bad, before or "none"))
     if board not in ("p2", "rgb"): continue

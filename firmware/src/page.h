@@ -178,7 +178,7 @@ main{position:relative;padding:30px 20px 60px}
 .sig{height:11px;margin:0}.sig i{width:3px}.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:11px}
 .cap .thm{width:34px;height:26px;margin:0 2px 0 3px;background:none;color:var(--text)}.cap .thm svg{width:15px;height:15px}
 /* The menu under the board's name: the other bars this one knows. */
-.cap>span.barm{position:relative;padding:0}
+.cap>*{flex:none}.cap>span.barm{position:relative;padding:0;flex:0 1 auto;min-width:0}
 .barbtn{display:flex;align-items:center;gap:7px;height:24px;min-width:0;margin:0 1px;padding:0 10px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;cursor:default}
 .barbtn:hover{background:none}.barbtn.can{cursor:pointer}.barbtn.can:hover,.barbtn[aria-expanded=true]{background:rgba(var(--ink),.07)}
 .cap .sep{transition:opacity .12s}.barm:has(.barbtn.can:hover)+.sep,.barm:has(.barbtn[aria-expanded=true])+.sep{opacity:0}
@@ -470,8 +470,8 @@ body.insu{overflow:hidden}
 .sugo{height:50px;min-width:180px;margin-left:auto;padding:0 24px;border-radius:16px;font-size:16px;font-weight:650}
 .sucard .msg:empty{display:none}
 .suopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.suopt{min-height:60px;padding:0 16px;border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:14px;cursor:pointer}
-.suopt.sel{border-color:var(--c)}
+.suopt{min-height:60px;padding:9px 16px;border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:14px;cursor:pointer}
+.suopt.sel{border-color:var(--c)}.suopts:not(.one)>.suopt:last-child:nth-child(odd){grid-column:1/-1}
 .su input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:22px;height:22px;margin:0;border-radius:50%;border:2px solid var(--t3);background:none;display:grid;place-content:center;cursor:pointer}.su input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);transform:scale(0);transition:transform .12s}.su input[type=radio]:checked{border-color:var(--c)}.su input[type=radio]:checked::before{transform:scale(1)}.surad:has(input:checked){background:rgba(var(--ink),.05)}.sulist>.surad:first-child{border-radius:17px 17px 0 0}.sulist>.surad:last-child{border-radius:0 0 17px 17px}.sulist>.surad:only-child{border-radius:17px}
 .sn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sn b{font-size:15px;font-weight:600}.sn>span{font-size:13px;color:var(--t2)}
 .suwarn{margin-top:6px;padding:16px;border-radius:18px;background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.5);display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
@@ -486,7 +486,7 @@ body.insu{overflow:hidden}
 .surad{min-height:52px;padding:0 16px;display:flex;align-items:center;gap:14px;cursor:pointer}
 .sunone{padding:16px;font-size:14px;color:var(--t2)}
 .sufld{display:flex;flex-direction:column;gap:6px;min-width:0}.sufld>span{font-size:13px;font-weight:600;color:var(--t2)}
-.sucard .sufld input{height:46px;border-radius:14px;padding:0 14px;font-size:15px}
+.sucard .sufld input,.sucard .sufld select{width:100%;height:46px;border-radius:14px;padding:0 14px;font-size:15px}
 .sugrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.sugrid.port{grid-template-columns:110px minmax(0,1fr)}
 .suseg{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
 .suseg button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}.suseg button.on{background:var(--text);color:var(--bg)}
@@ -595,7 +595,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="kick">On the bar now</div>
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
-  <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which Panda board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><span class="nbtns" id="newbtns" hidden><button class="go" id="newsave">Save stock firmware</button><button id="newtell">Tell us on GitHub</button><button id="newback">Switch back to stock</button></span></div>
+  <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><span class="nbtns" id="newbtns" hidden><button class="go" id="newsave">Save stock firmware</button><button id="newtell">Tell us on GitHub</button><button id="newback">Switch back to stock</button></span></div>
   <div class="bar" id="bar"></div>
   <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
   <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span><span class="sensgrp"><span class="ml2" id="senslabel">Music sensitivity</span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button role="radio" data-v="low">Low</button><button role="radio" data-v="medium">Medium</button><button role="radio" data-v="high">High</button><button role="radio" data-v="auto">Auto</button></span></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
@@ -816,7 +816,12 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Share crash and usage reports</b><span class="ds">Helps find and fix crashes, and test new releases on boards and printers like yours. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option></select><button id="boardsave">Set</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option><option value="custom">My own board (ESP32-C3)</option></select><button id="boardsave">Set</button></span></div>
+    <div class="grp" id="ownrows" hidden>
+    <div class="srow2"><span class="nm"><b>Data pin</b><span class="ds">The pin the strip's data wire goes to.</span></span><select id="ownpin" aria-label="Data pin"><option value="0">GPIO 0</option><option value="1">GPIO 1</option><option value="2">GPIO 2</option><option value="3">GPIO 3</option><option value="4">GPIO 4</option><option value="5">GPIO 5</option><option value="6">GPIO 6</option><option value="7">GPIO 7</option><option value="8">GPIO 8</option><option value="10">GPIO 10</option><option value="20">GPIO 20</option><option value="21">GPIO 21</option></select></div>
+    <div class="srow2" id="ownledrow"><span class="nm"><b>Number of LEDs</b><span class="ds">1 to 300. You can change it later under LED options.</span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" data-step="-1" aria-label="One fewer">−</button><input id="ownleds" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of LEDs, 1 to 300"><button type="button" data-step="1" aria-label="One more">+</button></span></div>
+    <label class="srow2"><span class="nm"><b>LEDs with a white channel</b><span class="ds">For RGBW strips. On the wrong setting the colours come out jumbled.</span></span><span class="swt"><input type="checkbox" id="ownwhite" role="switch"><i></i></span></label>
+    </div>
   </div>
   <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
   <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
@@ -855,13 +860,15 @@ function paintInk(hex){
 const post=(path,body)=>fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json()).catch(()=>({ok:false,message:'The bar did not answer'})).then(r=>{if(!r.ok&&path==='/api/config')unsaved(r.message);return r;});
 /* A setting the bar did not take: the page goes back to what the bar really has, and says so, so it never shows a change that was not made. */
 function unsaved(why){busy=0;const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();const t=$('toast');t.textContent='Not saved'+(why?': '+why:'')+'. Put back as it was.';t.hidden=false;clearTimeout(t.tm);t.tm=setTimeout(()=>t.hidden=true,6000);setTimeout(tick,50);}
+/* Firmware in the other slot that is not Panda State and carries only its build tool's name, as most made for ordinary ESP32 boards does. */
+const plainName=o=>!!o&&!o.ours&&!o.panda&&o.project==='arduino-lib-builder';
 let newBoard=null;   // the stock firmware of a board Panda State does not know yet, for the banner's buttons
 let boardShown=null;   // the board last put in the Firmware section's chooser, so a refresh does not undo a choice being made
 const STATES=['idle','preparing','printing','paused','finished','cooling','ready','error','offline'];
 /* What a state that is switched off gives way to (the firmware's ST_INSTEAD). */
 const INSTEAD={idle:'dark',preparing:'printing',printing:'idle',paused:'printing',finished:'ready',cooling:'finished',ready:'idle',error:'idle',offline:'dark'};
 const NOTE={preparing:'heating, levelling and calibrating before the first layer'};
-let built=false, busy=0;
+let built=false, busy=0, builtBoard='';
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
 const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
 /* The glow's colours glide to each new reading over the time until the next, drawn only while they are moving. */
@@ -987,7 +994,7 @@ function stateRow(s,name){
   paint();return row;
 }
 function build(s){
-  built=true;
+  built=true;builtBoard=s.board;
   $('rows').innerHTML='';buildPresets();for(const name of STATES)$('rows').appendChild(stateRow(s,name));markPresets();
   for(const o of ['GRB','RGB','BRG','BGR','RBG','GBR']){const e=document.createElement('option');e.value=e.textContent=o;$('order').appendChild(e);}
   $('order').value=s.config.order; $('rev').checked=s.config.reversed;$('glow').checked=GLOW=s.config.glow!==false; $('bri').value=s.config.brightness;
@@ -996,15 +1003,15 @@ function build(s){
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
   const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic; $('sl-musicb').hidden=!showMusic;
-  $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;}
+  $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;ownFill(s);}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
-  const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda?os.project:'';
+  const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda&&!plainName(os)?os.project:'';
   /* A board Panda State does not know yet: the owner can help add it (a copy of the stock firmware shows how the board is wired), then go back. */
   $('boardgo').hidden=!!alien; $('newbtns').hidden=!alien; newBoard=alien?os:null; $('boardask').classList.toggle('new',!!alien);
   if(alien){const t=document.createElement('b');t.textContent='A board Panda State does not know yet';
     $('boardasktext').replaceChildren(t,'Its stock firmware calls itself "'+alien+'", so the lights are left off. To help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.');}
-  else $('boardasktext').textContent='This bar could not tell which Panda board it is, so its lights are off until you say.';
-  $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
+  else $('boardasktext').textContent='This bar could not tell which board it is, so its lights are off until you say.';
+  $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set. If it is your own ESP32-C3 board with a light strip on it, choose My own board.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
@@ -1397,7 +1404,7 @@ function renderUpdate(s){
   /* Installing by itself rides on the daily look, so it waits while that is off. */
   $('updself').disabled=!u.auto;$('updselfrow').classList.toggle('dep',!u.auto);
   const stock=s.otherSlot&&s.otherSlot.ours===false;
-  $('updselfds').textContent=!u.auto?'Needs the daily look above.':stock?'Not the first update: install that one yourself, after saving the stock firmware, as it writes over it.':'At the time below, and only when nothing is printing. A release that will not start is undone.';
+  $('updselfds').textContent=!u.auto?'Needs the daily look above.':stock?'Not the first update: install that one yourself, after saving the '+(plainName(s.otherSlot)?'old':'stock')+' firmware, as it writes over it.':'At the time below, and only when nothing is printing. A release that will not start is undone.';
 }
 let tryAt=0,tryKey='';
 function renderWifi(s){
@@ -1532,12 +1539,12 @@ function renderGroup(s){
    from Firmware. Four steps: board, Wi-Fi, printer, lights. The bar keeps the step, so after it joins Wi-Fi the page,
    opened again on that network, carries on where it was. Skip set-up, or the last step, closes it for good. */
 const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',hid:false,hidden:null,kind:'',form:false,pairing:false,foundSig:'',look:''};
-const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone']};
+const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone'],custom:['My own board','An ESP32-C3 with a light strip on it']};
 const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
 /* The usage count: asked once, with two equal answers and nothing chosen for the owner, then a switch under Firmware. */
 let countAsked=false;
 async function countShow(){const c=await fetch('/api/count').then(r=>r.json()).catch(()=>null);if(!c)return '';
-  const BN={p2:'Panda Status P2',status:'Panda Status',lux:'Panda Lux RGB',rgb:'Panda RGB Controller',popstatus:'PopStatus',aura:'Panda Aura A1',auramini:'Panda Aura A1 mini',creator:'Creator Status'};
+  const BN={p2:'Panda Status P2',status:'Panda Status',lux:'Panda Lux RGB',rgb:'Panda RGB Controller',popstatus:'PopStatus',aura:'Panda Aura A1',auramini:'Panda Aura A1 mini',creator:'Creator Status',custom:'My own board'};
   const HW={stock:'Read from the stock firmware',panda:'Kept from an earlier Panda State',owner:'Chosen by you'};
   const CN={id:['Random ID'],board:['Board'],version:['Version'],boardHow:['How the board was found'],restart:['Last restart'],crashes:['Crashes since the last report'],
     crash:['Last crash'],features:['Features turned on'],printer:['Printer model']};
@@ -1580,19 +1587,26 @@ function suDraw(){
 function suBoard(s){
   const pick=SU.board||s.board||'';
   suSet(s.board?'Is this your board?':'Which board is this?',
-    s.board?'The bar worked this out from the firmware it replaced. Check it matches what you have, so the right lights are driven.':'The bar could not tell from the firmware it replaced. Pick the one you have, so the right lights are driven.',
+    s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':'The bar could not tell from the firmware it replaced. Pick the one you have, so the right lights are driven.',
     '<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+d+'</span></span></label>').join('')+'</div>'
-    +(s.otherSlot&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the stock firmware</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
-    'Not sure? The name is printed on the board itself.','',pick&&pick!==s.board?'Set and restart':'Yes, that is it');
+    +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label></div>'
+      +'<div class="suopts one"><label class="suopt"><span class="sn"><b>LEDs with a white channel</b><span>For RGBW strips</span></span><span class="swt"><input type="checkbox" id="suownwhite" role="switch"><i></i></span></label></div>':'')
+    +(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the '+(plainName(s.otherSlot)?'firmware it had before':'stock firmware')+'</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
+    pick==='custom'?'The data pin is the GPIO number the strip\u2019s data wire goes to.':'Not sure? The name is printed on the board itself.','',pick&&(pick!==s.board||pick==='custom')?'Set and restart':'Yes, that is it');
   for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);};
+  if(pick==='custom'){const o=s.own||{pin:2},btn=()=>{const w=ownRead('suown');$('sunext').textContent=ownSame(last||s,w)?'Yes, that is it':'Set and restart';};
+    $('suownpin').value=o.pin;$('suownwhite').checked=!!o.rgbw;$('suownleds').value=s.board==='custom'&&s.strip?s.strip.lit:30;
+    $('suownpin').onchange=$('suownwhite').onchange=$('suownleds').oninput=btn;btn();}
   if($('susave'))$('susave').onclick=()=>{location.href='/api/otherslot.bin';};
   $('sunext').onclick=async()=>{
     if(!pick){$('sumsg').textContent='Pick the board you have.';return;}
-    if(pick===s.board)return suGo(2);
+    const own=pick==='custom'?ownRead('suown'):null;
+    if(own&&own.bad){$('sumsg').textContent=own.bad;$('suownleds').focus();return;}
+    if(own?ownSame(last||s,own):pick===s.board)return suGo(2);
     $('sunext').disabled=true;
-    const r=await post('/api/board',{board:pick});
+    const r=await post('/api/board',own?ownBody(own):{board:pick});
     if(!r.ok){$('sumsg').textContent=r.message||'Not changed';$('sunext').disabled=false;return;}
-    await post('/api/setup',{step:2});SU.board='';boardShown=null;suGo(2);$('sumsg').textContent='The bar is restarting as a '+SUBOARDS[pick][0]+'. This page catches up when it is back.';
+    await post('/api/setup',{step:2});SU.board='';boardShown=null;suGo(2);$('sumsg').textContent='The bar is restarting as '+(own?'your own board':'a '+SUBOARDS[pick][0])+'. This page catches up when it is back.';
   };
 }
 /* 2. Wi-Fi: the network the bar is on, to keep; or a list to join one from. */
@@ -1812,7 +1826,7 @@ $('hasave').onclick=saveHa;
 /* How many LEDs, on every bar with a strip. A strip that is plugged in has no number of its own, so there the number is its length; the others come with one, and the owner's own is kept beside it (0: none). */
 let ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
 function paintLeds(s){
-  const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux';
+  const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux'||s.board==='custom';
   $('ledrow').hidden=!g.own;$('k2row').hidden=!k2;
   const none=k2&&c.stripLength===25,mine=!!c.ledOverride&&(none||g.lit!==g.own);ledK2=none;
   if(!g.own||ledTm||ledOut||Date.now()-ledAt<700)return;   // a number being set here is not written over by the one before it
@@ -1852,21 +1866,32 @@ $('wifi').onclick=async()=>{const v=$('ssid').value;
     $('wifimsg').textContent='The bar can\u2019t see a network called "'+v+'".'+(like?' Did you mean "'+like.ssid+'"?':' Network names must match exactly.')+' Press Save and join again to use it anyway.';return;}
   wifiWarned='';const r=await post('/api/wifi',{ssid:v,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)tryAt=Date.now();};
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
+/* Your own board: its pin, its LEDs and whether they have a white channel, the same three under Firmware and in the first set-up (p: the ids' start). */
+function ownFill(s){const o=s.own||{pin:2,rgbw:false};$('ownpin').value=o.pin;$('ownwhite').checked=!!o.rgbw;$('ownleds').value=s.board==='custom'&&s.strip?s.strip.lit:30;$('ownrows').hidden=$('boardsel').value!=='custom';}
+function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,rgbw:$(p+'white').checked,leds:/^\d+$/.test(n)?+n:0};if(w.leds<1||w.leds>300)w.bad='Type how many LEDs the strip has, 1 to 300.';return w;}
+const ownBody=w=>({board:'custom',pin:w.pin,rgbw:w.rgbw,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&!!s.own.rgbw===w.rgbw&&s.strip.lit===w.leds;
+$('boardsel').onchange=()=>{$('ownrows').hidden=$('boardsel').value!=='custom';};
+for(const b of $('ownledrow').querySelectorAll('[data-step]'))b.onclick=()=>{$('ownleds').value=Math.max(1,Math.min(300,(parseInt($('ownleds').value,10)||0)+ +b.dataset.step));};
 $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
   const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
     popstatus:'a strip of 27 LEDs, and the microphone for Music mode.',aura:'60 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',auramini:'42 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',creator:'a strip of 24, 29 or 34 LEDs, whichever K2 it fits, and the microphone for Music mode.'};
-  const cur=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'';
+  const was=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'',cur=!was?'':last.board==='custom'?'This bar is set as your own board. ':'This bar is set as a '+was+'. ';
+  if(v==='custom'){const w=ownRead('own');if(w.bad){$('fwmsg').textContent=w.bad;return;}
+    if(last&&ownSame(last,w)){$('fwmsg').textContent='It is set like that already.';return;}
+    ask({title:'Restart as your own board?',sub:cur+'It then drives '+w.leds+(w.leds===1?' LED':' LEDs')+' on GPIO '+w.pin+'. Check the pin first: if something else is wired to it, that gets the signal instead.',ok:'Set and restart',warn:true,
+      act:async()=>{const r=await post('/api/board',ownBody(w));if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});return;}
   if(last&&v===last.board){$('fwmsg').textContent='This bar is already set as a '+name+'.';return;}
-  ask({title:'Restart as a '+name+'?',sub:(cur?'This bar is set as a '+cur+'. ':'')+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
+  ask({title:'Restart as a '+name+'?',sub:cur+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
     act:async()=>{const r=await post('/api/board',{board:v});if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});};
 $('reboot').onclick=async()=>{const r=await post('/api/reboot');$('fwmsg').textContent=r.message||'';};
 $('newsave').onclick=()=>{location.href='/api/otherslot.bin';};
 $('newtell').onclick=()=>{const o=newBoard||{},v=o.project+(o.version?' '+o.version:'');
   window.open('https://github.com/ImSammyTTV/Panda-State/issues/new?title='+encodeURIComponent('New board: '+v)+'&body='+encodeURIComponent('Stock firmware: '+v+'\nWhat the board is called and where it came from: \n\nI have a copy of its stock firmware. Please reply with how to send it (do not attach it here).'),'_blank','noopener');};
 $('newback').onclick=()=>$('other').click();
-$('other').onclick=()=>{const stock=last&&!last.otherSlot.ours;
+$('other').onclick=()=>{const stock=last&&!last.otherSlot.ours,plain=last&&plainName(last.otherSlot);
   const act=async()=>{const r=await post('/api/slot');if(!r.ok)throw new Error(r.message||'The bar did not switch');$('fwmsg').textContent=r.message||'';};
-  ask(stock?{title:'Switch to the stock firmware?',sub:'The bar restarts into the original firmware it came with, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, open the stock firmware\'s page and install the Panda State file for your board through its firmware update.',ok:'Switch',act}
+  ask(plain?{title:'Switch to the old firmware?',sub:'The bar restarts into the firmware it had before Panda State, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, install the Panda State file from that firmware\'s own update page.',ok:'Switch',act}
+    :stock?{title:'Switch to the stock firmware?',sub:'The bar restarts into the original firmware it came with, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, open the stock firmware\'s page and install the Panda State file for your board through its firmware update.',ok:'Switch',act}
     :{title:'Go back to the previous version?',sub:'The bar restarts into the Panda State version it ran before this one, which is still kept on it. You can switch again here the same way.',ok:'Go back',act});};
 function sendFirmware(file,anyBoard){
   const form=new FormData(); form.append('firmware',file,file.name);
@@ -1903,7 +1928,7 @@ async function tick(){if(tickBusy)return;tickBusy=true;tickAt=Date.now();try{awa
 async function tickOnce(){
   let s; try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{s=await fetch('/api/status',{signal:c.signal}).then(r=>r.json());}finally{clearTimeout(t);}}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
   /* A page left open across an update would go on running the old script against the new firmware: reload when the version changes. */
-  if(loadedVersion&&s.version!==loadedVersion){location.reload();return;}
+  if((loadedVersion&&s.version!==loadedVersion)||(built&&s.board!==builtBoard)){location.reload();return;}   // another version, or it is another board now: much of the page depends on which
   loadedVersion=s.version;
   if(!built) build(s);
   /* Capitalised for show only: other programs recognise the firmware by its lower-case name in /api/status. */
@@ -1961,16 +1986,17 @@ async function tickOnce(){
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
   if(Date.now()-busy>3000){$('bri').value=s.config.brightness;} $('briv').textContent=$('bri').value+'%';
   const o=s.otherSlot;
-  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
+  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):plainName(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
   // A build on trial takes no new firmware: the other slot is its way back. Said on the buttons, rather than after a whole file has been sent.
   const waitTrial=s.onTrial?'This version is still on trial. It takes new firmware once it has been on Wi-Fi for 20 seconds.':'';
   $('up').disabled=s.onTrial; $('up').title=waitTrial; $('updinstall').disabled=s.onTrial; $('updinstall').title=waitTrial;
   // Named for what is there: stock after the first install, an earlier Panda State once an update has replaced it.
-  $('other').textContent=!o.project||!o.ours?'Switch to the stock firmware':'Go back to the previous version';
+  const plain=plainName(o);   // firmware that does not name its maker is "the old firmware", not "stock"
+  $('other').textContent=o.project&&o.ours?'Go back to the previous version':plain?'Switch to the old firmware':'Switch to the stock firmware';
   // The dump button is always there, and says which firmware it would save: it copies whatever the other slot holds.
-  $('backup').textContent=o.project&&o.ours?'Dump previous version':'Dump stock firmware';
-  $('backup').title=!o.project?'There is no firmware in the other slot to copy.':o.ours?'Saves a copy of the firmware in the other slot to this device. That is the Panda State that ran before this one: the stock firmware is no longer on the bar.':'Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.';
+  $('backup').textContent=o.project&&o.ours?'Dump previous version':plain?'Save the old firmware':'Dump stock firmware';
+  $('backup').title=!o.project?'There is no firmware in the other slot to copy.':o.ours?'Saves a copy of the firmware in the other slot to this device. That is the Panda State that ran before this one: the stock firmware is no longer on the bar.':'Saves a copy of the '+(plain?'firmware this bar had before':'stock firmware')+' to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.';
   /* What a closed section says about itself. */
   {const st=s.config.states,match=Object.keys(LOOKS).find(k=>STATES.every(n=>st[n]&&st[n].colour.toUpperCase()===LOOKS[k][n])),offs=STATES.filter(n=>st[n]&&st[n].on===false);
    $('lookssum').textContent=(match?'The '+match+' look':'Your own colours')+(offs.length?' \u00b7 '+offs.join(', ')+' skipped':'');}
