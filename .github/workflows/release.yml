@@ -78,7 +78,7 @@ jobs:
           # The same note in every release: which file to take. It goes above the first heading, because a bar's own
           # What's new box shows the notes from that heading on, and someone reading there has no file to pick.
           printf '%s\n' "$NOTES" | awk '
-            function which() { print "**Which file?** Install the `panda-state` file. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves. The `-usb.zip` is for your own ESP32-C3 board with nothing on it yet.\n"; told = 1 }
+            function which() { print "**Which file?** Install the `panda-state` file ending in `.bin`. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves. The `-usb.zip` is for your own ESP32-C3 board with nothing on it yet.\n"; told = 1 }
             /^## / && !told { which() }
             { print }
             END { if (!told) { print ""; which() } }' > "$RUNNER_TEMP/notes.md"

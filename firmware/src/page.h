@@ -575,8 +575,8 @@ body.insu{overflow:hidden}
 #schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
-.setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty{display:none}
-@media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
+.setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty,#boardmsg:empty{display:none}
+@media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none;min-width:0}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
 .bar i,.pbar i{transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
 /* Until the bar has answered once, nothing is shown: the empty tiles and strip of the first second read as a broken page. The page then fades in, already filled. */
@@ -823,6 +823,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <label class="srow2"><span class="nm"><b>LEDs with a white channel</b><span class="ds">For RGBW strips. On the wrong setting the colours come out jumbled.</span></span><span class="swt"><input type="checkbox" id="ownwhite" role="switch"><i></i></span></label>
     </div>
   </div>
+  <div class="msg" id="boardmsg" role="status"></div>
   <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
   <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
   <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b><span>None of these are needed day to day.</span></div>
@@ -860,8 +861,9 @@ function paintInk(hex){
 const post=(path,body)=>fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json()).catch(()=>({ok:false,message:'The bar did not answer'})).then(r=>{if(!r.ok&&path==='/api/config')unsaved(r.message);return r;});
 /* A setting the bar did not take: the page goes back to what the bar really has, and says so, so it never shows a change that was not made. */
 function unsaved(why){busy=0;const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();const t=$('toast');t.textContent='Not saved'+(why?': '+why:'')+'. Put back as it was.';t.hidden=false;clearTimeout(t.tm);t.tm=setTimeout(()=>t.hidden=true,6000);setTimeout(tick,50);}
-/* Firmware in the other slot that is not Panda State and carries only its build tool's name, as most made for ordinary ESP32 boards does. */
-const plainName=o=>!!o&&!o.ours&&!o.panda&&o.project==='arduino-lib-builder';
+/* Firmware in the other slot that is not Panda State and carries only its build tool's name, as most made for ordinary ESP32 boards does, or whatever an own board had: "old", not a maker's stock. */
+const unnamed=o=>!!o&&!o.ours&&!o.panda&&o.project==='arduino-lib-builder';
+const plainName=o=>unnamed(o)||(!!o&&!!o.project&&!o.ours&&!o.panda&&!!last&&last.board==='custom');
 let newBoard=null;   // the stock firmware of a board Panda State does not know yet, for the banner's buttons
 let boardShown=null;   // the board last put in the Firmware section's chooser, so a refresh does not undo a choice being made
 const STATES=['idle','preparing','printing','paused','finished','cooling','ready','error','offline'];
@@ -1457,9 +1459,9 @@ $('apmode').onchange=$('apsave').onclick;
 $('updcheck').onclick=()=>post('/api/update',{check:true});
 /* Firmware questions are asked in the page's own pop-up, in plain words: what happens, and how to undo it. */
 $('newv').onclick=()=>{if(phone.matches){showTab('settings','fold-fw');return;}const f=$('fold-fw');f.open=true;f.scrollIntoView({behavior:'smooth',block:'start'});};
-$('updinstall').onclick=()=>{const ver=$('updinstall').textContent.replace('Install ',''),stock=last&&last.otherSlot.project&&!last.otherSlot.ours;
+$('updinstall').onclick=()=>{const ver=$('updinstall').textContent.replace('Install ',''),stock=last&&last.otherSlot.project&&!last.otherSlot.ours,was=stock&&plainName(last.otherSlot)?'old':'stock';
   ask({title:'Install '+ver+'?',sub:'The bar downloads it from GitHub, checks it, and restarts into it. This takes about a minute.'
-    +(stock?' It goes where the stock firmware is kept, so the stock firmware will no longer be on the bar. To keep a copy, press Cancel and use Dump stock firmware first.':' The version running now stays on the bar, to go back to if needed.'),
+    +(stock?' It goes where the '+was+' firmware is kept, so the '+was+' firmware will no longer be on the bar. To keep a copy, press Cancel and use '+(was==='old'?'Save the old firmware':'Dump stock firmware')+' first.':' The version running now stays on the bar, to go back to if needed.'),
     ok:'Install',warn:stock,act:async()=>{const r=await post('/api/update',{install:true});if(!r.ok)throw new Error(r.message||'It did not start');}});};
 $('updauto').onchange=()=>{busy=Date.now();post('/api/update',{auto:$('updauto').checked});};
 $('updself').onchange=()=>{busy=Date.now();$('updwin').hidden=!$('updself').checked;post('/api/update',{self:$('updself').checked});};
@@ -1587,13 +1589,13 @@ function suDraw(){
 function suBoard(s){
   const pick=SU.board||s.board||'';
   suSet(s.board?'Is this your board?':'Which board is this?',
-    s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':'The bar could not tell from the firmware it replaced. Pick the one you have, so the right lights are driven.',
+    s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':(s.otherSlot&&s.otherSlot.project?'The bar could not tell from the firmware it replaced.':'Nothing on the bar says which board it is.')+' Pick the one you have, so the right lights are driven.',
     '<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+d+'</span></span></label>').join('')+'</div>'
     +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label></div>'
       +'<div class="suopts one"><label class="suopt"><span class="sn"><b>LEDs with a white channel</b><span>For RGBW strips</span></span><span class="swt"><input type="checkbox" id="suownwhite" role="switch"><i></i></span></label></div>':'')
     +(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the '+(plainName(s.otherSlot)?'firmware it had before':'stock firmware')+'</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
     pick==='custom'?'The data pin is the GPIO number the strip\u2019s data wire goes to.':'Not sure? The name is printed on the board itself.','',pick&&(pick!==s.board||pick==='custom')?'Set and restart':'Yes, that is it');
-  for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);};
+  for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);const c=document.querySelector('[name=suboard]:checked');if(c)c.focus({preventScroll:true});};
   if(pick==='custom'){const o=s.own||{pin:2},btn=()=>{const w=ownRead('suown');$('sunext').textContent=ownSame(last||s,w)?'Yes, that is it':'Set and restart';};
     $('suownpin').value=o.pin;$('suownwhite').checked=!!o.rgbw;$('suownleds').value=s.board==='custom'&&s.strip?s.strip.lit:30;
     $('suownpin').onchange=$('suownwhite').onchange=$('suownleds').oninput=btn;btn();}
@@ -1604,9 +1606,13 @@ function suBoard(s){
     if(own&&own.bad){$('sumsg').textContent=own.bad;$('suownleds').focus();return;}
     if(own?ownSame(last||s,own):pick===s.board)return suGo(2);
     $('sunext').disabled=true;
+    /* The step first: the bar answers nothing more once it has the board, as it restarts. As another board it comes back to a page that loads afresh, at that step. */
+    await post('/api/setup',{step:2});
     const r=await post('/api/board',own?ownBody(own):{board:pick});
-    if(!r.ok){$('sumsg').textContent=r.message||'Not changed';$('sunext').disabled=false;return;}
-    await post('/api/setup',{step:2});SU.board='';boardShown=null;suGo(2);$('sumsg').textContent='The bar is restarting as '+(own?'your own board':'a '+SUBOARDS[pick][0])+'. This page catches up when it is back.';
+    if(!r.ok){post('/api/setup',{step:1});$('sumsg').textContent=r.message||'Not changed';$('sunext').disabled=false;return;}
+    const ap=!s.wifiConnected&&s.ap&&s.ap.ssid;
+    if(pick===s.board){SU.board='';SU.step=2;suDraw();$('su').scrollTop=0;}
+    $('sumsg').textContent='The bar is restarting as '+(own?'your own board':'a '+SUBOARDS[pick][0])+'. This page catches up when it is back.'+(ap?' If this device has left the '+ap+' network by then, join it again.':'');
   };
 }
 /* 2. Wi-Fi: the network the bar is on, to keep; or a list to join one from. */
@@ -1835,7 +1841,7 @@ function paintLeds(s){
   if(k2){$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
     if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
 }
-async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+(n===1?' LED':' LEDs'):(r.message||'Not saved');}
+async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+(n===1?' LED':' LEDs'):(r.message||'Not saved');if(r.ok&&last&&last.board==='custom')$('ownleds').value=n;}
 /* Typed, it is saved at once; stepped, once the steps stop for a moment, so a held key or quick clicks send one change and not one each. */
 function setLeds(n,wait){n=Math.max(1,Math.min(300,n));$('ledn').value=n;const change=ledPlug?{stripLength:n,ledOverride:0}:{ledOverride:n===ledOwn&&!ledK2?0:n};
   clearTimeout(ledTm);if(wait)ledTm=setTimeout(()=>saveLeds(change,n),wait);else saveLeds(change,n);}
@@ -1876,13 +1882,13 @@ $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=
   const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
     popstatus:'a strip of 27 LEDs, and the microphone for Music mode.',aura:'60 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',auramini:'42 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',creator:'a strip of 24, 29 or 34 LEDs, whichever K2 it fits, and the microphone for Music mode.'};
   const was=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'',cur=!was?'':last.board==='custom'?'This bar is set as your own board. ':'This bar is set as a '+was+'. ';
-  if(v==='custom'){const w=ownRead('own');if(w.bad){$('fwmsg').textContent=w.bad;return;}
-    if(last&&ownSame(last,w)){$('fwmsg').textContent='It is set like that already.';return;}
+  if(v==='custom'){const w=ownRead('own');if(w.bad){$('boardmsg').textContent=w.bad;$('ownleds').focus();return;}
+    if(last&&ownSame(last,w)){$('boardmsg').textContent='It is set like that already.';return;}
     ask({title:'Restart as your own board?',sub:cur+'It then drives '+w.leds+(w.leds===1?' LED':' LEDs')+' on GPIO '+w.pin+'. Check the pin first: if something else is wired to it, that gets the signal instead.',ok:'Set and restart',warn:true,
-      act:async()=>{const r=await post('/api/board',ownBody(w));if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});return;}
-  if(last&&v===last.board){$('fwmsg').textContent='This bar is already set as a '+name+'.';return;}
+      act:async()=>{const r=await post('/api/board',ownBody(w));if(!r.ok)throw new Error(r.message||'Not saved');$('boardmsg').textContent=r.message||'';boardShown=null;}});return;}
+  if(last&&v===last.board){$('boardmsg').textContent='This bar is already set as a '+name+'.';return;}
   ask({title:'Restart as a '+name+'?',sub:cur+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
-    act:async()=>{const r=await post('/api/board',{board:v});if(!r.ok)throw new Error(r.message||'Not saved');$('fwmsg').textContent=r.message||'';boardShown=null;}});};
+    act:async()=>{const r=await post('/api/board',{board:v});if(!r.ok)throw new Error(r.message||'Not saved');$('boardmsg').textContent=r.message||'';boardShown=null;}});};
 $('reboot').onclick=async()=>{const r=await post('/api/reboot');$('fwmsg').textContent=r.message||'';};
 $('newsave').onclick=()=>{location.href='/api/otherslot.bin';};
 $('newtell').onclick=()=>{const o=newBoard||{},v=o.project+(o.version?' '+o.version:'');
@@ -1934,7 +1940,7 @@ async function tickOnce(){
   /* Capitalised for show only: other programs recognise the firmware by its lower-case name in /api/status. */
   $('fw').textContent=s.version;
   /* The board's own name sits with the address: the heading is the firmware's name, the same on every board. */
-  $('capboard').textContent=s.barName||s.boardName||'Panda board';
+  $('capboard').textContent=s.barName||s.boardName||'Board not yet known';
   {const t=s.barName?s.barName+' \u00b7 Panda State':'Panda State';if(document.title!==t)document.title=t;}
   $('sl-name').textContent=s.barName||'';$('namesum').textContent=s.barName?s.barName:'Goes by '+(s.hostname||'its network name');
   {const c=s.nameClash;$('clashrow').hidden=!c;if(c){$('clashds').textContent=(c.with||'Another bar')+' is also at '+s.hostname+'.local, so that address opens whichever answers first. Give this one its own.';$('clashfix').textContent=c.free?'Use '+c.free+'.local':'Choose below';$('clashfix').disabled=!c.free;}}
@@ -1986,7 +1992,7 @@ async function tickOnce(){
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
   if(Date.now()-busy>3000){$('bri').value=s.config.brightness;} $('briv').textContent=$('bri').value+'%';
   const o=s.otherSlot;
-  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):plainName(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
+  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):unnamed(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
   // A build on trial takes no new firmware: the other slot is its way back. Said on the buttons, rather than after a whole file has been sent.
   const waitTrial=s.onTrial?'This version is still on trial. It takes new firmware once it has been on Wi-Fi for 20 seconds.':'';
@@ -2135,7 +2141,7 @@ addEventListener('resize',()=>ddClose());
 /* Enter in a field does what its card's main button does, as in any form: Save and join for the Wi-Fi password, Pair
    for the access code, and so on. Only a button that is showing and can be pressed. */
 const ENTER={wifi:['ssid','pass'],pair:['prip','prsn','prcode','klhost','klport','klkey'],hasave:['hahost','haport','hauser','hapass','haprefix'],
-  hostsave:['hostname'],apsave:['apssid','appass'],graddbtn:['graddr'],sunext:['suname','supw','suip','susn','sucode','suport','sukey']},ENTER_TO={};
+  hostsave:['hostname'],apsave:['apssid','appass'],graddbtn:['graddr'],boardsave:['ownleds'],sunext:['suownleds','suname','supw','suip','susn','sucode','suport','sukey']},ENTER_TO={};
 for(const b in ENTER)for(const f of ENTER[b])ENTER_TO[f]=b;
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;const b=ENTER_TO[e.target.id],B=b&&$(b);
   if(B&&!B.disabled&&B.offsetParent!==null){e.preventDefault();B.click();}});

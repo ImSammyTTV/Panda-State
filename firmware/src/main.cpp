@@ -97,7 +97,7 @@ struct BoardInfo {
   const char *apSsid;  // the setup network. The P2 keeps the name it has always had, so its owners find it where the README says
 };
 static const BoardInfo BOARDS[BD_COUNT] = {
-  {"", "Panda board, not yet known", "", "PandaState", "PandaState-Setup"},
+  {"", "Board not yet known", "", "PandaState", "PandaState-Setup"},
   {"p2", "Panda Status P2", "panda_status_p2", "PandaStatusP2", "PandaP2-Setup"},
   {"status", "Panda Status", "panda_status", "PandaStatusV1", "PandaState-Setup"},
   /* The Panda Lux RGB (PX and PX2): BTT's own image drives a strip on GPIO 5 exactly as the original Panda Status does, so it is that board with its own kind of strip and its own name. */
@@ -5396,7 +5396,7 @@ static void handleBoard() {
   if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini, creator or custom");
   /* An own board says how it is wired: the pin always, the white channel and the number of LEDs if given. */
   int pin = ownPin, leds = 0;
-  const bool white = doc["rgbw"] | false;
+  const bool white = doc["rgbw"] | ownWhite;
   if (to == BD_OWN) {
     if (!intIn(doc["pin"], 0, 21, pin) || !ownPinOk(pin)) return sendResult(false, "The strip's pin is GPIO 0 to 8, 10, 20 or 21: the others are the chip's own");
     if (!doc["leds"].isNull() && !intIn(doc["leds"], 1, STRIP_MAX, leds)) return sendResult(false, "The strip is 1-300 LEDs");
@@ -5415,22 +5415,36 @@ static void handleBoard() {
       return sendResult(false, "This bar has a microphone chip, which a Panda RGB Controller does not have, so it is not one. Its pins would drive that chip's lines.");
     }
   }
-  if ((to == BD_OWN && !ownSave(pin, white)) || !boardSave(to, HOW_OWNER)) return sendResult(false, "That could not be saved: the settings store is full");
-  logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, boardName());
   memset(frame, 0, sizeof frame);
   outShow();   // dark on the pins it has been using, before they stop being the lights
   /* The two settings whose starting value depends on the board follow it, unless the owner has moved them. From a
      known board that is told by the value: one still at that board's starting value was never chosen. From an unknown
      one there is no such value to compare with, and what the store holds is what this bar ran with on the firmware it
-     had before, which was built for it: that is kept, and only a setting the store never held takes the new start. */
+     had before, which was built for it: that is kept, and only a setting the store never held takes the new start.
+     An own board's length was typed for that board, so it stays behind when the bar is set as another. */
   const bool known = myBoard != BD_NONE;
   const bool orderAsBuilt = known ? !strcmp(order, isRgb() ? "RGB" : "GRB") : !orderGiven;
-  const bool lengthAsBuilt = known ? stripLength == (isLux() ? 16 : 25) : !stripLengthGiven;
+  const bool lengthAsBuilt = isOwn() ? to != BD_OWN : known ? stripLength == (isLux() ? 16 : 25) : !stripLengthGiven;
+  const uint8_t wasBoard = myBoard;
+  const uint16_t wasLength = stripLength, wasOverride = ledOverride;
+  char wasOrder[sizeof order];
+  strcpy(wasOrder, order);
   myBoard = to;   // nothing draws between here and the restart: this is the loop's own task
   if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
   if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
   if (leds) { stripLength = leds; ledOverride = 0; }
   saveConfig();
+  /* The settings first, as they need the most room, then the board: anything the store has no room for leaves the bar as it was. */
+  if ((leds && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, white)) || !boardSave(to, HOW_OWNER)) {
+    myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; strcpy(order, wasOrder);
+    if (isOwn()) ownSave(ownPin, ownWhite);
+    saveConfig();
+    return sendResult(false, "That could not be saved: the settings store is full");
+  }
+  logLine("Board set by the owner: %s (it was: %s)", BOARDS[to].name, BOARDS[wasBoard].name);
+  /* A build still on trial would be dropped at this restart by a start-up program that goes back from one, and the bar would
+     be on its old firmware again. The owner has just opened the page and used it, which is what the trial is there to find out. */
+  if (onTrial && runningIsBootSlot() && esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) logLine("Trial passed: the owner set the board");
   sendResult(true, "Saved. Restarting.");
   delay(500);
   ESP.restart();
@@ -5552,12 +5566,18 @@ static void handleReboot() {
 static bool uploadOk = false;   // this upload began an update and nothing has gone wrong with it
 static bool uploadOnTrial = false;   // it was turned away because the running build has not proved itself yet
 static bool uploadFirst = false;     // the next piece is the start of the file
+static bool uploadNoApp = false;     // the file was turned away for not being one the bar can start: the USB file for blank boards, say
 static char uploadBoard[16] = "";    // the board the file was made for, when it was turned away for being another one's
 static bool uploadAnyBoard = false;  // the owner confirmed on the page: install it even though it is for another board (a bar flashed with the wrong board's image cannot get out of it any other way)
 static void handleUpdateDone() {
   const bool ok = uploadOk;
   uploadOk = false;
   if (!ok && uploadOnTrial) { uploadOnTrial = false; logLine("Firmware upload refused: this version is on trial"); return sendResult(false, TRIAL_NO_UPDATE); }
+  if (!ok && uploadNoApp) {
+    uploadNoApp = false;
+    logLine("Firmware upload refused: not firmware that can be installed here");
+    return sendResult(false, "That file cannot be installed from here. The usb file is only for a blank board, over a cable: use the panda-state .bin file.");
+  }
   if (!ok && uploadBoard[0]) {
     const String why = String("That file is Panda State for another board (") + uploadBoard + (myBoard == BD_NONE ? String("), and which board this is has not been set yet.") : String("); this is a ") + boardName() + ".") + " Nothing was written.";
     logLine("Firmware upload refused: made for the %s board", uploadBoard);
@@ -5582,6 +5602,7 @@ static void handleUpdateChunk() {
     /* Not while this build is on trial either: the other slot holds the last firmware known to work, and it is where a failed trial goes back to. */
     uploadOnTrial = onTrial;
     uploadFirst = true;
+    uploadNoApp = false;
     uploadBoard[0] = 0;
     uploadAnyBoard = server.hasArg("anyboard");
     uploadOk = !onTrial && Update.begin(UPDATE_SIZE_UNKNOWN);
@@ -5592,7 +5613,12 @@ static void handleUpdateChunk() {
       uploadFirst = false;
       char board[16], build[48];
       imageTag(upload.buf, upload.currentSize, board, sizeof board, build, sizeof build);
-      if (!imageFits(board) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, boardName());
+      /* Every firmware a bar can start says so right after its first header. The USB file begins with the start-up program
+         instead, which is an image of its own and passed every other check: it was "installed", and nothing had changed. */
+      uint32_t says = 0;
+      if (upload.currentSize >= 36) memcpy(&says, upload.buf + 32, sizeof says);
+      if (says != ESP_APP_DESC_MAGIC_WORD) { Update.abort(); uploadOk = false; uploadNoApp = true; barProgress = -1; }
+      else if (!imageFits(board) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, boardName());
       else if (!imageFits(board)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
     }
     if (uploadOk && Update.progress() + upload.currentSize > imageLimit()) { Update.abort(); uploadOk = false; barProgress = -1; }   // would reach the add-on library

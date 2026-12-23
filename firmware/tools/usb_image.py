@@ -3,27 +3,31 @@
 The release's own image goes on over the air and holds the firmware alone. A blank ESP32-C3 also needs what a bar got from
 its stock firmware: the program that starts it, the table of where things are kept, and the note of which slot to start. The
 folder holds the build's bootloader.bin, partitions.bin and firmware.bin, and the framework's boot_app0.bin. All four go
-into one file, written from address 0, and that into panda-state-<version>-usb.zip with a page of steps. A .zip, so no bar
+into one file for the whole 4 MB, the rest of it blank, so nothing the board had before is left behind (the add-on library
+needs its corner empty). It is written from address 0. It goes into panda-state-<version>-usb.zip with a page of steps. A .zip, so no bar
 takes it for an update: their updater looks for panda-state-*.bin, and the page takes only .bin files.
 
 --check <zip> <panda-state .bin>: that the firmware in the zip is that release's image, byte for byte, and the rest is in
 its place."""
 import io, os, struct, sys, zipfile
 
-BOOT, TABLE, APP0, APP_ROOM = 0x0, 0x8000, 0x10000, 0x1F0000
+BOOT, TABLE, APP0, APP_ROOM, ALL = 0x0, 0x8000, 0x10000, 0x1F0000, 0x400000
 STEPS = """Panda State {v} for your own ESP32-C3 board
 
 This is for a board that has never had Panda State on it, with at least 4 MB of flash.
 It writes over everything that is on the board now.
 A bar that already runs Panda State does not need it: update that from its own page.
+A Panda bar with its stock firmware does not either: install panda-state-{v}.bin from that bar's own page.
 
 1. Plug the board into a computer with a USB cable that carries data.
 2. In Chrome or Edge, open https://espressif.github.io/esptool-js/
 3. Press Connect and pick the board. If it is not listed, hold its BOOT button while plugging it in.
-4. Choose panda-state-{v}-usb.bin, set the flash address to 0x0, and press Program.
+4. Choose panda-state-{v}-usb.bin, set the flash address to 0x0, and press Program. It takes a minute or two.
 5. When it is done, unplug the board and plug it in again.
 6. Join the Wi-Fi network PandaState-Setup (password: pandastate) and open http://192.168.4.1
 7. Choose "My own board" and say which pin the strip is on and how many LEDs it has.
+   The board restarts. If your phone has left PandaState-Setup by then, join it again and
+   open the same address: the set-up goes on with your Wi-Fi and printer.
 """
 
 def table(raw):
@@ -46,7 +50,7 @@ def make(version, folder, out):
     assert rows["app0"][2] == APP0 and rows["app0"][3] == APP_ROOM and len(app) <= APP_ROOM - 0x10000, rows
     assert ("PANDA-STATE-IMAGE:all;%s " % version).encode() in app[:1024], "firmware.bin is not version " + version
     image_ok(boot, "bootloader.bin"); image_ok(app, "firmware.bin")
-    flash = bytearray(b"\xff" * (APP0 + len(app)))
+    flash = bytearray(b"\xff" * ALL)
     for at, data, end in ((BOOT, boot, TABLE), (TABLE, parts, rows["nvs"][2]), (rows["otadata"][2], note, APP0), (APP0, app, APP0 + APP_ROOM)):
         assert at + len(data) <= end, (hex(at), len(data))
         flash[at:at + len(data)] = data
@@ -70,7 +74,8 @@ def check(path, release):
     assert {"nvs", "otadata", "app0", "app1"} <= set(rows) and rows["app0"][2] == APP0, rows
     assert raw[rows["nvs"][2]:rows["otadata"][2]] == b"\xff" * (rows["otadata"][2] - rows["nvs"][2]), "the settings store is not blank"
     assert raw[rows["otadata"][2]:rows["otadata"][2] + 4] == b"\x01\0\0\0", "nothing says which slot to start"
-    assert raw[APP0:] == app, "the firmware in it is not " + os.path.basename(release)
+    assert raw[APP0:APP0 + len(app)] == app, "the firmware in it is not " + os.path.basename(release)
+    assert len(raw) == ALL and raw[APP0 + len(app):] == b"\xff" * (ALL - APP0 - len(app)), "the rest of it is not blank"
     print(os.path.basename(path), "holds", os.path.basename(release), "and all a blank board needs")
 
 if sys.argv[1] == "--check": check(sys.argv[2], sys.argv[3])
