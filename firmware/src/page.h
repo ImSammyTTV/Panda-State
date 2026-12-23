@@ -139,7 +139,7 @@ background:linear-gradient(160deg,color-mix(in srgb,var(--c) var(--tint),var(--c
 @media(max-width:560px){
 main{padding-bottom:104px}
 #now .bar{gap:3px;padding:12px}#now .bar i{height:24px;border-radius:5px}
-#moderow button{flex:1;height:44px}
+
 .stc .ctl{grid-template-columns:44px 44px minmax(0,1fr)}.stc .ctl .acts{grid-column:1/-1}.stc .ctl .acts button{flex:1;height:40px}
 .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;height:68px;padding-bottom:env(safe-area-inset-bottom);
 background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
@@ -199,9 +199,19 @@ main{position:relative;padding:30px 20px 60px}
 .said{font-size:15px;color:var(--t2);margin-top:16px}
 #now .bar{margin-top:28px;padding:18px;gap:6px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
 #now .bar i{height:40px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor}
-#brirow{margin-top:20px;gap:14px;padding:0 4px}#brirow label,.ml{width:112px;flex:none;white-space:nowrap;font-size:14px;color:var(--t2)}
-#brirow input{height:44px}#briv{width:38px;text-align:right;font-size:14px;font-weight:600;color:var(--text)}
-#moderow{gap:12px 16px;padding:0 4px;margin-top:4px}
+/* The panel under the bar: how bright it is and, where there is a choice, what it follows. */
+.ctl{display:flex;flex-direction:column;gap:6px;margin-top:20px;padding:6px;border-radius:24px;background:var(--card);border:1px solid var(--line)}
+/* Brightness: the row is the slider. The range input lies over all of it, unseen, and does the work; .brif is how far it is up, with a handle at its end. The input's thumb is next to nothing wide, so where it is pressed is where the fill ends. */
+#brirow{--v:0;position:relative;display:flex;align-items:center;gap:14px;height:58px;padding:0 18px 0 15px;border-radius:18px;background:rgba(var(--ink),.045);overflow:hidden;touch-action:pan-y}#brirow:focus-within:has(input:focus-visible){outline:2px solid var(--ct);outline-offset:2px}
+.brif{position:absolute;inset:0 auto 0 0;width:calc(100%*var(--v));background:linear-gradient(90deg,color-mix(in srgb,var(--ct) 9%,transparent),color-mix(in srgb,var(--ct) 30%,transparent));transition:background .4s}.brif::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--ct);opacity:.75;transition:width .15s,opacity .15s}#brirow:hover .brif::after{width:3px;opacity:1}
+#brirow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}#bri::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:62px}#bri::-moz-range-thumb{width:2px;height:62px;border:0}
+#brirow>svg{position:relative;width:20px;height:20px;flex:none;fill:none;stroke:var(--ct);stroke-width:1.9;stroke-linecap:round;pointer-events:none}#brirow label{position:relative;flex:1;font-size:15px;font-weight:600;color:var(--text);pointer-events:none}#brirow .ib{pointer-events:auto}#briv{position:relative;font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;pointer-events:none}
+/* What the bar follows: two halves, the one in use lit in the bar's own colour. */
+#moderow{display:grid;grid-template-columns:1fr 1fr;gap:6px}#moderow[hidden]{display:none}
+#moderow button{display:flex;align-items:center;gap:14px;min-width:0;height:auto;min-height:62px;padding:10px 14px;border-radius:18px;background:none;border:1px solid transparent;color:var(--t2);text-align:left}#moderow button:hover{background:rgba(var(--ink),.04)}
+.mi{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(var(--ink),.05);color:var(--t2)}.mi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mt{min-width:0;display:flex;flex-direction:column;gap:2px}.mt b{font-size:15px;font-weight:600}.mt span{font-size:13px;font-weight:400;color:var(--t2)}
+#moderow [aria-checked=true]{color:var(--text);background:color-mix(in srgb,var(--ct) 11%,transparent);border-color:color-mix(in srgb,var(--ct) 42%,var(--line))}#moderow [aria-checked=true] .mi{color:var(--ct);background:color-mix(in srgb,var(--ct) 18%,transparent)}
 .seg{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .seg button{height:40px;padding:0 18px;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}
 .seg button:hover{background:rgba(var(--ink),.06)}
@@ -237,9 +247,9 @@ main{padding:22px 16px 110px}
 .kick{margin-top:34px}
 .hero .big,.kick+.hero .big{font-size:56px}#pct{font-size:26px}
 #now .bar{margin-top:22px;padding:14px;gap:4px;border-radius:22px}#now .bar i{height:36px;border-radius:4px}
-#brirow{margin-top:16px}#brirow label{width:auto}
+.ctl{margin-top:18px;border-radius:22px}#brirow{height:52px;padding:0 15px 0 13px;gap:11px;border-radius:16px}
 .ml{display:none}
-#modeseg{flex:1}#modeseg button{flex:1;height:48px;font-size:15px}
+#moderow button{min-height:50px;gap:9px;padding:0 10px;border-radius:16px;justify-content:center}.mi,#moderow [aria-checked=true] .mi{width:auto;height:auto;background:none}.mi svg{width:18px;height:18px}.mt span{display:none}.mt b{font-size:14.5px;white-space:nowrap}
 .stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .st{min-height:78px}.st .l{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}.st .l svg{width:17px;height:17px}.st .v{font-size:17px}.st .s{display:none}
 body:not([data-tab=bar]) #now,body:not([data-tab=bar]) .stat{display:none}
@@ -612,8 +622,11 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="said" id="said"></div>
   <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><span class="nbtns" id="newbtns" hidden><button class="go" id="newsave">Save stock firmware</button><button id="newtell">Tell us on GitHub</button><button id="newback">Switch back to stock</button></span></div>
   <div class="bar" id="bar"></div>
-  <div class="line" id="brirow"><label for="bri">Brightness</label><input class="grow" id="bri" type="range" min="0" max="100"><span class="sub" id="briv"></span></div>
-  <div class="line" id="moderow"><span class="ml">Mode</span><span class="seg" id="modeseg"><button id="mstatus">Follow the printer</button><button id="mmusic">Music</button></span></div>
+  <div class="ctl"><div id="brirow"><span class="brif" aria-hidden="true"></span><input id="bri" type="range" min="0" max="100"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><label for="bri">Brightness</label><span id="briv"></span></div>
+  <div id="moderow" role="radiogroup" aria-label="What the bar follows">
+    <button type="button" role="radio" id="mstatus"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg></span><span class="mt"><b>Follow the printer</b><span>Shows what it is doing</span></span></button>
+    <button type="button" role="radio" id="mmusic"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="mt"><b>Music</b><span>Dances to what it hears</span></span></button>
+  </div></div>
 </section>
 
 <nav class="stat" aria-label="How things are">
@@ -1959,7 +1972,8 @@ $('cmin').onchange=$('cbed').onchange=async()=>{const r=await post('/api/config'
 $('order').onchange=()=>{busy=Date.now();post('/api/config',{order:$('order').value});};
 $('rev').onchange=()=>post('/api/config',{reversed:$('rev').checked});
 $('glow').onchange=()=>{GLOW=$('glow').checked;document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(sw.repaint)sw.repaint();});post('/api/config',{glow:$('glow').checked});};
-$('bri').oninput=()=>{$('briv').textContent=$('bri').value+'%';};
+function briPaint(){const v=+$('bri').value;$('briv').textContent=v+'%';$('brirow').style.setProperty('--v',v/100);}
+$('bri').oninput=()=>{busy=Date.now();briPaint();};
 $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').value});};
 /* A name the last scan did not see is asked about once before it is used: it may be a hidden network, or a name typed into the wrong box. */
 let wifiWarned='';
@@ -2070,7 +2084,7 @@ async function tickOnce(){
   $('pct').textContent=pct?Math.round(s.progress)+'%':'';
   const musicMode=s.mode==='music',idleOn=!!(s.config.music&&s.config.music.idle),music=s.musicNow!==undefined?s.musicNow:musicMode;
   document.body.classList.toggle('music',musicMode||idleOn);
-  $('mstatus').className=musicMode?'':'go'; $('mmusic').className=musicMode?'go':'';
+  $('mstatus').setAttribute('aria-checked',!musicMode);$('mmusic').setAttribute('aria-checked',musicMode);
   if(Date.now()-busy>3000){$('musicidle').checked=idleOn;const cool=!s.config.states.cooling||s.config.states.cooling.on!==false;$('coolon').checked=cool;$('coolrows').classList.toggle('off',!cool);}
   if(Date.now()-busy>3000) $('sens').value=s.config.music.sensitivity; paintSens();
   /* Music together: the style and colours are the group's, which part this bar follows is its own. */
@@ -2105,7 +2119,7 @@ async function tickOnce(){
   $('prstate').textContent=!p.paired?'Not paired.'
     :p.connected?'Linked to '+pk+p.ip+(p.gcode?' · printer says '+p.gcode+(p.percent!==undefined?' '+p.percent+'%':'')+(p.bed!==undefined?' · bed '+Math.round(p.bed)+'°':'')+(p.filament?' · '+(p.filament.loaded?'':'last used ')+(p.filament.type||'filament')+' '+p.filament.colour:''):' · '+(p.error||'waiting for its first message'))
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
-  if(Date.now()-busy>3000){$('bri').value=s.config.brightness;} $('briv').textContent=$('bri').value+'%';
+  if(Date.now()-busy>3000)$('bri').value=s.config.brightness;briPaint();
   const o=s.otherSlot;
   {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):unnamed(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
@@ -2161,7 +2175,7 @@ async function tickOnce(){
    /* The header shows the signal, so the tile names the network. */
    $('st-wifi').textContent=s.wifiConnected?(s.wifiName||'Connected'):'Not connected';$('st-wifis').textContent=s.wifiConnected?'Connected':s.ap.up?'Hotspot on':'';$('sl-wifi').textContent=s.nameClash?'Address in use':w;if(s.nameClash)$('st-wifis').textContent='Another bar has its address';}
   {const u=s.update||{},v=String(u.latest||'').replace(/^v/,''),nv=u.phase==='available'||u.phase==='downloading';
-   $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
+   $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 '+(s.uptime<60?'just started':'on for '+upFor(s.uptime));$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
   paintLeds(s);paintSegs(s);viewKeep(s);
@@ -2172,7 +2186,6 @@ async function tickOnce(){
 }
 /* What every option does, behind the i beside its name. A row's own line of description goes in there; INFO has the rest, by the id of the control in the row (or of the row). A line that says how things are just now, or that is needed to choose, stays in sight: those have an id and are not in LIVE. */
 const INFO={bri:'How bright the bar is, whatever it shows. A state can have a brightness of its own, under What each state looks like, and the schedule can dim the bar at night.',
-  modeseg:'Follow the printer: shows what the printer is doing.\nMusic: dances to the sound the bar\u2019s microphone hears.',
   mcols:'Like a meter: blue when it is quiet, red when it is loud.\nA colour for each bar: every linked bar has its own.\nSlowly changing: drifts through the colours.\nYour own: a blend of two you pick.',
   mic:'What the microphone hears right now. On its own, the bar follows the whole sound. Linked bars share it out, low to high.',
   adwhen:'When the add-on has the bar.\nNot busy: a print still shows its progress.\nAlways: the add-on covers that too.',turnevery:'With more than one add-on picked, how long each one shows before the next.',
@@ -2219,7 +2232,6 @@ for(const nm of document.querySelectorAll('main>details.card .srow2>.nm')){if(nm
   else if(row.id==='ledrow')infoAdd(b,()=>ledInfo);}
 for(const h of document.querySelectorAll('main>details.card .lkhead:not([data-plain])')){const s=h.querySelector(':scope>span:not([id])');if(s){s.classList.add('tipped');infoAdd(h.querySelector('b'),INFO[(h.parentElement||{}).id]||s.textContent);}}
 for(const id of ['adwhen','turnevery','bri'])infoAdd(document.querySelector('label[for='+id+']'),INFO[id]);
-infoAdd(document.querySelector('#moderow .ml'),INFO.modeseg);
 /* A state's own options, made afresh with its row. */
 function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>span')){const n=e.querySelector('.c2l')?'Second colour':e.textContent.trim();if(n==='Effect')infoAdd(e,()=>cap(fx.value==='newyear'?'New Year':fx.value)+': '+(FXINFO[fx.value]||'an effect this page does not know yet.').replace(/^[A-Z]/,c=>c.toLowerCase()));else if(LOOKINFO[n])infoAdd(e,LOOKINFO[n]);}
   for(const nm of row.querySelectorAll('.krow .nm')){const ds=nm.querySelector('.ds');ds.classList.add('tipped');infoAdd(nm.querySelector('b'),ds.textContent);}
