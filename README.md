@@ -74,20 +74,18 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, the `panda-state` file, is built for all seven. The bar works out
-which board it is from the firmware it replaces, and remembers it. Three have been
-confirmed on real hardware; the other four are supported from their stock firmware
-but nobody has reported trying them yet.
+One file, the `panda-state` file, is built for all of them. The bar works out
+which board it is from the firmware it replaces, and remembers it.
 
-| Board | LEDs | Tested |
+| Board | LEDs | Printers |
 |---|---|---|
-| **Panda Status P2** | 25, plus microphone and button | ✅ Made and tested on it |
-| **Panda Status** (original) | WS2812 strip, length set on the page | ✅ Works for an owner (A1 Mini, P1S, P2S, P3C) |
-| **Panda Lux RGB** (PX and PX2) | 16 RGBW, length set on the page | ✅ Works for an owner (X2D) |
-| **Panda RGB Controller** | Two 12 V RGB channels | 🧪 Not tried yet: an issue saying how it went is welcome |
-| **PopStatus** (for the Snapmaker U1) | 27, plus microphone and button | 🧪 Not tried yet: an issue saying how it went is welcome |
-| **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | 🧪 Not tried yet: an issue saying how it went is welcome |
-| **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | ✅ Works for an owner (K2 Pro) |
+| **Panda Status P2** | 25, plus microphone and button | Tested on the X2D |
+| **Panda Status** (original) | WS2812 strip, length set on the page | Tested on the A1 mini, P1S, P2S and P3C |
+| **Panda Lux RGB** (PX and PX2) | 16 RGBW, length set on the page | Tested on the X2D |
+| **Panda RGB Controller** | Two 12 V RGB channels | Bambu Lab, Klipper |
+| **PopStatus** | 27, plus microphone and button | Snapmaker U1 |
+| **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | A1, A1 mini |
+| **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | Tested on the K2 Pro |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
@@ -347,9 +345,7 @@ Nothing about you, your Wi-Fi or your network, and nothing you type in. The time
 
 ## Disclaimer
 
-**Unofficial**: not made or supported by BIQU, BigTreeTech or Bambu Lab. Tested
-on the **Panda Status P2**; boards marked *Not tried yet* under
-[Boards](#which-boards) haven't been run on real hardware.
+**Unofficial**: not made or supported by BIQU, BigTreeTech or Bambu Lab.
 
 Provided **as is**, with no warranty. Installing it may void your warranty or
 leave a device unusable, and **the authors accept no liability** for any damage,
