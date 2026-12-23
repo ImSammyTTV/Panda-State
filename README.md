@@ -97,14 +97,12 @@ strip needs its own power: the original Panda Status takes 5V strips and gives t
 about 1.5A at most.
 
 **Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
-addressable LEDs (WS2812, SK6812 and the like, with or without a white channel),
-and firmware on it that can update over Wi-Fi. It takes the same `panda-state` file
-as every bar.
+addressable LEDs (WS2812, SK6812 and the like, with or without a white channel).
 
-1. Open the board's page and find its firmware update. In WLED, tick *Ignore firmware validation* first if your version shows it.
-2. Upload the `panda-state` file. The board restarts into Panda State.
-3. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
-4. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
+1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
+   **A board that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
+2. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
+3. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
 
 The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
 for, and its own power if it is long. After that it updates from its own page like
@@ -241,6 +239,9 @@ firmware* under *Firmware*), and you can put it back any time.
   Join it with the password `pandastate` (unless you set your own). The page
   opens by itself; if it doesn't, open `http://192.168.4.1/`. While the bar is also on a home network that uses
   192.168.4.x, it moves to `http://10.42.0.1/`.
+- **A way back from nothing.** A bar that was wiped over USB can be started again
+  from the [install page](https://imsammyttv.github.io/Panda-State/). It puts Panda
+  State on it, not the stock firmware, so only use it on a bar that has neither.
 - **Checked downloads.** Every update must match the release's checksums,
   over properly checked HTTPS.
 - **Never over stock by itself.** *Install it by itself* waits while the stock
