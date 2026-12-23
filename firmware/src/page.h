@@ -1337,7 +1337,7 @@ function mdInline(t){
 function mdLite(text){
   let out='',list=false;const end=()=>{if(list){out+='</ul>';list=false;}};
   for(const raw of String(text||'').replace(/\r/g,'').split('\n')){const line=raw.trim();
-    if(!line||line.startsWith('<!--')){end();continue;}
+    if(!line||line.startsWith('<!--')||/^-{3,}$/.test(line)){end();continue;}
     if(/^#{1,6} /.test(line)){end();out+='<h5>'+mdInline(line.replace(/^#+ /,''))+'</h5>';continue;}
     if(/^[-*] /.test(line)){if(!list){out+='<ul>';list=true;}out+='<li>'+mdInline(line.slice(2))+'</li>';continue;}
     end();out+='<p>'+mdInline(line)+'</p>';}
