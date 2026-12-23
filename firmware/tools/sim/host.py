@@ -24,6 +24,7 @@ STAND_IN = r"""
 #include <cstring>
 using std::min; using std::max;
 #define OUTPUT 3
+#define CONFIG_IDF_TARGET_ESP32C3 1
 #define HIGH 1
 #define LOW 0
 #define NEO_RGB 0x06
@@ -59,11 +60,11 @@ static const char *boardName() { return ""; }
 static const char *boardHowText() { return "host.py"; }
 """
 START = r"""
-int main(int, char **argv) {
+int main(int argc, char **argv) {
   myBoard = atoi(argv[1]);
   if (isRgb()) strcpy(order, "RGB");   // as boardBegin
   if (isLux()) stripLength = 16;
-  if (isOwn()) { ownPin = 3; ownKind = stripFind(argv[2]); strcpy(order, STRIPS[ownKind].order); }   // as ownLoad and handleBoard
+  if (isOwn()) { ownPin = 3; ownKind = stripFind(argv[2]); strcpy(order, STRIPS[ownKind].order); if (argc > 3) ownPower = atoi(argv[3]); }   // as ownLoad and handleBoard
   puts("SIM outBegin");
   outBegin();
   simLights();
@@ -81,7 +82,7 @@ open("host.cpp", "w", encoding="utf-8").write(source)
 subprocess.check_call([os.environ.get("CXX", "g++"), "-std=gnu++17", "-Wall", "-Wextra", "-Wno-unused-function", "-fsanitize=address,undefined", "-g", "-o", "host", "host.cpp"])
 kinds = re.findall(r'^  \{"(\w+)", "[^"]+", "[RGB]{3}", WHITE_\w+\},$', part("static const StripKind STRIPS[", "};"), re.M)
 assert kinds, "the kinds of strip are not where they were"
-for at, board in list(enumerate(("p2", "status", "lux", "rgb", "popstatus", "aura", "auramini", "creator"), 1)) + [(9, "own-" + k) for k in kinds]:
-    out = subprocess.run([os.path.join(".", "host"), str(at), board[4:] or "-"], check=True, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")).stdout
+for at, board in list(enumerate(("p2", "status", "lux", "rgb", "popstatus", "aura", "auramini", "creator"), 1)) + [(9, "own-" + k) for k in kinds + ["power"]]:
+    out = subprocess.run([os.path.join(".", "host"), str(at), *(["ws2812", "10"] if board == "own-power" else [board[4:] or "-"])], check=True, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")).stdout
     open("one-" + board + ".lights", "w").write(out)
     print(board, len(out.splitlines()), "lines")

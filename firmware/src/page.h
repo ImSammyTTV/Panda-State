@@ -817,11 +817,12 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Share crash and usage reports</b><span class="ds">Helps find and fix crashes, and test new releases on boards and printers like yours. <a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option><option value="custom">My own board (ESP32-C3)</option></select><button id="boardsave">Set</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option><option value="custom">My own board</option></select><button id="boardsave">Set</button></span></div>
     <div class="grp" id="ownrows" hidden>
-    <div class="srow2"><span class="nm"><b>Data pin</b><span class="ds">The pin the strip's data wire goes to.</span></span><select id="ownpin" aria-label="Data pin"><option value="0">GPIO 0</option><option value="1">GPIO 1</option><option value="2">GPIO 2</option><option value="3">GPIO 3</option><option value="4">GPIO 4</option><option value="5">GPIO 5</option><option value="6">GPIO 6</option><option value="7">GPIO 7</option><option value="8">GPIO 8</option><option value="10">GPIO 10</option><option value="20">GPIO 20</option><option value="21">GPIO 21</option></select></div>
+    <div class="srow2"><span class="nm"><b>Data pin</b><span class="ds">The pin the strip's data wire goes to.</span></span><select id="ownpin" aria-label="Data pin"></select></div>
     <div class="srow2 stack"><span class="nm"><b>Strip type</b><span class="ds" id="owntip"></span></span><select id="ownstrip" aria-label="Strip type"></select></div>
     <div class="srow2" id="ownledrow"><span class="nm"><b id="ownledb">Number of LEDs</b><span class="ds" id="ownledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" data-step="-1" aria-label="One fewer">−</button><input id="ownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Number of LEDs"><button type="button" data-step="1" aria-label="One more">+</button></span></div>
+    <div class="srow2"><span class="nm"><b>Power pin</b><span class="ds">For a controller that switches the strip's power itself: the pin its guide calls the relay. Most have none.</span></span><select id="ownpower" aria-label="Power pin"></select></div>
     </div>
   </div>
   <div class="msg" id="boardmsg" role="status"></div>
@@ -1006,15 +1007,16 @@ function build(s){
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
   const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic; $('sl-musicb').hidden=!showMusic;
-  $('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;ownFill(s);}
+  chipFill(s);$('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;ownFill(s);}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
-  const os=s.otherSlot||{}, alien=!s.board&&os.project&&!os.ours&&!os.panda&&!plainName(os)?os.project:'';
+  const os=s.otherSlot||{}, alien=!s.board&&!onlyOwn(s)&&os.project&&!os.ours&&!os.panda&&!plainName(os)?os.project:'';
   /* A board Panda State does not know yet: the owner can help add it (a copy of the stock firmware shows how the board is wired), then go back. */
   $('boardgo').hidden=!!alien; $('newbtns').hidden=!alien; newBoard=alien?os:null; $('boardask').classList.toggle('new',!!alien);
   if(alien){const t=document.createElement('b');t.textContent='A board Panda State does not know yet';
     $('boardasktext').replaceChildren(t,'Its stock firmware calls itself "'+alien+'", so the lights are left off. To help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.');}
-  else $('boardasktext').textContent='This bar could not tell which board it is, so its lights are off until you say.';
-  $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set. If it is your own ESP32-C3 board with a light strip on it, choose My own board.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
+  else $('boardasktext').textContent=onlyOwn(s)?'The lights are off until you say how your light strip is wired.':'This bar could not tell which board it is, so its lights are off until you say.';
+  $('boardgo').textContent=onlyOwn(s)?'Set up the strip':'Choose the board';
+  $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set. If it is your own ESP32-C3 board with a light strip on it, choose My own board.':onlyOwn(s)?'Say how your light strip is wired and press Set: the board restarts and the lights come on.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
@@ -1542,7 +1544,7 @@ function renderGroup(s){
    from Firmware. Four steps: board, Wi-Fi, printer, lights. The bar keeps the step, so after it joins Wi-Fi the page,
    opened again on that network, carries on where it was. Skip set-up, or the last step, closes it for good. */
 const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',hid:false,hidden:null,kind:'',form:false,pairing:false,foundSig:'',look:''};
-const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone'],custom:['My own board','An ESP32-C3 with a light strip on it']};
+const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone'],custom:['My own board','']};
 const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
 /* The usage count: asked once, with two equal answers and nothing chosen for the owner, then a switch under Firmware. */
 let countAsked=false;
@@ -1588,22 +1590,22 @@ function suDraw(){
 }
 /* 1. Board: what the bar took itself for, to confirm or change; and, while the stock firmware is still in the other slot, a copy of it to keep. */
 function suBoard(s){
-  const pick=SU.board||s.board||'';
-  suSet(s.board?'Is this your board?':'Which board is this?',
-    s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':(s.otherSlot&&s.otherSlot.project?'The bar could not tell from the firmware it replaced.':'Nothing on the bar says which board it is.')+' Pick the one you have, so the right lights are driven.',
-    '<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+d+'</span></span></label>').join('')+'</div>'
-    +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Strip type</span><select id="suownstrip">'+STRIP_OPTS+'</select></label></div>'
-      +'<label class="sufld"><span id="suownledb">Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off"></label><div class="suownt"><p id="suowntip"></p><p id="suownledds"></p></div>':'')
+  chipFill(s);const only=onlyOwn(s),pick=SU.board||s.board||(only?'custom':'');
+  suSet(only?'Set up your strip':s.board?'Is this your board?':'Which board is this?',
+    only?'Say how the light strip is wired to the board, and the lights come on.':s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':(s.otherSlot&&s.otherSlot.project?'The bar could not tell from the firmware it replaced.':'Nothing on the bar says which board it is.')+' Pick the one you have, so the right lights are driven.',
+    (only?'':'<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+(d||'An '+chipOf(s)+' with a light strip on it')+'</span></span></label>').join('')+'</div>')
+    +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Power pin</span><select id="suownpower">'+$('ownpower').innerHTML+'</select></label></div>'
+      +'<label class="sufld"><span>Strip type</span><select id="suownstrip">'+STRIP_OPTS+'</select></label><label class="sufld"><span id="suownledb">Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off"></label><div class="suownt"><p id="suowntip"></p><p id="suownledds"></p></div>':'')
     +(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the '+(plainName(s.otherSlot)?'firmware it had before':'stock firmware')+'</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
-    pick==='custom'?'The data pin is the GPIO number the strip\u2019s data wire goes to.':'Not sure? The name is printed on the board itself.','',pick&&(pick!==s.board||pick==='custom')?'Set and restart':'Yes, that is it');
+    pick==='custom'?'The data pin is the GPIO number the strip\u2019s data wire goes to. Leave the power pin at None unless your controller\u2019s guide names a relay pin.':'Not sure? The name is printed on the board itself.','',pick&&(pick!==s.board||pick==='custom')?'Set and restart':'Yes, that is it');
   for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);const c=document.querySelector('[name=suboard]:checked');if(c)c.focus({preventScroll:true});};
   if(pick==='custom'){const btn=()=>{const w=ownRead('suown');ownTips('suown');$('sunext').textContent=ownSame(last||s,w)?'Yes, that is it':'Set and restart';};
-    ownPut('suown',s);$('suownpin').onchange=$('suownstrip').onchange=$('suownleds').oninput=btn;btn();}
+    ownPut('suown',s);$('suownpin').onchange=$('suownpower').onchange=$('suownstrip').onchange=$('suownleds').oninput=btn;btn();}
   if($('susave'))$('susave').onclick=()=>{location.href='/api/otherslot.bin';};
   $('sunext').onclick=async()=>{
     if(!pick){$('sumsg').textContent='Pick the board you have.';return;}
     const own=pick==='custom'?ownRead('suown'):null;
-    if(own&&own.bad){$('sumsg').textContent=own.bad;$('suownleds').focus();return;}
+    if(own&&own.bad){$('sumsg').textContent=own.bad;$('suown'+(own.at||'leds')).focus();return;}
     if(own?ownSame(last||s,own):pick===s.board)return suGo(2);
     $('sunext').disabled=true;
     /* The step first: the bar answers nothing more once it has the board, as it restarts. As another board it comes back to a page that loads afresh, at that step. */
@@ -1885,15 +1887,20 @@ const STRIPS={ws2812:{n:'WS2812, WS2813 or SK6812 (5V)',tip:'The usual kind. A l
   ws2811:{n:'WS2811 (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
   cob:{n:'COB or FCOB, RGB (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs: each has dozens.'},
   sk6812w:{n:'SK6812 RGBW (5V)',white:1,tip:'Has white LEDs too. A long one needs its own 5V supply, with the grounds joined.'},
-  ws2814:{n:'WS2814 RGBW (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
+  ws2814:{n:'WS2814 or COB, RGBW (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
   ws2814l:{n:'WS2814 RGBW, white last (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'}};
 const STRIP_OPTS=Object.entries(STRIPS).map(([k,x])=>'<option value="'+k+'">'+x.n+'</option>').join('');$('ownstrip').innerHTML=STRIP_OPTS;
+/* The pins a strip may be on, by chip (the firmware's ownPinOk). BIQU's boards all have an ESP32-C3, so a bar with another chip can only be an own board. */
+const PINS={'ESP32-C3':[0,1,2,3,4,5,6,7,8,10,20,21],ESP32:[1,2,3,4,5,12,13,14,15,16,17,18,19,21,22,23,25,26,27,32,33]};
+const chipOf=s=>s&&s.chip||'ESP32-C3',onlyOwn=s=>chipOf(s)!=='ESP32-C3';
+function chipFill(s){if($('ownpin').options.length)return;const o=(PINS[chipOf(s)]||PINS.ESP32).map(p=>'<option value="'+p+'">GPIO '+p+'</option>').join('');$('ownpin').innerHTML=o;$('ownpower').innerHTML='<option value="-1">None</option>'+o;
+  for(const e of [...$('boardsel').options]){if(e.value==='custom')e.textContent='My own board ('+chipOf(s)+')';else if(e.value&&onlyOwn(s))e.remove();}}
 /* Your own board: its pin, its kind of strip and how many LEDs, the same three under Firmware and in the first set-up (p: the ids' start). */
 function ownTips(p){const x=STRIPS[$(p+'strip').value]||STRIPS.ws2812;$(p+'tip').textContent=x.tip;$(p+'ledb').textContent=x.chips?'Number of sections':'Number of LEDs';$(p+'ledds').textContent=x.chips||'You can change the number later under LED options.';}
-function ownPut(p,s){const o=s.own||{pin:2};$(p+'pin').value=o.pin;$(p+'strip').value=STRIPS[o.strip]?o.strip:o.rgbw?'sk6812w':'ws2812';$(p+'leds').value=s.board==='custom'&&s.strip?s.strip.lit:30;ownTips(p);}
+function ownPut(p,s){const o=s.own||{pin:onlyOwn(s)?16:2};$(p+'pin').value=o.pin;$(p+'power').value=o.power>=0?o.power:-1;$(p+'strip').value=STRIPS[o.strip]?o.strip:o.rgbw?'sk6812w':'ws2812';$(p+'leds').value=s.board==='custom'&&s.strip?s.strip.lit:30;ownTips(p);}
 function ownFill(s){ownPut('own',s);$('ownrows').hidden=$('boardsel').value!=='custom';}
-function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,strip:$(p+'strip').value,leds:/^\d+$/.test(n)?+n:0};const most=STRIPS[w.strip].white?6138:8186;if(w.leds<1)w.bad='Type how many '+(STRIPS[w.strip].chips?'sections':'LEDs')+' the strip has.';else if(w.leds>most)w.bad='That is more than the chip has memory for: '+most+' at most.';return w;}
-const ownBody=w=>({board:'custom',pin:w.pin,strip:w.strip,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&s.own.strip===w.strip&&s.strip.lit===w.leds;
+function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,strip:$(p+'strip').value,power:+$(p+'power').value,leds:/^\d+$/.test(n)?+n:0};const most=STRIPS[w.strip].white?6138:8186;if(w.leds<1)w.bad='Type how many '+(STRIPS[w.strip].chips?'sections':'LEDs')+' the strip has.';else if(w.leds>most)w.bad='That is more than the chip has memory for: '+most+' at most.';else if(w.power===w.pin){w.bad='The power pin and the data pin can\u2019t be the same one.';w.at='power';}return w;}
+const ownBody=w=>({board:'custom',pin:w.pin,power:w.power,strip:w.strip,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&(s.own.power>=0?s.own.power:-1)===w.power&&s.own.strip===w.strip&&s.strip.lit===w.leds;
 $('ownstrip').onchange=()=>ownTips('own');
 $('boardsel').onchange=()=>{$('ownrows').hidden=$('boardsel').value!=='custom';};
 for(const b of $('ownledrow').querySelectorAll('[data-step]'))b.onclick=()=>{$('ownleds').value=Math.max(1,Math.min(9999,(parseInt($('ownleds').value,10)||0)+ +b.dataset.step));};
@@ -1901,9 +1908,9 @@ $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=
   const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
     popstatus:'a strip of 27 LEDs, and the microphone for Music mode.',aura:'60 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',auramini:'42 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',creator:'a strip of 24, 29 or 34 LEDs, whichever K2 it fits, and the microphone for Music mode.'};
   const was=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'',cur=!was?'':last.board==='custom'?'This bar is set as your own board. ':'This bar is set as a '+was+'. ';
-  if(v==='custom'){const w=ownRead('own');if(w.bad){$('boardmsg').textContent=w.bad;$('ownleds').focus();return;}
+  if(v==='custom'){const w=ownRead('own');if(w.bad){$('boardmsg').textContent=w.bad;$('own'+(w.at||'leds')).focus();return;}
     if(last&&ownSame(last,w)){$('boardmsg').textContent='It is set like that already.';return;}
-    ask({title:'Restart as your own board?',sub:cur+'It then drives a '+STRIPS[w.strip].n+' strip on GPIO '+w.pin+'. Check the pin first: if something else is wired to it, that gets the signal instead.'+(STRIPS[w.strip].hv?' On a bare board, check too that the strip\u2019s supply does not reach it.':''),ok:'Set and restart',warn:true,
+    ask({title:'Restart as your own board?',sub:cur+'It then drives a '+STRIPS[w.strip].n+' strip on GPIO '+w.pin+(w.power<0?'':' and keeps GPIO '+w.power+' switched on')+'. Check the pin'+(w.power<0?' first: if something else is wired to it, that gets the signal instead.':'s first: anything else wired to them gets the signal instead.')+(STRIPS[w.strip].hv?' On a bare board, check too that the strip\u2019s supply does not reach it.':''),ok:'Set and restart',warn:true,
       act:async()=>{const r=await post('/api/board',ownBody(w));if(!r.ok)throw new Error(r.message||'Not saved');$('boardmsg').textContent=r.message||'';boardShown=null;}});return;}
   if(last&&v===last.board){$('boardmsg').textContent='This bar is already set as a '+name+'.';return;}
   ask({title:'Restart as a '+name+'?',sub:cur+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,

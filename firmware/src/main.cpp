@@ -55,11 +55,17 @@
 #include <PubSubClient.h>
 #include <lwip/sockets.h>
 #include <esp_private/panic_internal.h>
+#if CONFIG_IDF_TARGET_ARCH_RISCV
 #include <riscv/rvruntime-frames.h>
+#else
+#include <freertos/xtensa_context.h>
+#endif
 /* The page (page.h) and API_DOC, gzip-compressed before each build by ../web_gz.py; see sendGz. */
 #include "web_gz.h"
-#if __has_include(<esp32c3/rom/miniz.h>)
+#if CONFIG_IDF_TARGET_ESP32C3 && __has_include(<esp32c3/rom/miniz.h>)
 #include <esp32c3/rom/miniz.h>
+#elif CONFIG_IDF_TARGET_ESP32 && __has_include(<esp32/rom/miniz.h>)
+#include <esp32/rom/miniz.h>
 #elif __has_include(<rom/miniz.h>)
 #include <rom/miniz.h>
 #else
@@ -74,7 +80,33 @@
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
 
-/* One source and one image for BIQU's boards, all ESP32-C3. Which of them
+/* The chip an image is for (1.7). The source is one, but the chips have different processors, so each takes an image of its
+   own: the ESP32-C3's is the one for every board BIQU makes and for an owner's own C3 board, the classic ESP32's is for
+   ready-made strip controllers and an owner's own board. The C3's keeps the tag and the file name it has always had, because
+   every bar in use looks for them; another chip's file must not begin the same way, or those bars would fetch it. */
+#if CONFIG_IDF_TARGET_ESP32C3
+#define CHIP_NAME "ESP32-C3"
+#define IMAGE_FOR "all"
+#define RELEASE_FILE "panda-state-"
+static const uint16_t CHIP_ID = 5;   // in every image's header, as the chip's own start-up code checks it
+#elif CONFIG_IDF_TARGET_ESP32
+#define CHIP_NAME "ESP32"
+#define IMAGE_FOR "esp32"
+#define RELEASE_FILE "panda-esp32-"
+static const uint16_t CHIP_ID = 0;
+#else
+#error "Panda State has no pins, tag or file name for this chip yet"
+#endif
+static const char *chipNamed(uint16_t id) {
+  return id == 0 ? "ESP32" : id == 2 ? "ESP32-S2" : id == 5 ? "ESP32-C3" : id == 9 ? "ESP32-S3" : id == 13 ? "ESP32-C6" : "another chip";
+}
+/* Every task of the firmware's own runs on the core loop() is on. The classic ESP32 has two, and what the tasks share with the
+   loop (flags, numbers, a few texts) was written for tasks that take turns on one. Wi-Fi keeps the other to itself. */
+static bool startTask(TaskFunction_t task, const char *name, uint32_t stack, TaskHandle_t *handle) {
+  return xTaskCreatePinnedToCore(task, name, stack, nullptr, 1, handle, ARDUINO_RUNNING_CORE) == pdPASS;
+}
+
+/* One image for BIQU's boards, all ESP32-C3. Which of them
    it is running on is settled at start-up (boardBegin, further down) from
    something on the bar that says so, never from a guess: the wrong pins on
    the wrong board matter (on the RGB Controller, the P2's microphone clock
@@ -118,7 +150,7 @@ static const BoardInfo BOARDS[BD_COUNT] = {
      It follows the printer through Moonraker and keeps it in the PopStatus's 92-byte record. Its stock image calls
      itself "creator_status_" and the date it was built. */
   {"creator", "Creator Status", "creator_status_*", "CreatorStatus", "PandaState-Setup"},
-  /* The owner's own ESP32-C3 board with a strip of addressable LEDs on it (1.6): only ever chosen, never guessed. Which pin the
+  /* The owner's own board with a strip of addressable LEDs on it (1.6): only ever chosen, never guessed. Which pin the
      strip is on, and whether its LEDs have a white channel, is kept with the board (ownPin); its length is a setting. */
   {"custom", "My own board", "", "PandaState", "PandaState-Setup"},
 };
@@ -129,6 +161,8 @@ static const char *const HOW_NAMES[HOW_COUNT] = {"", "stock", "panda", "owner"};
 static uint8_t myBoardHow = HOW_NONE;
 static const char *boardHow = "";   // HOW_NAMES[myBoardHow]
 static bool boardSaved = false;     // it is in the settings store, so the next start does not depend on what is in the other slot
+/* Whether a board can be this one at all: every one of BIQU's has an ESP32-C3. */
+static inline bool boardHere(int is) { return CHIP_ID == 5 || is == BD_OWN; }
 static inline const char *boardId() { return BOARDS[myBoard].id; }
 static inline const char *boardName() { return BOARDS[myBoard].name; }
 static inline const char *boardHost() { return BOARDS[myBoard].host; }
@@ -143,11 +177,11 @@ static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP || my
 /* The boards whose strip length varies: whatever is plugged in, or the Creator Status's three lengths. */
 static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX || myBoard == BD_CREATOR || myBoard == BD_OWN; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
-/* What an image is, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, so without a tag a Lux image installed on a P2 without a word (0.7.13). This image is for every board and says "all". The per-board images of earlier versions carry the older tag, with the one board each was built for; those versions do not know this tag, and take this image as they take any file without one. */
+/* What an image is, where an upload can read it before anything is written: the section right after the app description, a few hundred bytes into every image. The description itself names only the library the firmware was built with, so without a tag a Lux image installed on a P2 without a word (0.7.13). The image for every ESP32-C3 board says "all", another chip's names the chip. The per-board images of earlier versions carry the older tag, with the one board each was built for; those versions do not know this tag, and take this image as they take any file without one. */
 static const size_t BOARD_TAG_PREFIX = 18;   // the length of either
 static const char OLD_BOARD_TAG[] = "PANDA-STATE-BOARD:";
 extern "C" const char PANDA_BOARD_TAG[] __attribute__((section(".rodata_custom_desc"), used, aligned(4))) =
-  "PANDA-STATE-IMAGE:all;" FW_VERSION " " __DATE__ " " __TIME__;
+  "PANDA-STATE-IMAGE:" IMAGE_FOR ";" FW_VERSION " " __DATE__ " " __TIME__;
 
 /* The last 64 KB block of each app slot holds the add-on library (0.7.23), and an update erases whole 64 KB blocks as it
    goes, so an image may fill the slot up to that block. The slots are the stock firmware's: 1.94 MB on the P2 (the
@@ -202,13 +236,17 @@ struct StripKind {
 static const StripKind STRIPS[LS_COUNT] = {
   {"ws2812", "WS2812, WS2813 or SK6812", "GRB", WHITE_NONE},
   {"ws2815", "WS2815", "GRB", WHITE_NONE},
-  {"ws2811", "WS2811", "RGB", WHITE_NONE},
+  {"ws2811", "WS2811", "BRG", WHITE_NONE},
   {"cob", "COB or FCOB", "BRG", WHITE_NONE},
   {"sk6812w", "SK6812 RGBW", "GRB", WHITE_LAST},
   {"ws2814", "WS2814 RGBW", "RGB", WHITE_FIRST},
   {"ws2814l", "WS2814 RGBW, white last", "RGB", WHITE_LAST},
 };
+static const uint8_t NO_PIN = 255;
 static uint8_t ownPin = LED_PIN, ownKind = LS_WS2812;
+/* A pin to switch on for as long as the firmware runs, or NO_PIN: some ready-made controllers feed the strip through a relay,
+   and until its pin is on the strip has no power. */
+static uint8_t ownPower = NO_PIN;
 static inline bool ownWhite() { return STRIPS[ownKind].white != WHITE_NONE; }
 static int stripFind(const char *id) {
   for (int i = 0; i < LS_COUNT; i++) if (!strcmp(id, STRIPS[i].id)) return i;
@@ -216,9 +254,18 @@ static int stripFind(const char *id) {
 }
 /* White first, red, green, blue: the library names every order but ones like this. */
 static const neoPixelType NEO_W_RGB = (0 << 6) | (1 << 4) | (2 << 2) | 3;
-/* The pins of an ESP32-C3 a strip may be put on. Not 11 to 17 (the flash the firmware runs from), 18 and 19 (USB, the way
-   back in over a cable) or 9 (the button, which also decides how the chip starts). */
+/* The pins a strip may be put on. The page has the same list (PINS). */
+#if CONFIG_IDF_TARGET_ESP32
+/* Not 6 to 11 (the flash the firmware runs from), 34 to 39 (they can only listen) or 0 (the button, which also decides how the
+   chip starts). 20, 24 and 28 to 31 do not exist. */
+static bool ownPinOk(int pin) { return (pin >= 1 && pin <= 5) || (pin >= 12 && pin <= 19) || (pin >= 21 && pin <= 23) || (pin >= 25 && pin <= 27) || pin == 32 || pin == 33; }
+static const char OWN_PINS[] = "GPIO 1 to 5, 12 to 19, 21 to 23, 25 to 27, 32 or 33";
+#else
+/* Not 11 to 17 (the flash the firmware runs from), 18 and 19 (USB, the way back in over a cable) or 9 (the button, which also
+   decides how the chip starts). */
 static bool ownPinOk(int pin) { return (pin >= 0 && pin <= 8) || pin == 10 || pin == 20 || pin == 21; }
+static const char OWN_PINS[] = "GPIO 0 to 8, 10, 20 or 21";
+#endif
 /* The bar everything is drawn on: 25 LEDs, the P2's own. Other boards show the same 25-LED picture, stretched over their strip or averaged onto their PWM channels. */
 static const uint8_t LED_COUNT = 25;
 /* The PopStatus's own strip: 27 LEDs, the count its stock image uses throughout its LED code. */
@@ -265,7 +312,11 @@ static bool rgbSplit = false;   // false: both channels show the whole bar; true
 /* The ES8311 audio chip (the microphone) and the button, as the stock firmware's board file sets them. */
 static const uint8_t PIN_SDA = 2, PIN_SCL = 3;
 static const uint8_t PIN_MCLK = 0, PIN_BCK = 1, PIN_WS = 4, PIN_DIN = 10;   // stock also names DOUT 7; nothing audible is on it
+#if CONFIG_IDF_TARGET_ESP32
+static const uint8_t PIN_BUTTON = 0;   // the boot button; 9 is a line to the flash on this chip
+#else
 static const uint8_t PIN_BUTTON = 9;   // to ground when pressed; stock reads it with the pull-up on
+#endif
 
 /* Sent as raw bytes in wire order; the colour order is a setting because it
    has not been confirmed on the real LEDs yet (GRB is only the usual one). */
@@ -368,7 +419,7 @@ static volatile bool wifiLinked = false;
  * The report keeps showing the last one until the power is cut.
  *
  * The addresses mean something only beside the build they came from: that build's firmware.elf and
- * riscv32-esp-elf-addr2line turn them into function names and lines. The stack is not unwound (the
+ * riscv32-esp-elf-addr2line (xtensa-esp32-elf-addr2line on a classic ESP32) turn them into function names and lines. The stack is not unwound (the
  * chip keeps no frame pointers): every word on it that points into code is taken, so a few of the
  * addresses can be left over from earlier calls.
  *
@@ -392,29 +443,53 @@ struct CrashRecord {
 RTC_NOINIT_ATTR static CrashRecord crashRecord;
 static CrashRecord crashNote;       // the loop's once-a-second figures, copied in by the handler: writing them straight into the record would write over the last crash's
 
+/* Where the chip's data memory is, and whether a word off the stack points into the program (flash or RAM code): that address,
+   or 0. Inlined, as the handler may call nothing that is in flash. */
+#if CONFIG_IDF_TARGET_ARCH_RISCV
+static const uint32_t DATA_FROM = 0x3FC80000u, DATA_TO = 0x3FCE0000u;
+static inline __attribute__((always_inline)) uint32_t crashCode(uint32_t v) {
+  return !(v & 1) && ((v >= 0x42000000u && v < 0x42800000u) || (v >= 0x40380000u && v < 0x403E0000u)) ? v : 0;
+}
+#else
+static const uint32_t DATA_FROM = 0x3FFAE000u, DATA_TO = 0x40000000u;
+static inline __attribute__((always_inline)) uint32_t crashCode(uint32_t v) {
+  if (v < 0x40000000u) return 0;
+  v = (v & 0x3FFFFFFFu) | 0x40000000u;   // a call keeps how far it moved the registers in the top two bits of the way back
+  return (v >= 0x400D0000u && v < 0x40400000u) || (v >= 0x40080000u && v < 0x400A0000u) ? v : 0;
+}
+#endif
 extern "C" void __real_esp_panic_handler(panic_info_t *info);
-extern "C" void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+/* The attribute: a loop that copies is not to be made into a call of the library's memcpy. */
+extern "C" void IRAM_ATTR __attribute__((optimize("no-tree-loop-distribute-patterns"))) __wrap_esp_panic_handler(panic_info_t *info) {
   CrashRecord &r = crashRecord;
   if (r.magic == CRASH_MAGIC && r.have != 1) {   // the first fault only: one inside this handler would otherwise write over it
     r.have = 1;
-    const RvExcFrame *f = (const RvExcFrame *)info->frame;
     r.kind = g_panic_abort ? (uint32_t)PANIC_EXCEPTION_ABORT : (uint32_t)info->exception;
+#if CONFIG_IDF_TARGET_ARCH_RISCV
+    const RvExcFrame *f = (const RvExcFrame *)info->frame;
     r.pc = f ? (uint32_t)f->mepc : (uint32_t)info->addr;
     r.cause = f ? (uint32_t)f->mcause : 0;
     r.ra = f ? (uint32_t)f->ra : 0;
     r.sp = f ? (uint32_t)f->sp : 0;
     r.value = f ? (uint32_t)f->mtval : 0;
+#else
+    const XtExcFrame *f = (const XtExcFrame *)info->frame;
+    r.pc = f ? (uint32_t)f->pc : (uint32_t)info->addr;
+    r.cause = f ? (uint32_t)f->exccause : 0;
+    r.ra = f ? crashCode((uint32_t)f->a0) : 0;
+    r.sp = f ? (uint32_t)f->a1 : 0;
+    r.value = f ? (uint32_t)f->excvaddr : 0;
+#endif
     r.uptime = crashNote.uptime; r.freeHeap = crashNote.freeHeap; r.lowestHeap = crashNote.lowestHeap; r.largestBlock = crashNote.largestBlock;
     r.start = crashNote.start;
     for (uint32_t i = 0; i < sizeof r.build; i++) r.build[i] = crashNote.build[i];
     uint32_t n = 0;
     /* Only within the chip's data memory, and only words that point into the program (flash or RAM code). */
-    if (r.sp >= 0x3FC80000u && r.sp < 0x3FCE0000u && !(r.sp & 3)) {
+    if (r.sp >= DATA_FROM && r.sp < DATA_TO && !(r.sp & 3)) {
       const uint32_t *p = (const uint32_t *)r.sp;
-      for (uint32_t i = 0; i < 768 && (uint32_t)(p + i) < 0x3FCE0000u && n < CRASH_STACK; i++) {
-        const uint32_t v = p[i];
-        const bool code = (v >= 0x42000000u && v < 0x42800000u) || (v >= 0x40380000u && v < 0x403E0000u);
-        if (code && !(v & 1) && v != r.pc && v != r.ra && (n == 0 || r.stack[n - 1] != v)) r.stack[n++] = v;
+      for (uint32_t i = 0; i < 768 && (uint32_t)(p + i) < DATA_TO && n < CRASH_STACK; i++) {
+        const uint32_t v = crashCode(p[i]);
+        if (v && v != r.pc && v != r.ra && (n == 0 || r.stack[n - 1] != v)) r.stack[n++] = v;
       }
     }
     r.stackCount = n;
@@ -2813,7 +2888,10 @@ static void outBegin() {
   }
   if (fourBytes()) strip.updateType((isOwn() && STRIPS[ownKind].white == WHITE_FIRST ? NEO_W_RGB : NEO_RGBW) + NEO_KHZ800);
   strip.updateLength(sentLeds());
-  if (isOwn()) strip.setPin(ownPin);
+  if (isOwn()) {
+    if (ownPower != NO_PIN) { pinMode(ownPower, OUTPUT); digitalWrite(ownPower, HIGH); }
+    strip.setPin(ownPin);
+  }
   if (isAura()) {
     strip.setPin(AURA_PIN);
     strip2.begin();
@@ -3486,7 +3564,7 @@ static int boardFind(const char *id) {
 
 /* Whether an image with this tag belongs on this bar: one for every board, one with no tag (nothing to go by), or an earlier per-board image for this board. */
 static bool imageFits(const char *id) {
-  return !id[0] || !strcmp(id, "all") || !strcmp(id, boardId());
+  return !id[0] || !strcmp(id, IMAGE_FOR) || !strcmp(id, boardId());
 }
 
 static const char *boardHowText() {
@@ -3518,7 +3596,9 @@ static int boardKept(uint8_t kept) {
 /* The owner's own board: its pin, and 128 more for a white channel, as 1.6 kept it and still reads it; and beside that the kind
    of strip (1.7). Kept with the board and through a reset of the settings, as the board is: it is how the board is wired. */
 static const uint8_t OWN_WHITE = 128, OWN_UNSET = 255;
-static bool ownSave(int pin, uint8_t kind) {
+static bool ownSave(int pin, uint8_t kind, uint8_t power) {
+  if (power == NO_PIN) { if (prefs.isKey("bdpower")) prefs.remove("bdpower"); }
+  else if (prefs.putUChar("bdpower", power) != 1) return false;
   return prefs.putUChar("bdstrip", kind) == 1 && prefs.putUChar("bdown", pin | (STRIPS[kind].white != WHITE_NONE ? OWN_WHITE : 0)) == 1;
 }
 static bool ownLoad() {
@@ -3529,6 +3609,8 @@ static bool ownLoad() {
   const bool white = kept & OWN_WHITE;
   ownKind = prefs.getUChar("bdstrip", LS_COUNT);
   if (ownKind >= LS_COUNT || ownWhite() != white) ownKind = white ? LS_SK6812W : LS_WS2812;
+  ownPower = prefs.getUChar("bdpower", NO_PIN);
+  if (!ownPinOk(ownPower) || ownPower == ownPin) ownPower = NO_PIN;
   return true;
 }
 
@@ -3592,7 +3674,7 @@ static void boardBegin() {
       char id[16], build[48];
       otherSlotTag(part, id, sizeof id, build, sizeof build);
       if (id[0]) {
-        found = boardFind(id);   // "all", an image like this one, says nothing
+        found = boardFind(id);   // IMAGE_FOR, an image like this one, says nothing
         how = HOW_PANDA;
       } else {
         for (int i = BD_NONE + 1; i < BD_COUNT; i++) {
@@ -3608,6 +3690,7 @@ static void boardBegin() {
     if (found == BD_NONE) how = HOW_NONE;
     else boardSaved = boardSave(found, how);
   }
+  if (!boardHere(found)) { found = BD_NONE; how = HOW_NONE; boardSaved = false; }
   /* The owner's own board without a pin to drive is a board not known: the page asks again. */
   if (found == BD_OWN && !ownLoad()) { found = BD_NONE; how = HOW_NONE; boardSaved = false; }
   myBoard = found;
@@ -3618,6 +3701,7 @@ static void boardBegin() {
   strlcpy(hostName, DEFAULT_HOST, sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
   if (isOwn()) logLine("Board: the strip is on GPIO %u, %s", (unsigned)ownPin, STRIPS[ownKind].name);
+  if (isOwn() && ownPower != NO_PIN) logLine("Board: GPIO %u is on, for the strip's power", (unsigned)ownPower);
   /* Worked out again from the other slot at every start until it can be kept, and that slot is written over by the next update. */
   if (found != BD_NONE && !boardSaved) logLine("Board: could not be kept, the settings store is full");
 }
@@ -3840,6 +3924,7 @@ static void handleStatus() {
   JsonDocument doc;
   doc["firmware"] = FW_NAME;
   doc["version"] = FW_VERSION;
+  doc["chip"] = CHIP_NAME;
   doc["build"] = BUILD_ID;
   doc["uptime"] = millis() / 1000;
   /* Why the bar last started: a crash or a watchdog says something is wrong, a restart or power-on does not. */
@@ -3909,7 +3994,7 @@ static void handleStatus() {
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
-  if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["strip"] = STRIPS[ownKind].id; doc["own"]["rgbw"] = ownWhite(); }
+  if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["strip"] = STRIPS[ownKind].id; doc["own"]["rgbw"] = ownWhite(); doc["own"]["power"] = ownPower == NO_PIN ? -1 : (int)ownPower; }
   doc["k2Found"] = (bool)k2Found;
   if (clashWith[0]) { doc["nameClash"]["with"] = clashWith; doc["nameClash"]["free"] = clashFree; }
 
@@ -5125,7 +5210,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
-{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO, 0-8, 10, 20 or 21","strip":"custom only: ws2812 (also WS2813 and SK6812), ws2815, ws2811 or cob; with a white channel sk6812w, ws2814 or ws2814l (white last)","leds":"custom only: how many LEDs, or chips where one lights several"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own ESP32-C3 board with a strip on it"},
+{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO: 0-8, 10, 20 or 21 on an ESP32-C3; 1-5, 12-19, 21-23, 25-27, 32 or 33 on an ESP32","power":"custom only: a GPIO to keep switched on for the strip's power (a controller's relay), or -1 for none","strip":"custom only: ws2812 (also WS2813 and SK6812), ws2815, ws2811 or cob; with a white channel sk6812w, ws2814 or ws2814l (white last)","leds":"custom only: how many LEDs, or chips where one lights several"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own board with a strip on it, and the only one an ESP32 (chip in GET /api/status) can be"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -5427,13 +5512,14 @@ static void handleFactory() {
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
   /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
-  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0), own = prefs.getUChar("bdown", OWN_UNSET), kind = prefs.getUChar("bdstrip", LS_COUNT);
+  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0), own = prefs.getUChar("bdown", OWN_UNSET), kind = prefs.getUChar("bdstrip", LS_COUNT), power = prefs.getUChar("bdpower", NO_PIN);
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
   if (is) prefs.putUChar("bd", is);
   if (isx) prefs.putUChar("bdx", isx);
   if (own != OWN_UNSET) prefs.putUChar("bdown", own);
   if (kind < LS_COUNT) prefs.putUChar("bdstrip", kind);
+  if (power != NO_PIN) prefs.putUChar("bdpower", power);
   /* Dark first: the owner's own number of LEDs goes with the settings, and any past the bar's own would stay lit as they were. */
   memset(frame, 0, sizeof frame);
   outShow();
@@ -5450,19 +5536,22 @@ static void handleBoard() {
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
   if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini, creator or custom");
+  if (!boardHere(to)) return sendResult(false, "This is an " CHIP_NAME ", so the only board it can be is custom");
   /* An own board says how it is wired: the pin always, the kind of strip and the number of LEDs if given. 1.6 asked only whether
      the strip has a white channel, and that is still taken. */
-  int pin = ownPin, leds = 0, kind = ownKind;
+  int pin = ownPin, leds = 0, kind = ownKind, power = isOwn() && ownPower != NO_PIN ? ownPower : -1;
   const bool named = !doc["strip"].isNull();
   if (named) {
     if ((kind = stripFind(doc["strip"] | "")) < 0) return sendResult(false, "The strip is ws2812, ws2815, ws2811, cob, sk6812w, ws2814 or ws2814l");
   } else if (doc["rgbw"].is<bool>() && doc["rgbw"].as<bool>() != ownWhite()) kind = doc["rgbw"].as<bool>() ? LS_SK6812W : LS_WS2812;
   if (to == BD_OWN) {
-    if (!intIn(doc["pin"], 0, 21, pin) || !ownPinOk(pin)) return sendResult(false, "The strip's pin is GPIO 0 to 8, 10, 20 or 21: the others are the chip's own");
+    if (!intIn(doc["pin"], 0, 39, pin) || !ownPinOk(pin)) return sendResult(false, (String("The strip's pin is ") + OWN_PINS + ": the others are the chip's own").c_str());
+    if (!doc["power"].isNull() && (!intIn(doc["power"], -1, 39, power) || (power >= 0 && !ownPinOk(power)))) return sendResult(false, (String("The power pin is ") + OWN_PINS + ", or -1 for none").c_str());
+    if (power == pin) return sendResult(false, "The power pin and the strip's pin cannot be the same one");
     const int most = STRIP_BYTES / (STRIPS[kind].white != WHITE_NONE ? 4 : 3) - STRIP_SPARE;
     if (!doc["leds"].isNull() && !intIn(doc["leds"], 1, most, leds)) return sendResult(false, (String("The strip is 1 to ") + most + " LEDs: the chip has no memory for more").c_str());
   }
-  if (to == myBoard && boardSaved && (to != BD_OWN || (pin == ownPin && kind == ownKind && (!leds || leds == litLeds())))) return sendResult(true, "That is what it is set as already");
+  if (to == myBoard && boardSaved && (to != BD_OWN || (pin == ownPin && kind == ownKind && power == (ownPower == NO_PIN ? -1 : (int)ownPower) && (!leds || leds == litLeds())))) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
     bool codec = codecFound;
@@ -5503,9 +5592,9 @@ static void handleBoard() {
   if (reorder) strcpy(order, STRIPS[kind].order);
   saveConfig();
   /* The settings first, as they need the most room, then the board: anything the store has no room for leaves the bar as it was. */
-  if (((leds || reorder) && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind)) || !boardSave(to, HOW_OWNER)) {
+  if (((leds || reorder) && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind, power < 0 ? NO_PIN : power)) || !boardSave(to, HOW_OWNER)) {
     myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; strcpy(order, wasOrder);
-    if (isOwn()) ownSave(ownPin, ownKind);
+    if (isOwn()) ownSave(ownPin, ownKind, ownPower);
     saveConfig();
     return sendResult(false, "That could not be saved: the settings store is full");
   }
@@ -5636,6 +5725,7 @@ static bool uploadOnTrial = false;   // it was turned away because the running b
 static bool uploadFirst = false;     // the next piece is the start of the file
 static bool uploadNoApp = false;     // the file was turned away for not being firmware the bar can start
 static char uploadBoard[16] = "";    // the board the file was made for, when it was turned away for being another one's
+static int uploadChip = -1;          // the chip the file was made for, when it was turned away for being another one's
 static bool uploadAnyBoard = false;  // the owner confirmed on the page: install it even though it is for another board (a bar flashed with the wrong board's image cannot get out of it any other way)
 static void handleUpdateDone() {
   const bool ok = uploadOk;
@@ -5644,7 +5734,13 @@ static void handleUpdateDone() {
   if (!ok && uploadNoApp) {
     uploadNoApp = false;
     logLine("Firmware upload refused: not firmware that can be installed here");
-    return sendResult(false, "That file is not firmware this bar can start. Use the panda-state .bin file from the release.");
+    return sendResult(false, "That file is not firmware this bar can start. Use the file from the release whose name begins with " RELEASE_FILE);
+  }
+  if (!ok && uploadChip >= 0) {
+    const String why = String("That file is for ") + (strncmp(chipNamed(uploadChip), "ESP", 3) ? "" : "an ") + chipNamed(uploadChip) + ", and this is an " CHIP_NAME ". Use the file from the release whose name begins with " RELEASE_FILE ". Nothing was written.";
+    logLine("Firmware upload refused: made for chip %d", uploadChip);
+    uploadChip = -1;
+    return sendResult(false, why.c_str());
   }
   if (!ok && uploadBoard[0]) {
     const String why = String("That file is Panda State for another board (") + uploadBoard + (myBoard == BD_NONE ? String("), and which board this is has not been set yet.") : String("); this is a ") + boardName() + ".") + " Nothing was written.";
@@ -5672,6 +5768,7 @@ static void handleUpdateChunk() {
     uploadFirst = true;
     uploadNoApp = false;
     uploadBoard[0] = 0;
+    uploadChip = -1;
     uploadAnyBoard = server.hasArg("anyboard");
     uploadOk = !onTrial && Update.begin(UPDATE_SIZE_UNKNOWN);
     barProgress = uploadOk ? 0 : -1;
@@ -5686,7 +5783,10 @@ static void handleUpdateChunk() {
          nothing had changed. */
       uint32_t says = 0;
       if (upload.currentSize >= 36) memcpy(&says, upload.buf + 32, sizeof says);
+      /* And which chip it is for, whatever board: no owner can want another chip's, and the chip would not start it. */
+      const uint16_t chip = upload.currentSize >= 36 ? upload.buf[12] | upload.buf[13] << 8 : CHIP_ID;
       if (says != ESP_APP_DESC_MAGIC_WORD) { Update.abort(); uploadOk = false; uploadNoApp = true; barProgress = -1; }
+      else if (chip != CHIP_ID) { Update.abort(); uploadOk = false; uploadChip = chip; barProgress = -1; }
       else if (!imageFits(board) && uploadAnyBoard) logLine("Firmware upload: a file for the %s board, installed on a %s as asked", board, boardName());
       else if (!imageFits(board)) { Update.abort(); uploadOk = false; strlcpy(uploadBoard, board, sizeof uploadBoard); barProgress = -1; }
     }
@@ -5960,7 +6060,7 @@ static bool updCheck() {
   updAssetName = updAssetUrl = updSumsUrl = "";
   for (JsonVariantConst a : doc["assets"].as<JsonArrayConst>()) {
     String name = a["name"] | "";
-    if (name.startsWith("panda-state-") && name.endsWith(".bin")) { updAssetName = name; updAssetUrl = a["browser_download_url"] | ""; }
+    if (name.startsWith(RELEASE_FILE) && name.endsWith(".bin")) { updAssetName = name; updAssetUrl = a["browser_download_url"] | ""; }
     if (name == "SHA256SUMS.txt") updSumsUrl = a["browser_download_url"] | "";
   }
   updCheckedAt = millis();
@@ -7415,7 +7515,7 @@ static void haTask(void *) {
 static bool haStarted = false;
 static void haStart() {
   if (haStarted) return;
-  haStarted = xTaskCreate(haTask, "ha", 6144, nullptr, 1, &taskHa) == pdPASS;
+  haStarted = startTask(haTask, "ha", 6144, &taskHa);
   if (!haStarted) strlcpy(haError, "No memory to start it; save again or restart", sizeof haError);
 }
 
@@ -7638,7 +7738,7 @@ void setup() {
     readStockPairing(prIp, prSerial, prCode);
   }
   /* Its own task: a TLS handshake blocks for seconds, and the LEDs and the page must not freeze while it does. */
-  xTaskCreate(printerTask, "printer", 10240, nullptr, 1, &taskPrinter);
+  startTask(printerTask, "printer", 10240, &taskPrinter);
   /* The microphone runs all the time, not only in Music mode: it is a few percent of the processor, and the page can then show the level for setting the sensitivity. */
   if (hasMic()) {
     /* An attempt that never got as far as running only counts against the microphone if the chip then fell over. The note alone could not tell that from a restart in the first 15 s, so a plug pulled and put back, or new Wi-Fi details saved straight away, left the microphone off until the next build (0.7.11). */
@@ -7649,15 +7749,15 @@ void setup() {
       audioBlocked = true;
     } else {
       if (!tried) prefs.putString("audiotry", BUILD_ID);
-      xTaskCreate(audioTask, "audio", 4096, nullptr, 1, &taskAudio);
+      startTask(audioTask, "audio", 4096, &taskAudio);
     }
   }
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   /* GitHub and file add-ons. Its own task for the same reason as the printer's: HTTPS blocks for seconds. */
   countNoteStart();
-  xTaskCreate(onlineTask, "online", 11264, nullptr, 1, &taskOnline);
+  startTask(onlineTask, "online", 11264, &taskOnline);
   groupLoad();
-  xTaskCreate(groupTask, "group", 12288, nullptr, 1, nullptr);   // 12 KB: copies of the bar lists, with names of up to 128 bytes, sit on its stack (1.3)
+  startTask(groupTask, "group", 12288, nullptr);   // 12 KB: copies of the bar lists, with names of up to 128 bytes, sit on its stack (1.3)
   haLock = xSemaphoreCreateMutex();
   haLoad();
   if (haOn) haStart();

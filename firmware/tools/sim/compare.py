@@ -24,9 +24,10 @@ def pwm(order, split, reversed_):
     return duties
 OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25}
 # An own board's kinds of strip: the colour order each starts with, and where its white byte is, if it has one.
-KINDS = {"ws2812": ("GRB", None), "ws2815": ("GRB", None), "ws2811": ("RGB", None), "cob": ("BRG", None), "sk6812w": ("GRB", "last"), "ws2814": ("RGB", "first"), "ws2814l": ("RGB", "last")}
-for k in KINDS: OWN["own-" + k] = 25
-PIN = {"aura": 0, "auramini": 0, **{"own-" + k: 3 for k in KINDS}}   # the rest on 5; host.py puts an own board's strip on 3
+KINDS = {"ws2812": ("GRB", None), "ws2815": ("GRB", None), "ws2811": ("BRG", None), "cob": ("BRG", None), "sk6812w": ("GRB", "last"), "ws2814": ("RGB", "first"), "ws2814l": ("RGB", "last")}
+OWNS = ["own-" + k for k in KINDS] + ["own-power"]   # the last: the usual kind, and a power pin (10)
+for k in OWNS: OWN[k] = 25
+PIN = {"aura": 0, "auramini": 0, **{k: 3 for k in OWNS}}   # the rest on 5; host.py puts an own board's strip on 3
 SPARE = 6   # dark LEDs past a set length
 def expected(board, old):
     """The driver calls each case should make, as the capture prints them. old: a build of 0.7.32, without the spare dark LEDs and without the owner's own number."""
@@ -73,16 +74,18 @@ def read(name):
         else: cases[cur].append(l)
     return lines[:begin], start, cases
 ok = True
-for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), *(("own-" + k, None) for k in KINDS)):
+for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), *((k, None) for k in OWNS)):
     for build in (["old-" + env] if env else []) + ["one-" + board]:
         exp = expected(board, build.startswith("old-"))
         if not os.path.exists(where(build)): print("%-12s (no capture yet)" % build); continue
         before, start, cases = read(build)
         bad = [c for c in exp if cases.get(c) != exp[c]] + [c for c in cases if c not in exp]
+        powered = board != "own-power" or start[:2] == ["pin 10 mode=3", "pin 10 write=1"]   # before anything else
+        if board == "own-power": start = start[2:]
         if board == "rgb": startok = start == START["rgb"]
         elif board in ("aura", "auramini"): startok = start == ["pin 1 mode=3", "pin 1 write=0", "strip pin=1 800kHz=1 bytes=27 " + "00" * 27, "pin 0 mode=3", "pin 0 write=0", "strip pin=0 800kHz=1 bytes=%d %s" % (OWN[board] * 3, "00" * OWN[board] * 3)]
         else: startok = start[:2] == ["pin %d mode=3" % PIN.get(board, 5), "pin %d write=0" % PIN.get(board, 5)] and len(start) == 3 and start[2].startswith("strip pin=%d 800kHz=1 bytes=" % PIN.get(board, 5)) and set(start[2].split()[-1]) == {"0"}
-        ok &= not bad and startok and not before
+        startok = startok and powered; ok &= not bad and startok and not before
         print("%-12s start-up %s | %d pictures, %s | pins touched before the lights start: %s" % (build, "as expected" if startok else "NOT as expected: %s" % start, len(cases), "all as worked out" if not bad else "WRONG: %s" % bad, before or "none"))
     if board not in ("p2", "rgb"): continue
     a, b = where("old-" + env), where("one-" + board)
