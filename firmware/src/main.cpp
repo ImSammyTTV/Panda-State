@@ -304,6 +304,25 @@ static uint32_t frameGap() {
   const uint32_t send = (uint32_t)sentLeds() * (fourBytes() ? 40 : 30) / 1000;
   return max<uint32_t>(25, send + max<uint32_t>(15, send / 2));
 }
+/* Segments (1.7): the strip in stretches, one after another from its start, each with something of its own to show. None is the
+   whole strip showing the bar. Each says how many LEDs it has, but for the last, which has all that are left, so a strip whose
+   length changes never has a stretch nobody chose. The names' order is the numbers' own; the store keeps the names. */
+enum { SG_BAR, SG_MORE, SG_STATE, SG_COLOUR, SG_OFF, SG_COUNT };
+static const char *const SG_NAMES[SG_COUNT] = {
+  "bar",      // the whole bar, over this stretch
+  "more",     // the bar again, going on from where the last such stretch left it: with a dark one between, a strip can go round a corner
+  "state",    // the colour of what is showing, steady
+  "colour",   // one colour of its own, at the bar's brightness
+  "off",
+};
+struct Segment { uint16_t leds; uint8_t show; bool reversed; uint32_t colour; };
+static const uint8_t SEG_MAX = 8;
+static Segment segments[SEG_MAX];
+static uint8_t segCount = 0;
+/* What the stretches that are not the bar have to show, kept by whoever draws the bar (render and the like): the state's colour
+   as it goes on the LEDs, and how bright a colour of one's own is. Both nought while the bar is dark. */
+static uint8_t segState[3] = {0, 0, 0};
+static float segLevel = 0;
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
@@ -816,6 +835,14 @@ static void configToJson(JsonDocument &doc) {
   if (stripSettable()) doc["stripLength"] = stripLength;
   else if (isRgb()) doc["split"] = rgbSplit;
   doc["ledOverride"] = ledOverride;
+  JsonArray parts = doc["segments"].to<JsonArray>();
+  for (int k = 0; k < segCount; k++) {
+    JsonObject one = parts.add<JsonObject>();
+    if (k < segCount - 1) one["leds"] = segments[k].leds;   // the last has what is left
+    one["show"] = SG_NAMES[segments[k].show];
+    if (segments[k].reversed) one["reversed"] = true;
+    if (segments[k].show == SG_COLOUR) one["colour"] = colourText(segments[k].colour);
+  }
   doc["cool"]["minutes"] = coolMinutes;
   doc["cool"]["target"] = coolTarget;
   doc["mode"] = MODE_NAMES[mode];
@@ -888,6 +915,24 @@ static const char *applyConfig(JsonVariantConst doc) {
   { int value;
     if (intIn(doc["longStrip"], 301, stripMax(), value)) { stripLength = value; stripLengthGiven = true; }
     if (intIn(doc["longOverride"], 301, stripMax(), value)) ledOverride = value; }
+  /* All of them or none: a list with something wrong in it leaves the ones there were. */
+  if (!doc["segments"].isNull()) {
+    JsonArrayConst list = doc["segments"].as<JsonArrayConst>();
+    if (!doc["segments"].is<JsonArrayConst>() || list.size() > SEG_MAX) return "Segments are a list of 0 to 8";
+    Segment parts[SEG_MAX];
+    uint8_t count = 0;
+    for (JsonVariantConst one : list) {
+      Segment &seg = parts[count++];
+      int value = 0;
+      if (!intIn(one["leds"], 1, STRIP_BYTES / 3, value) && (count < list.size() || !one["leds"].isNull())) return "A segment has at least 1 LED (leds); the last one needs no number, it has the rest";
+      const int show = one["show"].isNull() ? (int)SG_BAR : findName(SG_NAMES, SG_COUNT, one["show"].as<const char *>());
+      if (show < 0) return "A segment shows bar, more, state, colour or off";
+      seg.leds = value; seg.show = show; seg.reversed = one["reversed"] | false; seg.colour = 0xFFFFFF;
+      if (!one["colour"].isNull() && !parseColour(one["colour"].as<const char *>(), seg.colour)) return "A segment's colour is #RRGGBB";
+    }
+    memcpy(segments, parts, count * sizeof parts[0]);
+    segCount = count;
+  }
   if (!doc["split"].isNull()) { rgbSplit = doc["split"].as<bool>(); splitGiven = true; }
   if (!doc["cool"]["minutes"].isNull()) {
     int value;
@@ -1083,6 +1128,7 @@ static void saveConfigNow() {
   if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
   if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
   if (!ledOverride) doc.remove("ledOverride");
+  if (!segCount) doc.remove("segments");
   /* 1.6 and earlier turn a number over 300 away, and with it every setting read after it. They are told 300, so a bar that goes
      back to one keeps its settings; the real number is beside it for this version. */
   if (!doc["stripLength"].isNull() && stripLength > 300) { doc["longStrip"] = stripLength; doc["stripLength"] = 300; }
@@ -2906,9 +2952,36 @@ static void outBegin() {
 /* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched.
    A strip whose length is set is sent a few more LEDs than that, always dark: a strip longer than the length set would otherwise
    leave its last LEDs showing whatever they last caught. A bar told it has fewer than it comes with is sent all of its own. */
+static void outSegments(Adafruit_NeoPixel &s, int n) {
+  int size[SEG_MAX], start[SEG_MAX], whole[SEG_MAX], first[SEG_MAX], at = 0, lead = -1;
+  /* How long each stretch is; and, for the ones that show the bar, how many LEDs that bar is over and where in it they begin. */
+  for (int k = 0; k < segCount; k++) {
+    size[k] = k == segCount - 1 ? n - at : min<int>(segments[k].leds, n - at);
+    at += size[k];
+    start[k] = 0; whole[k] = size[k]; first[k] = k;
+    if (segments[k].show == SG_BAR || (segments[k].show == SG_MORE && lead < 0)) lead = k;
+    else if (segments[k].show == SG_MORE) { first[k] = lead; start[k] = whole[lead]; whole[lead] += size[k]; }
+  }
+  at = 0;
+  for (int k = 0; k < segCount; k++) {
+    const Segment &seg = segments[k];
+    uint8_t wire[3] = {0, 0, 0};
+    if (seg.show == SG_STATE) wireOrder(segState[0], segState[1], segState[2], wire);
+    if (seg.show == SG_COLOUR) wireOrder(((seg.colour >> 16) & 255) * segLevel, ((seg.colour >> 8) & 255) * segLevel, (seg.colour & 255) * segLevel, wire);
+    const int over = whole[first[k]];
+    for (int j = 0; j < size[k]; j++, at++) {
+      if (seg.show == SG_BAR || seg.show == SG_MORE) {
+        const int in = start[k] + (seg.reversed ? size[k] - 1 - j : j), i = over == LED_COUNT ? in : min(LED_COUNT - 1, in * LED_COUNT / over);
+        wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
+      }
+      s.setPixelColor(reversed ? n - 1 - at : at, wire[0], wire[1], wire[2]);
+    }
+  }
+}
 static void outStrip(Adafruit_NeoPixel &s) {
   const int sent = s.numPixels(), n = &s == &strip ? min<int>(litLeds(), sent) : sent;
-  for (int j = 0; j < n; j++) {
+  if (segCount && &s == &strip) outSegments(s, n);
+  else for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
     wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
@@ -2939,6 +3012,14 @@ static void outShow() {
   if (isAura()) outStrip(strip2);
 }
 
+/* The bar and every segment dark. */
+static void outDark() {
+  memset(frame, 0, sizeof frame);
+  memset(segState, 0, sizeof segState);
+  segLevel = 0;
+  outShow();
+}
+
 static void renderProgress() {
   const float lit = barProgress / 100.0f * LED_COUNT;
   const float level = max((schedActive() ? schedLevel : brightness) / 100.0f, 0.5f);
@@ -2950,6 +3031,8 @@ static void renderProgress() {
     const uint8_t r = ((PROGRESS_COLOUR >> 16) & 255) * scale, g = ((PROGRESS_COLOUR >> 8) & 255) * scale, b = (PROGRESS_COLOUR & 255) * scale;
     frame[i][0] = r; frame[i][1] = g; frame[i][2] = b;
   }
+  for (int c = 0; c < 3; c++) segState[c] = ((PROGRESS_COLOUR >> (16 - 8 * c)) & 255) * level;
+  segLevel = level;
   outShow();
 }
 
@@ -3113,6 +3196,10 @@ static void render() {
   /* Another bar's lights, when this one mirrors it; the button's own notice still shows over them. */
   if (mirrorLive() && !(noticeUntil && millis() < noticeUntil)) {
     memcpy(frame, mirrorFrame, sizeof frame);
+    /* Only the other bar's picture comes across, so its brightest LED stands for its colour, and a dark one for all of it dark. */
+    int most = -1;
+    for (int i = 0; i < LED_COUNT; i++) { const int sum = frame[i][0] + frame[i][1] + frame[i][2]; if (sum > most) { most = sum; memcpy(segState, frame[i], sizeof segState); } }
+    segLevel = most > 0 ? (schedActive() ? schedLevel : brightness) / 100.0f : 0;
     outShow();
     mirrorSend();
     return;
@@ -3128,8 +3215,7 @@ static void render() {
   if (!notice) noticeUntil = 0;
   /* Dark with the printer's light: everything but an error, a look being tried and the button's notices. */
   if (lightDarkNow() && state != ST_ERROR && source != SRC_PREVIEW && !notice) {
-    memset(frame, 0, sizeof frame);
-    outShow();
+    outDark();
     mirrorSend();
     return;
   }
@@ -3228,6 +3314,9 @@ static void render() {
     r = r * scale; g = g * scale; b = b * scale;
     frame[i][0] = r; frame[i][1] = g; frame[i][2] = b;
   }
+  const bool out = (dark && !music && !notice) || haOff;
+  segState[0] = out ? 0 : baseR * level; segState[1] = out ? 0 : baseG * level; segState[2] = out ? 0 : baseB * level;
+  segLevel = out ? 0 : (schedActive() ? schedLevel : brightness) / 100.0f;   // the bar's own brightness, whatever a state's look has, so a steady light stays steady
   outShow();
   mirrorSend();
 }
@@ -3442,8 +3531,7 @@ RTC_NOINIT_ATTR static uint32_t fixedSkip;   // survives the restart below, not 
 static bool onTrial = false;
 static void restartForRouterAddress(const char *why) {
   logLine("%s: restarting to take an address from the router", why);
-  memset(frame, 0, sizeof frame);
-  outShow();
+  outDark();
   delay(300);
   ESP.restart();
 }
@@ -3712,8 +3800,7 @@ static void bootOtherSlot() {
   esp_app_desc_t desc;
   if (!otherSlot(part, desc)) return;
   if (esp_ota_set_boot_partition(part) != ESP_OK) return;
-  memset(frame, 0, sizeof frame);
-  outShow();
+  outDark();
   delay(200);
   ESP.restart();
 }
@@ -3991,6 +4078,10 @@ static void handleStatus() {
   doc["strip"]["lit"] = litLeds();
   doc["strip"]["own"] = ownLeds();
   doc["strip"]["max"] = ownLeds() ? stripMax() : 0;
+  if (segCount) {   // what the segments that are not the bar show just now: the state's colour as it is sent, and how bright (0-1) one's own colour is
+    doc["strip"]["state"] = colourText((uint32_t)segState[0] << 16 | segState[1] << 8 | segState[2]);
+    doc["strip"]["level"] = segLevel;
+  }
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
@@ -5187,7 +5278,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"LEDs on the strip, from 1 (Panda Status, Lux, Creator Status, custom)","ledOverride":"your own number of LEDs, from 1, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status, with the most the chip has memory for)","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"LEDs on the strip, from 1 (Panda Status, Lux, Creator Status, custom)","ledOverride":"your own number of LEDs, from 1, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status, with the most the chip has memory for)","segments":"a list of up to 8 of {leds, show, reversed, colour}: the strip in stretches from its start, the last with all the LEDs left. show is bar (the whole bar), more (the bar, going on from the last such stretch), state (the colour of what is showing), colour (your own, #RRGGBB) or off. An empty list: the whole strip is one bar","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -5500,8 +5591,7 @@ static void handleSlot() {
   sendResult(true, "Restarting into the other slot");
   delay(500);
   /* Not bootOtherSlot(): that sets the boot slot again, and a second write lands on the boot record's other entry, the one for the slot being left. With both entries on the new slot a failed trial there "went back" to itself first, and the slot left behind had lost its good mark (0.7.12). */
-  memset(frame, 0, sizeof frame);
-  outShow();
+  outDark();
   delay(200);
   ESP.restart();
 }
@@ -5521,8 +5611,7 @@ static void handleFactory() {
   if (kind < LS_COUNT) prefs.putUChar("bdstrip", kind);
   if (power != NO_PIN) prefs.putUChar("bdpower", power);
   /* Dark first: the owner's own number of LEDs goes with the settings, and any past the bar's own would stay lit as they were. */
-  memset(frame, 0, sizeof frame);
-  outShow();
+  outDark();
   sendResult(true, "Settings cleared. Restarting.");
   delay(500);
   ESP.restart();
@@ -5565,8 +5654,7 @@ static void handleBoard() {
       return sendResult(false, "This bar has a microphone chip, which a Panda RGB Controller does not have, so it is not one. Its pins would drive that chip's lines.");
     }
   }
-  memset(frame, 0, sizeof frame);
-  outShow();   // dark on the pins it has been using, before they stop being the lights
+  outDark();   // dark on the pins it has been using, before they stop being the lights
   /* The two settings whose starting value depends on the board follow it, unless the owner has moved them. From a
      known board that is told by the value: one still at that board's starting value was never chosen. From an unknown
      one there is no such value to compare with, and what the store holds is what this bar ran with on the firmware it
@@ -5577,12 +5665,14 @@ static void handleBoard() {
   const bool lengthAsBuilt = isOwn() ? to != BD_OWN : known ? stripLength == (isLux() ? 16 : 25) : !stripLengthGiven;
   const uint8_t wasBoard = myBoard;
   const uint16_t wasLength = stripLength, wasOverride = ledOverride;
+  const uint8_t wasCount = segCount;
   char wasOrder[sizeof order];
   strcpy(wasOrder, order);
   myBoard = to;   // nothing draws between here and the restart: this is the loop's own task
   if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
   if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
   if (leds) { stripLength = leds; ledOverride = 0; }
+  if (to != wasBoard) segCount = 0;   // the stretches were of the other board's strip
   /* Four bytes a LED hold fewer than three do: a number kept from before is brought within what the new strip may have. */
   const uint16_t room = STRIP_BYTES / (to == BD_LUX || (to == BD_OWN && STRIPS[kind].white != WHITE_NONE) ? 4 : 3) - STRIP_SPARE;
   stripLength = min(stripLength, room);
@@ -5593,7 +5683,7 @@ static void handleBoard() {
   saveConfig();
   /* The settings first, as they need the most room, then the board: anything the store has no room for leaves the bar as it was. */
   if (((leds || reorder) && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind, power < 0 ? NO_PIN : power)) || !boardSave(to, HOW_OWNER)) {
-    myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; strcpy(order, wasOrder);
+    myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; segCount = wasCount; strcpy(order, wasOrder);
     if (isOwn()) ownSave(ownPin, ownKind, ownPower);
     saveConfig();
     return sendResult(false, "That could not be saved: the settings store is full");
@@ -7644,6 +7734,18 @@ static void simLights() {
     ledOverride = 8; simShow("set to 8 LEDs");
     reversed = true; simShow("set to 8 LEDs, reversed"); reversed = false;
     ledOverride = 0; simShow("back to its own number");
+    /* Segments: 16 LEDs is the shortest strip, so these fit all of them. */
+    segState[0] = 7; segState[1] = 8; segState[2] = 9; segLevel = 0.5f;
+    segments[0] = {5, SG_BAR, false, 0}; segments[1] = {5, SG_BAR, true, 0};
+    segCount = 2; simShow("two bars, the second reversed");
+    segments[1] = {3, SG_OFF, false, 0}; segments[2] = {0, SG_MORE, false, 0};
+    segCount = 3; simShow("round a corner");
+    reversed = true; simShow("round a corner, reversed"); reversed = false;
+    segments[0] = {4, SG_COLOUR, false, 0x204060}; segments[1] = {6, SG_STATE, false, 0}; segments[2] = {2, SG_MORE, true, 0}; segments[3] = {0, SG_BAR, false, 0};
+    segCount = 4; simShow("a colour, the state, two bars");
+    segments[0] = {500, SG_BAR, false, 0}; segments[1] = {5, SG_COLOUR, false, 0x204060};
+    segCount = 2; simShow("a segment past the end");
+    segCount = 0; simShow("one bar again");
   }
   if (isRgb()) {
     rgbSplit = true; simShow("split in two");
