@@ -40,6 +40,8 @@ also runs on [your own ESP32-C3 board](#boards) with a light strip.
 
 From then on it updates itself: **Firmware → Check for updates → Install**.
 
+**Can't see a setting named here?** The page starts in *Simple*. The switch to *Advanced* is at the top of *Settings*, and shows the rest.
+
 <p align="center"><img src="docs/setup.webp" alt="The first set-up on a phone: board, Wi-Fi, printer and lights" width="100%"></p>
 <p align="center"><sub>The first set-up: board, Wi-Fi, printer and lights.</sub></p>
 
@@ -97,6 +99,9 @@ Number of LEDs*. It is there on every board but the RGB Controller. A long
 strip needs its own power: the original Panda Status takes 5V strips and gives them
 about 1.5A at most.
 
+**A strip in parts?** *LED options → Segments* splits it: the same bar up both sides of a
+printer, a bar that goes round a corner, or a stretch in a steady colour of its own.
+
 **Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
 addressable LEDs: WS2812, WS2813, WS2815, WS2811, SK6812, WS2814 or COB, at 5V, 12V
 or 24V, with or without white LEDs (which stay off for now).
@@ -104,13 +109,14 @@ or 24V, with or without white LEDs (which stay off for now).
 1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
    **A board that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
 2. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
-3. Choose *My own board*, then the pin the strip's data wire goes to, the strip type and how many LEDs it has.
+3. Choose *My own board*, then the pin the strip's data wire goes to, the strip type and how many LEDs it has. If the board switches the strip's power through a relay, set that pin too.
 
 The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
 for, and its own power if it is long. On a bare board, a 12V or 24V supply goes to the
 strip only, with the grounds joined: more than 5V kills the board. Where one chip lights
-several LEDs (WS2811, WS2814, COB), count the sections between the cut marks. After that it updates from its own page like
-any bar. Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
+several LEDs (WS2811, WS2814, COB), count the sections between the cut marks. If the
+strip flickers on a bare board, its data wire needs a 5V level shifter. After that the
+board updates from its own page like any bar. Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.
@@ -135,7 +141,9 @@ those bars. Or download the `panda-state` file and install it with
 <summary><b>📸 Page tour</b></summary>
 <br>
 
-The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmware and Home Assistant. Every section below folds away, and a closed one still says how things are.
+The bar's lights come first, live, with its brightness and what it follows under them, then four tiles for the printer, Wi-Fi, firmware and Home Assistant. Every section below folds away, and a closed one still says how things are.
+
+**Simple or Advanced.** Simple shows what most people need, and anything you have switched on. Advanced shows every setting. The small *i* beside a setting says what it does.
 
 **What each state looks like.** Start from a ready-made look, then change any state: its colours, effect, speed, brightness and how long it is shown. Switch one off and the bar skips it. Once you scroll down, a slim copy of the bar stays at the top, so you see every change as you make it.
 
@@ -168,6 +176,8 @@ The bar's lights come first, live, then four tiles for the printer, Wi-Fi, firmw
 - **Music mode**: eight styles, from a meter to ripples and sparkles, in your own
   colours, all the time or only between prints. Linked bars share the sound out:
   each follows its own part, from the bass on the first to the highs on the last.
+- **Segments**: a strip split into up to eight parts, each with the whole bar, the bar
+  carried on, the state's colour or a colour of your own.
 - **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
   printer's chamber light is off, if you turn that on.
 - **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning
