@@ -216,7 +216,7 @@ firmware* under *Firmware*), and you can put it back any time.
 </details>
 
 <details>
-<summary><b>🛟 Safety</b></summary>
+<summary><b>🛟 If something goes wrong</b></summary>
 <br>
 
 - **Two slots and a trial.** A new version that crashes, or isn't on Wi-Fi
