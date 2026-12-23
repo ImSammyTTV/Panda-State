@@ -1,5 +1,5 @@
-ac365df2f00a67485a4761fa3adf2463bbed2e4b0a2311a7afd3cd9fd9419814  panda-state-1.5.3.bin
-ac365df2f00a67485a4761fa3adf2463bbed2e4b0a2311a7afd3cd9fd9419814  panda-p2-custom-1.5.3.bin
-ac365df2f00a67485a4761fa3adf2463bbed2e4b0a2311a7afd3cd9fd9419814  panda-status-custom-1.5.3.bin
-ac365df2f00a67485a4761fa3adf2463bbed2e4b0a2311a7afd3cd9fd9419814  panda-lux-custom-1.5.3.bin
-ac365df2f00a67485a4761fa3adf2463bbed2e4b0a2311a7afd3cd9fd9419814  panda-rgb-custom-1.5.3.bin
+97efb54a97bc55a0d69c90d4b826c62a053cee35ec74bc1f4161ec0dd1905cbf  panda-state-1.5.4.bin
+97efb54a97bc55a0d69c90d4b826c62a053cee35ec74bc1f4161ec0dd1905cbf  panda-p2-custom-1.5.4.bin
+97efb54a97bc55a0d69c90d4b826c62a053cee35ec74bc1f4161ec0dd1905cbf  panda-status-custom-1.5.4.bin
+97efb54a97bc55a0d69c90d4b826c62a053cee35ec74bc1f4161ec0dd1905cbf  panda-lux-custom-1.5.4.bin
+97efb54a97bc55a0d69c90d4b826c62a053cee35ec74bc1f4161ec0dd1905cbf  panda-rgb-custom-1.5.4.bin

@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.5.3"
+#define FW_VERSION "1.5.4"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -192,7 +192,7 @@ static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 static const uint16_t STRIP_MAX = 300;
 static const uint16_t STRIP_SPARE = 6;   // dark LEDs sent past a set length (see outStrip)
 static uint16_t stripLength = 25;
-/* The owner's own number of LEDs, on any board with a strip (1.5.3): 0 is the number the board comes with, or the length set for
+/* The owner's own number of LEDs, on any board with a strip (1.5.4): 0 is the number the board comes with, or the length set for
    a strip that is plugged in. Kept apart from stripLength, which a bar's store may hold from a time it was set as another board. */
 static uint16_t ledOverride = 0;
 /* How many LEDs the board has when nobody has said otherwise. None on the RGB Controller, whose channels are not LEDs one by one. */

@@ -1,7 +1,7 @@
 """compare.py, run in the folder holding one-<board>.lights for each board and one-unknown.lights (lights.py makes them,
 or host.py all but the last). Checks each against what the picture should come out as, worked out here on its own, and
 the P2's and the RGB Controller's against reference/: what the per-board builds of 0.7.32 asked of the drivers, captured
-the same way. (The other two builds of then sent a set length without the dark LEDs past it that 1.5.3 adds.)"""
+the same way. (The other two builds of then sent a set length without the dark LEDs past it that 1.5.4 adds.)"""
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 P = [(10 + i, 100 + i, 200 + i) for i in range(25)]
