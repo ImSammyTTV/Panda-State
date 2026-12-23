@@ -15,9 +15,9 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0e14'/%3E%3Crect x='6' y='23' width='52' height='18' rx='9' fill='%23171c26' stroke='%23ffffff' stroke-opacity='.14' stroke-width='1.5'/%3E%3Crect x='9' y='28' width='7.6' height='8' rx='2.5' fill='%23ff6a00'/%3E%3Crect x='18.6' y='28' width='7.6' height='8' rx='2.5' fill='%23ffd60a'/%3E%3Crect x='28.2' y='28' width='7.6' height='8' rx='2.5' fill='%2334c759'/%3E%3Crect x='37.8' y='28' width='7.6' height='8' rx='2.5' fill='%2300a8ff'/%3E%3Crect x='47.4' y='28' width='7.6' height='8' rx='2.5' fill='%23bf5af2'/%3E%3C/svg%3E">
 <style>
 /* Two themes from one set of tokens. --ink is the colour every translucent fill is made from (white on dark, black on light), so a fill keeps its weight in both. Auto follows the device; the switch in the header pins one, per browser. */
-:root{--bg:#08090C;--card:#0E1015;--line:#1E222B;--text:#F2F4F8;--t2:#A9B2C1;--t3:#7D8696;--c:#009dff;--ct:var(--c);--ink:255,255,255;--cardA:#0E1015;--cardB:#0E1015;--tint:0%;--off:#1A1D25;--panel:rgba(0,0,0,.18);--scheme:dark}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}}
-:root[data-theme=light]{--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}
+:root{--warn:#FFC83D;--bg:#08090C;--card:#0E1015;--line:#1E222B;--text:#F2F4F8;--t2:#A9B2C1;--t3:#7D8696;--c:#009dff;--ct:var(--c);--ink:255,255,255;--cardA:#0E1015;--cardB:#0E1015;--tint:0%;--off:#1A1D25;--panel:rgba(0,0,0,.18);--scheme:dark}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--warn:#8a6100;--scheme:light}}
+:root[data-theme=light]{--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--warn:#8a6100;--scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:860px;margin:0 auto;padding:22px 16px 60px;display:flex;flex-direction:column;gap:16px}
 .card{position:relative;overflow:hidden;border-radius:28px;padding:22px 24px;border:1px solid color-mix(in srgb,var(--c) 18%,var(--line));
@@ -63,7 +63,7 @@ select option{background:var(--card);color:var(--text)}
 .ddo svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .ddn{padding:10px;font-size:13px;color:var(--t3)}
 input[type=file]{padding:6px 10px;height:auto}
-input[type=range]{width:100%;accent-color:var(--c)}
+input[type=range]{width:100%;accent-color:var(--ct)}
 button{height:34px;padding:0 14px;border-radius:999px;border:0;background:rgba(var(--ink),.09);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 button:hover{background:rgba(var(--ink),.17)}button.go{background:var(--text);color:var(--bg)}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.line label{font-size:13px;color:var(--t2)}
@@ -457,7 +457,7 @@ body .su .glow{display:block;position:fixed}
 body.insu{overflow:hidden}
 .sutop{position:relative;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}.sutop>b{font-size:16px;font-weight:650}.sutop .sufirst{margin-left:auto;font-size:13px;color:var(--t2)}
 .sucard{position:relative;max-width:560px;margin:30px auto 0;padding:30px;border-radius:28px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}
-.suprog{display:flex;gap:6px}.suprog i{flex:1;height:4px;border-radius:2px;background:var(--line)}.suprog i.on{background:var(--c)}
+.suprog{display:flex;gap:6px}.suprog i{flex:1;height:4px;border-radius:2px;background:var(--line)}.suprog i.on{background:var(--ct)}
 .sustep{font-size:12px;font-weight:600;color:var(--t2)}
 .sucard h1{margin:14px 0 0;font-size:32px;line-height:1.12;font-weight:650;letter-spacing:-.02em}
 .susub{margin:0 0 6px;font-size:15px;line-height:1.45;color:var(--t2)}
@@ -471,13 +471,13 @@ body.insu{overflow:hidden}
 .sucard .msg:empty{display:none}
 .suopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
 .suopt{min-height:60px;padding:9px 16px;border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:14px;cursor:pointer}
-.suopt.sel{border-color:var(--c)}.suopts:not(.one)>.suopt:last-child:nth-child(odd){grid-column:1/-1}
-.su input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:22px;height:22px;margin:0;border-radius:50%;border:2px solid var(--t3);background:none;display:grid;place-content:center;cursor:pointer}.su input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);transform:scale(0);transition:transform .12s}.su input[type=radio]:checked{border-color:var(--c)}.su input[type=radio]:checked::before{transform:scale(1)}.surad:has(input:checked){background:rgba(var(--ink),.05)}.sulist>.surad:first-child{border-radius:17px 17px 0 0}.sulist>.surad:last-child{border-radius:0 0 17px 17px}.sulist>.surad:only-child{border-radius:17px}
+.suopt.sel{border-color:var(--ct)}.suopts:not(.one)>.suopt:last-child:nth-child(odd){grid-column:1/-1}
+.su input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:22px;height:22px;margin:0;border-radius:50%;border:2px solid var(--t3);background:none;display:grid;place-content:center;cursor:pointer}.su input[type=radio]::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ct);transform:scale(0);transition:transform .12s}.su input[type=radio]:checked{border-color:var(--ct)}.su input[type=radio]:checked::before{transform:scale(1)}.surad:has(input:checked){background:rgba(var(--ink),.05)}.sulist>.surad:first-child{border-radius:17px 17px 0 0}.sulist>.surad:last-child{border-radius:0 0 17px 17px}.sulist>.surad:only-child{border-radius:17px}
 .sn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.sn b{font-size:15px;font-weight:600}.sn>span{font-size:13px;color:var(--t2)}
 .suwarn{margin-top:6px;padding:16px;border-radius:18px;background:rgba(255,200,61,.08);border:1px solid rgba(255,200,61,.5);display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px}
 .suic{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}.suic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .suwarn .suic{background:rgba(255,200,61,.16);color:#FFC83D}
-.suwt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:3px}.suwt em{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:#FFC83D}.suwt b{font-size:16px;font-weight:650}.suwt>span{font-size:13px;line-height:1.4;color:var(--t2)}
+.suwt{flex:1 1 170px;min-width:0;display:flex;flex-direction:column;gap:3px}.suwt em{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--warn,#FFC83D)}.suwt b{font-size:16px;font-weight:650}.suwt>span{font-size:13px;line-height:1.4;color:var(--t2)}
 .suwarn .suwt{flex:1 1 0;min-width:0}.suwarn button{flex:1 1 100%;height:46px;border-radius:14px;border:0;background:#FFC83D;color:#08090C;font-size:15px;font-weight:650}
 .sulist{border-radius:18px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column}.sulist>*+*{border-top:1px solid var(--line)}
 .suok{padding:16px;display:flex;align-items:center;gap:14px}.suok .suic,.sugood .suic{background:rgba(53,208,127,.14);color:#35D07F}
@@ -487,6 +487,7 @@ body.insu{overflow:hidden}
 .sunone{padding:16px;font-size:14px;color:var(--t2)}
 .sufld{display:flex;flex-direction:column;gap:6px;min-width:0}.sufld>span{font-size:13px;font-weight:600;color:var(--t2)}
 .sucard .sufld input,.sucard .sufld select{width:100%;height:46px;border-radius:14px;padding:0 14px;font-size:15px}
+.suownt{padding:12px 16px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.suownt p{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}.suownt p+p{margin-top:6px}
 .sugrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.sugrid.port{grid-template-columns:110px minmax(0,1fr)}
 .suseg{display:flex;gap:6px;padding:5px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
 .suseg button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--t2);font-size:14px;font-weight:600}.suseg button.on{background:var(--text);color:var(--bg)}
@@ -494,11 +495,11 @@ body.insu{overflow:hidden}
 .sugood.bad{background:rgba(255,90,90,.08);border-color:rgba(255,90,90,.45)}.sugood.bad .suic{background:rgba(255,90,90,.14);color:#FF6B6B}
 .sustrip{padding:12px;border-radius:20px;background:var(--bg);border:1px solid var(--line);display:flex;gap:4px}.sustrip i{flex:1 1 0;height:26px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor;transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
 .sulooks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
+.sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--ct)}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
 .sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
-.su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--ct)}
-.suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--ct);color:var(--ct)}
+.suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(var(--ink),.16)}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
 .suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes .tbox::after{right:8px}.su .sutimes .tbox{height:32px;width:auto;padding:0 28px 0 9px;border-radius:10px;font-size:13px}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
 @media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
@@ -691,7 +692,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
     <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds" id="k2ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option><option value="own" hidden>Your own number</option></select></div>
-    <div class="srow2" id="ledrow" hidden><span class="nm"><b>Number of LEDs</b><span class="ds" id="ledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" id="ledless" aria-label="One fewer">−</button><input id="ledn" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of LEDs, 1 to 300"><button type="button" id="ledmore" aria-label="One more">+</button></span></div>
+    <div class="srow2" id="ledrow" hidden><span class="nm"><b id="ledb">Number of LEDs</b><span class="ds" id="ledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" id="ledless" aria-label="One fewer">−</button><input id="ledn" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Number of LEDs"><button type="button" id="ledmore" aria-label="One more">+</button></span></div>
     <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="ledmsg" role="status"></div>
@@ -819,8 +820,8 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option><option value="custom">My own board (ESP32-C3)</option></select><button id="boardsave">Set</button></span></div>
     <div class="grp" id="ownrows" hidden>
     <div class="srow2"><span class="nm"><b>Data pin</b><span class="ds">The pin the strip's data wire goes to.</span></span><select id="ownpin" aria-label="Data pin"><option value="0">GPIO 0</option><option value="1">GPIO 1</option><option value="2">GPIO 2</option><option value="3">GPIO 3</option><option value="4">GPIO 4</option><option value="5">GPIO 5</option><option value="6">GPIO 6</option><option value="7">GPIO 7</option><option value="8">GPIO 8</option><option value="10">GPIO 10</option><option value="20">GPIO 20</option><option value="21">GPIO 21</option></select></div>
-    <div class="srow2" id="ownledrow"><span class="nm"><b>Number of LEDs</b><span class="ds">1 to 300. You can change it later under LED options.</span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" data-step="-1" aria-label="One fewer">−</button><input id="ownleds" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of LEDs, 1 to 300"><button type="button" data-step="1" aria-label="One more">+</button></span></div>
-    <label class="srow2"><span class="nm"><b>LEDs with a white channel</b><span class="ds">For RGBW strips. On the wrong setting the colours come out jumbled.</span></span><span class="swt"><input type="checkbox" id="ownwhite" role="switch"><i></i></span></label>
+    <div class="srow2 stack"><span class="nm"><b>Strip type</b><span class="ds" id="owntip"></span></span><select id="ownstrip" aria-label="Strip type"></select></div>
+    <div class="srow2" id="ownledrow"><span class="nm"><b id="ownledb">Number of LEDs</b><span class="ds" id="ownledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" data-step="-1" aria-label="One fewer">−</button><input id="ownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Number of LEDs"><button type="button" data-step="1" aria-label="One more">+</button></span></div>
     </div>
   </div>
   <div class="msg" id="boardmsg" role="status"></div>
@@ -1591,14 +1592,13 @@ function suBoard(s){
   suSet(s.board?'Is this your board?':'Which board is this?',
     s.board?(s.boardHow==='owner'?'This is what you chose. ':'The bar worked this out from the firmware it replaced. ')+'Check it matches what you have, so the right lights are driven.':(s.otherSlot&&s.otherSlot.project?'The bar could not tell from the firmware it replaced.':'Nothing on the bar says which board it is.')+' Pick the one you have, so the right lights are driven.',
     '<div class="suopts">'+Object.entries(SUBOARDS).map(([k,[nm,d]])=>'<label class="suopt'+(k===pick?' sel':'')+'"><input type="radio" name="suboard" value="'+k+'"'+(k===pick?' checked':'')+'><span class="sn"><b>'+nm+'</b><span>'+d+'</span></span></label>').join('')+'</div>'
-    +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label></div>'
-      +'<div class="suopts one"><label class="suopt"><span class="sn"><b>LEDs with a white channel</b><span>For RGBW strips</span></span><span class="swt"><input type="checkbox" id="suownwhite" role="switch"><i></i></span></label></div>':'')
+    +(pick==='custom'?'<div class="sugrid"><label class="sufld"><span>Data pin</span><select id="suownpin">'+$('ownpin').innerHTML+'</select></label><label class="sufld"><span>Strip type</span><select id="suownstrip">'+STRIP_OPTS+'</select></label></div>'
+      +'<label class="sufld"><span id="suownledb">Number of LEDs</span><input id="suownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off"></label><div class="suownt"><p id="suowntip"></p><p id="suownledds"></p></div>':'')
     +(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours?'<div class="suwarn"><span class="suic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></span><span class="suwt"><em>BEFORE YOUR FIRST UPDATE</em><b>Save the '+(plainName(s.otherSlot)?'firmware it had before':'stock firmware')+'</b><span>It is still on the bar, but the first update writes over it. Save a copy now and you can always go back.</span></span><button id="susave">Save a copy</button></div>':''),
     pick==='custom'?'The data pin is the GPIO number the strip\u2019s data wire goes to.':'Not sure? The name is printed on the board itself.','',pick&&(pick!==s.board||pick==='custom')?'Set and restart':'Yes, that is it');
   for(const r of document.getElementsByName('suboard'))r.onchange=()=>{SU.board=r.value;suBoard(last||s);const c=document.querySelector('[name=suboard]:checked');if(c)c.focus({preventScroll:true});};
-  if(pick==='custom'){const o=s.own||{pin:2},btn=()=>{const w=ownRead('suown');$('sunext').textContent=ownSame(last||s,w)?'Yes, that is it':'Set and restart';};
-    $('suownpin').value=o.pin;$('suownwhite').checked=!!o.rgbw;$('suownleds').value=s.board==='custom'&&s.strip?s.strip.lit:30;
-    $('suownpin').onchange=$('suownwhite').onchange=$('suownleds').oninput=btn;btn();}
+  if(pick==='custom'){const btn=()=>{const w=ownRead('suown');ownTips('suown');$('sunext').textContent=ownSame(last||s,w)?'Yes, that is it':'Set and restart';};
+    ownPut('suown',s);$('suownpin').onchange=$('suownstrip').onchange=$('suownleds').oninput=btn;btn();}
   if($('susave'))$('susave').onclick=()=>{location.href='/api/otherslot.bin';};
   $('sunext').onclick=async()=>{
     if(!pick){$('sumsg').textContent='Pick the board you have.';return;}
@@ -1831,6 +1831,9 @@ $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
 /* How many LEDs, on every bar with a strip. A strip that is plugged in has no number of its own, so there the number is its length; the others come with one, and the owner's own is kept beside it (0: none). */
+/* The most the chip has memory for, and how often a long strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see. */
+const ledMax=()=>last&&last.strip&&last.strip.max||8000;
+const ledPace=(n,s)=>{const four=s.board==='lux'||(s.own&&s.own.rgbw),t=(n+6)*(four?40:30)/1000,f=Math.round(1000/Math.max(25,t+Math.max(15,t/2)));return f<30?' At this length it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
 let ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
 function paintLeds(s){
   const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux'||s.board==='custom';
@@ -1838,13 +1841,14 @@ function paintLeds(s){
   const none=k2&&c.stripLength===25,mine=!!c.ledOverride&&(none||g.lit!==g.own);ledK2=none;
   if(!g.own||ledTm||ledOut||Date.now()-ledAt<700)return;   // a number being set here is not written over by the one before it
   if(document.activeElement!==$('ledn'))$('ledn').value=g.lit;
-  $('ledds').textContent=ledPlug?(s.board==='status'?'Up to 300, 5V strips only. Past about 1.5A, a strip needs its own power.':'However many your strip has, up to 300. A long one needs its own power.'):none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.'+(g.lit>g.own?' Extra LEDs may need their own power.':''):'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.';
+  const own=s.board==='custom'&&s.own&&STRIPS[s.own.strip];$('ledb').textContent=own&&own.chips?'Number of sections':'Number of LEDs';
+  $('ledds').textContent=(own?(own.chips||'However many your strip has.'):ledPlug?(s.board==='status'?'5V strips only. Past about 1.5A, a strip needs its own power.':'However many your strip has. A long one needs its own power.'):none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.'+(g.lit>g.own?' Extra LEDs may need their own power.':''):'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.')+ledPace(g.lit,s);
   if(k2){$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
     if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
 }
-async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+(n===1?' LED':' LEDs'):(r.message||'Not saved');if(r.ok&&last&&last.board==='custom')$('ownleds').value=n;}
+async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+($('ledb').textContent==='Number of sections'?n===1?' section':' sections':n===1?' LED':' LEDs'):(r.message||'Not saved');if(r.ok&&last&&last.board==='custom')$('ownleds').value=n;}
 /* Typed, it is saved at once; stepped, once the steps stop for a moment, so a held key or quick clicks send one change and not one each. */
-function setLeds(n,wait){n=Math.max(1,Math.min(300,n));$('ledn').value=n;const change=ledPlug?{stripLength:n,ledOverride:0}:{ledOverride:n===ledOwn&&!ledK2?0:n};
+function setLeds(n,wait){n=Math.max(1,Math.min(ledMax(),n));$('ledn').value=n;const change=ledPlug?{stripLength:n,ledOverride:0}:{ledOverride:n===ledOwn&&!ledK2?0:n};
   clearTimeout(ledTm);if(wait)ledTm=setTimeout(()=>saveLeds(change,n),wait);else saveLeds(change,n);}
 const ledStep=d=>setLeds((parseInt($('ledn').value,10)||(last&&last.strip?last.strip.lit:ledOwn))+d,400);
 $('ledless').onclick=()=>ledStep(-1);$('ledmore').onclick=()=>ledStep(1);
@@ -1873,19 +1877,33 @@ $('wifi').onclick=async()=>{const v=$('ssid').value;
     $('wifimsg').textContent='The bar can\u2019t see a network called "'+v+'".'+(like?' Did you mean "'+like.ssid+'"?':' Network names must match exactly.')+' Press Save and join again to use it anyway.';return;}
   wifiWarned='';const r=await post('/api/wifi',{ssid:v,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)tryAt=Date.now();};
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
-/* Your own board: its pin, its LEDs and whether they have a white channel, the same three under Firmware and in the first set-up (p: the ids' start). */
-function ownFill(s){const o=s.own||{pin:2,rgbw:false};$('ownpin').value=o.pin;$('ownwhite').checked=!!o.rgbw;$('ownleds').value=s.board==='custom'&&s.strip?s.strip.lit:30;$('ownrows').hidden=$('boardsel').value!=='custom';}
-function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,rgbw:$(p+'white').checked,leds:/^\d+$/.test(n)?+n:0};if(w.leds<1||w.leds>300)w.bad='Type how many LEDs the strip has, 1 to 300.';return w;}
-const ownBody=w=>({board:'custom',pin:w.pin,rgbw:w.rgbw,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&!!s.own.rgbw===w.rgbw&&s.strip.lit===w.leds;
+/* The kinds of strip an own board may have, by the name on the box (the firmware's STRIPS). The voltage is for the wiring, not
+   the firmware. chips: one chip lights a whole section of the strip at once, so it is the sections that are counted. */
+const HV=v=>'Needs its own '+v+' supply. On a bare board, join only the grounds: more than 5V kills it. A controller made for '+v+' handles this itself.';
+const STRIPS={ws2812:{n:'WS2812, WS2813 or SK6812 (5V)',tip:'The usual kind. A long one needs its own 5V supply, with the grounds joined.'},
+  ws2815:{n:'WS2815 (12V)',hv:1,tip:HV('12V')},
+  ws2811:{n:'WS2811 (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
+  cob:{n:'COB or FCOB, RGB (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs: each has dozens.'},
+  sk6812w:{n:'SK6812 RGBW (5V)',white:1,tip:'Has white LEDs too. A long one needs its own 5V supply, with the grounds joined.'},
+  ws2814:{n:'WS2814 RGBW (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
+  ws2814l:{n:'WS2814 RGBW, white last (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'}};
+const STRIP_OPTS=Object.entries(STRIPS).map(([k,x])=>'<option value="'+k+'">'+x.n+'</option>').join('');$('ownstrip').innerHTML=STRIP_OPTS;
+/* Your own board: its pin, its kind of strip and how many LEDs, the same three under Firmware and in the first set-up (p: the ids' start). */
+function ownTips(p){const x=STRIPS[$(p+'strip').value]||STRIPS.ws2812;$(p+'tip').textContent=x.tip;$(p+'ledb').textContent=x.chips?'Number of sections':'Number of LEDs';$(p+'ledds').textContent=x.chips||'You can change the number later under LED options.';}
+function ownPut(p,s){const o=s.own||{pin:2};$(p+'pin').value=o.pin;$(p+'strip').value=STRIPS[o.strip]?o.strip:o.rgbw?'sk6812w':'ws2812';$(p+'leds').value=s.board==='custom'&&s.strip?s.strip.lit:30;ownTips(p);}
+function ownFill(s){ownPut('own',s);$('ownrows').hidden=$('boardsel').value!=='custom';}
+function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,strip:$(p+'strip').value,leds:/^\d+$/.test(n)?+n:0};const most=STRIPS[w.strip].white?6138:8186;if(w.leds<1)w.bad='Type how many '+(STRIPS[w.strip].chips?'sections':'LEDs')+' the strip has.';else if(w.leds>most)w.bad='That is more than the chip has memory for: '+most+' at most.';return w;}
+const ownBody=w=>({board:'custom',pin:w.pin,strip:w.strip,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&s.own.strip===w.strip&&s.strip.lit===w.leds;
+$('ownstrip').onchange=()=>ownTips('own');
 $('boardsel').onchange=()=>{$('ownrows').hidden=$('boardsel').value!=='custom';};
-for(const b of $('ownledrow').querySelectorAll('[data-step]'))b.onclick=()=>{$('ownleds').value=Math.max(1,Math.min(300,(parseInt($('ownleds').value,10)||0)+ +b.dataset.step));};
+for(const b of $('ownledrow').querySelectorAll('[data-step]'))b.onclick=()=>{$('ownleds').value=Math.max(1,Math.min(9999,(parseInt($('ownleds').value,10)||0)+ +b.dataset.step));};
 $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
   const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
     popstatus:'a strip of 27 LEDs, and the microphone for Music mode.',aura:'60 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',auramini:'42 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',creator:'a strip of 24, 29 or 34 LEDs, whichever K2 it fits, and the microphone for Music mode.'};
   const was=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'',cur=!was?'':last.board==='custom'?'This bar is set as your own board. ':'This bar is set as a '+was+'. ';
   if(v==='custom'){const w=ownRead('own');if(w.bad){$('boardmsg').textContent=w.bad;$('ownleds').focus();return;}
     if(last&&ownSame(last,w)){$('boardmsg').textContent='It is set like that already.';return;}
-    ask({title:'Restart as your own board?',sub:cur+'It then drives '+w.leds+(w.leds===1?' LED':' LEDs')+' on GPIO '+w.pin+'. Check the pin first: if something else is wired to it, that gets the signal instead.',ok:'Set and restart',warn:true,
+    ask({title:'Restart as your own board?',sub:cur+'It then drives a '+STRIPS[w.strip].n+' strip on GPIO '+w.pin+'. Check the pin first: if something else is wired to it, that gets the signal instead.'+(STRIPS[w.strip].hv?' On a bare board, check too that the strip\u2019s supply does not reach it.':''),ok:'Set and restart',warn:true,
       act:async()=>{const r=await post('/api/board',ownBody(w));if(!r.ok)throw new Error(r.message||'Not saved');$('boardmsg').textContent=r.message||'';boardShown=null;}});return;}
   if(last&&v===last.board){$('boardmsg').textContent='This bar is already set as a '+name+'.';return;}
   ask({title:'Restart as a '+name+'?',sub:cur+'As a '+name+' it drives '+WHAT[v]+' Change it only if the lights do not work as they are: on the wrong board they stay dark or misbehave until you set it back here.',ok:'Set and restart',warn:true,
@@ -2051,6 +2069,7 @@ async function tickOnce(){
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
   paintLeds(s);
+  if(Date.now()-busy>3000&&document.activeElement!==$('order'))$('order').value=s.config.order||'GRB';   // a new kind of strip brings its own
   {const g=s.strip||{lit:0,own:0};$('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&s.config.stripLength===25&&!s.config.ledOverride?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'')+(s.board==='creator'||g.lit!==g.own?', '+g.lit+' LEDs':'');}
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}

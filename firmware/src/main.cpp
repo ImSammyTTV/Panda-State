@@ -69,7 +69,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.7.0"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -184,9 +184,38 @@ static void handleBarName();
 
 /* Measured, not assumed. GPIO 5 is the strip on both the P2 and the original Panda Status. */
 static const uint8_t LED_PIN = 5;
-/* The owner's own board: the pin its strip is on, and whether each LED has a white channel too (four bytes a LED, as the Lux's). */
-static uint8_t ownPin = LED_PIN;
-static bool ownWhite = false;
+/* The owner's own board: the pin its strip is on, and what kind of strip it is (1.7). The kinds all take the same signal; they
+   differ in the order their colours come in, and in whether each has a white channel too (four bytes a LED, as the Lux's) and
+   which end of the four it is on. A strip's voltage is no matter to the firmware, only to who wires it, so the page says that.
+   The numbers are kept in the settings store: a new kind goes on the end. */
+enum { LS_WS2812, LS_WS2815, LS_WS2811, LS_COB, LS_SK6812W, LS_WS2814, LS_WS2814L, LS_COUNT };
+enum { WHITE_NONE, WHITE_LAST, WHITE_FIRST };
+struct StripKind {
+  const char *id;      // in the API and on the page
+  const char *name;    // in the log
+  const char *order;   // the colour order it starts with
+  uint8_t white;
+};
+/* From the makers' datasheets, and for the ones whose LEDs are wired to a chip of their own (WS2811 and on), from what is sold:
+   there the maker of the strip decides which colour goes on which output, so the order is only where to start. Most WS2814 take
+   white first; an early one, and the Lux's, last. */
+static const StripKind STRIPS[LS_COUNT] = {
+  {"ws2812", "WS2812, WS2813 or SK6812", "GRB", WHITE_NONE},
+  {"ws2815", "WS2815", "GRB", WHITE_NONE},
+  {"ws2811", "WS2811", "RGB", WHITE_NONE},
+  {"cob", "COB or FCOB", "BRG", WHITE_NONE},
+  {"sk6812w", "SK6812 RGBW", "GRB", WHITE_LAST},
+  {"ws2814", "WS2814 RGBW", "RGB", WHITE_FIRST},
+  {"ws2814l", "WS2814 RGBW, white last", "RGB", WHITE_LAST},
+};
+static uint8_t ownPin = LED_PIN, ownKind = LS_WS2812;
+static inline bool ownWhite() { return STRIPS[ownKind].white != WHITE_NONE; }
+static int stripFind(const char *id) {
+  for (int i = 0; i < LS_COUNT; i++) if (!strcmp(id, STRIPS[i].id)) return i;
+  return -1;
+}
+/* White first, red, green, blue: the library names every order but ones like this. */
+static const neoPixelType NEO_W_RGB = (0 << 6) | (1 << 4) | (2 << 2) | 3;
 /* The pins of an ESP32-C3 a strip may be put on. Not 11 to 17 (the flash the firmware runs from), 18 and 19 (USB, the way
    back in over a cable) or 9 (the button, which also decides how the chip starts). */
 static bool ownPinOk(int pin) { return (pin >= 0 && pin <= 8) || pin == 10 || pin == 20 || pin == 21; }
@@ -199,7 +228,10 @@ static const uint8_t POP_LEDS = 27;
 static const uint8_t AURA_PIN = 0, AURA_SIDE_PIN = 1;
 static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 /* The original Panda Status and the Panda Lux RGB drive whatever strip is plugged in, so its length is a setting. The Lux's own strip is 16 WS2814 LEDs (red, green, blue and a white channel each, four bytes a LED), reported by owners who tried it with WLED; sent three bytes a LED it comes out as garbage. boardBegin makes 16 the Lux's starting length. */
-static const uint16_t STRIP_MAX = 300;
+/* No set limit (1.7; it was 300): as many LEDs as this much memory holds, three bytes each or four with white. That is some
+   8,000, far past what one wire is good for, and it leaves an update the memory it needs. A long strip is drawn less often
+   instead (frameGap). */
+static const uint32_t STRIP_BYTES = 24576;
 static const uint16_t STRIP_SPARE = 6;   // dark LEDs sent past a set length (see outStrip)
 static uint16_t stripLength = 25;
 /* The owner's own number of LEDs, on any board with a strip (1.5.4): 0 is the number the board comes with, or the length set for
@@ -211,10 +243,19 @@ static uint16_t ownLeds() {
   return stripSettable() ? stripLength : isPop() ? POP_LEDS : myBoard == BD_AURA ? AURA_LEDS : myBoard == BD_AURA_MINI ? AURA_MINI_LEDS : LED_COUNT;
 }
 /* How many show the picture, and how many are sent (see outStrip). A bar left as it comes is sent exactly its own. */
+static bool fourBytes() { return isLux() || (isOwn() && ownWhite()); }
+static uint16_t stripMax() { return STRIP_BYTES / (fourBytes() ? 4 : 3) - STRIP_SPARE; }
 static uint16_t litLeds() { return ledOverride && ownLeds() ? ledOverride : ownLeds(); }
 static uint16_t sentLeds() {
   const uint16_t own = ownLeds(), lit = litLeds();
   return stripSettable() || lit != own ? max<uint16_t>(lit + STRIP_SPARE, own) : own;
+}
+/* How long from one picture to the next, in milliseconds: 25, as long as the strip can be told in time. The LEDs are told one
+   after another, 30 us each or 40 with white, and nothing else on this task runs meanwhile, the page included; so a long strip
+   is given at least half as long again to leave room for it. 300 LEDs still get 25; 1,000 get 45; 8,000 a third of a second. */
+static uint32_t frameGap() {
+  const uint32_t send = (uint32_t)sentLeds() * (fourBytes() ? 40 : 30) / 1000;
+  return max<uint32_t>(25, send + max<uint32_t>(15, send / 2));
 }
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
@@ -760,14 +801,18 @@ static const char *applyConfig(JsonVariantConst doc) {
      the others have always let the field pass. */
   if (!doc["stripLength"].isNull()) {
     int value;
-    if (intIn(doc["stripLength"], 1, STRIP_MAX, value)) { stripLength = value; stripLengthGiven = true; }
-    else if (stripSettable()) return "The strip is 1-300 LEDs";
+    if (intIn(doc["stripLength"], 1, stripMax(), value)) { stripLength = value; stripLengthGiven = true; }
+    else if (stripSettable()) return "The strip is at least 1 LED, and at most what the chip has memory for (strip.max in GET /api/status)";
   }
   if (!doc["ledOverride"].isNull()) {
     int value;
-    if (!intIn(doc["ledOverride"], 0, STRIP_MAX, value)) return "The number of LEDs is 1-300, or 0 for the bar's own";
+    if (!intIn(doc["ledOverride"], 0, stripMax(), value)) return "The number of LEDs is at least 1 and at most what the chip has memory for (strip.max in GET /api/status), or 0 for the bar's own";
     ledOverride = value;
   }
+  /* More than 300 is kept apart (saveConfigNow), where 1.6 and earlier do not see it. */
+  { int value;
+    if (intIn(doc["longStrip"], 301, stripMax(), value)) { stripLength = value; stripLengthGiven = true; }
+    if (intIn(doc["longOverride"], 301, stripMax(), value)) ledOverride = value; }
   if (!doc["split"].isNull()) { rgbSplit = doc["split"].as<bool>(); splitGiven = true; }
   if (!doc["cool"]["minutes"].isNull()) {
     int value;
@@ -963,6 +1008,10 @@ static void saveConfigNow() {
   if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
   if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
   if (!ledOverride) doc.remove("ledOverride");
+  /* 1.6 and earlier turn a number over 300 away, and with it every setting read after it. They are told 300, so a bar that goes
+     back to one keeps its settings; the real number is beside it for this version. */
+  if (!doc["stripLength"].isNull() && stripLength > 300) { doc["longStrip"] = stripLength; doc["stripLength"] = 300; }
+  if (ledOverride > 300) { doc["longOverride"] = ledOverride; doc["ledOverride"] = 300; }
   pruneLooks(doc);
   String states, kinds, text;
   if (doc["states"].size()) serializeJson(doc["states"], states);
@@ -2762,7 +2811,7 @@ static void outBegin() {
     }
     return;
   }
-  if (isLux() || (isOwn() && ownWhite)) strip.updateType(NEO_RGBW + NEO_KHZ800);
+  if (fourBytes()) strip.updateType((isOwn() && STRIPS[ownKind].white == WHITE_FIRST ? NEO_W_RGB : NEO_RGBW) + NEO_KHZ800);
   strip.updateLength(sentLeds());
   if (isOwn()) strip.setPin(ownPin);
   if (isAura()) {
@@ -3466,15 +3515,20 @@ static int boardKept(uint8_t kept) {
   const int is = kept & 15;
   return is == BOARD_IN_BDX ? prefs.getUChar("bdx", 0) : is;
 }
-/* The owner's own board: its pin, and 128 more for a white channel. Kept beside the board and through a reset of the settings,
-   as the board is: it is how the board is wired. */
+/* The owner's own board: its pin, and 128 more for a white channel, as 1.6 kept it and still reads it; and beside that the kind
+   of strip (1.7). Kept with the board and through a reset of the settings, as the board is: it is how the board is wired. */
 static const uint8_t OWN_WHITE = 128, OWN_UNSET = 255;
-static bool ownSave(int pin, bool white) { return prefs.putUChar("bdown", pin | (white ? OWN_WHITE : 0)) == 1; }
+static bool ownSave(int pin, uint8_t kind) {
+  return prefs.putUChar("bdstrip", kind) == 1 && prefs.putUChar("bdown", pin | (STRIPS[kind].white != WHITE_NONE ? OWN_WHITE : 0)) == 1;
+}
 static bool ownLoad() {
   const uint8_t kept = prefs.getUChar("bdown", OWN_UNSET);
   if (kept == OWN_UNSET || !ownPinOk(kept & 127)) return false;
   ownPin = kept & 127;
-  ownWhite = kept & OWN_WHITE;
+  /* No kind kept (from 1.6), or one that does not go with the rest (1.6 has been back since): the usual one with or without white. */
+  const bool white = kept & OWN_WHITE;
+  ownKind = prefs.getUChar("bdstrip", LS_COUNT);
+  if (ownKind >= LS_COUNT || ownWhite() != white) ownKind = white ? LS_SK6812W : LS_WS2812;
   return true;
 }
 
@@ -3563,7 +3617,7 @@ static void boardBegin() {
   if (isLux()) stripLength = 16;
   strlcpy(hostName, DEFAULT_HOST, sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
-  if (isOwn()) logLine("Board: the strip is on GPIO %u%s", (unsigned)ownPin, ownWhite ? ", with a white channel" : "");
+  if (isOwn()) logLine("Board: the strip is on GPIO %u, %s", (unsigned)ownPin, STRIPS[ownKind].name);
   /* Worked out again from the other slot at every start until it can be kept, and that slot is written over by the next update. */
   if (found != BD_NONE && !boardSaved) logLine("Board: could not be kept, the settings store is full");
 }
@@ -3851,10 +3905,11 @@ static void handleStatus() {
   doc["leds"] = LED_COUNT;   // of the picture; the bar's own are in "strip"
   doc["strip"]["lit"] = litLeds();
   doc["strip"]["own"] = ownLeds();
+  doc["strip"]["max"] = ownLeds() ? stripMax() : 0;
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
-  if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["rgbw"] = ownWhite; }
+  if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["strip"] = STRIPS[ownKind].id; doc["own"]["rgbw"] = ownWhite(); }
   doc["k2Found"] = (bool)k2Found;
   if (clashWith[0]) { doc["nameClash"]["with"] = clashWith; doc["nameClash"]["free"] = clashFree; }
 
@@ -5047,7 +5102,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"1-300: LEDs on the strip (Panda Status, Lux, Creator Status)","ledOverride":"1-300: your own number of LEDs, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status)","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"LEDs on the strip, from 1 (Panda Status, Lux, Creator Status, custom)","ledOverride":"your own number of LEDs, from 1, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status, with the most the chip has memory for)","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -5070,7 +5125,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
-{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO, 0-8, 10, 20 or 21","rgbw":"custom only: true for LEDs with a white channel","leds":"custom only, 1-300: how many LEDs"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own ESP32-C3 board with a strip on it"},
+{"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO, 0-8, 10, 20 or 21","strip":"custom only: ws2812 (also WS2813 and SK6812), ws2815, ws2811 or cob; with a white channel sk6812w, ws2814 or ws2814l (white last)","leds":"custom only: how many LEDs, or chips where one lights several"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own ESP32-C3 board with a strip on it"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -5372,12 +5427,13 @@ static void handleFactory() {
   /* The note that this build has proved itself is not a setting. Without it the restart is a trial again, and a bar reset because its Wi-Fi changed would wait two minutes with no setup network and then hand itself to the other slot. */
   const String proven = prefs.getString("okbuild", "");
   /* Nor is which board this is: it is a fact about the bar, and what told it (the firmware it replaced) may be gone by now. */
-  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0), own = prefs.getUChar("bdown", OWN_UNSET);
+  const uint8_t is = prefs.getUChar("bd", 0), isx = prefs.getUChar("bdx", 0), own = prefs.getUChar("bdown", OWN_UNSET), kind = prefs.getUChar("bdstrip", LS_COUNT);
   prefs.clear();
   if (proven.length()) prefs.putString("okbuild", proven);
   if (is) prefs.putUChar("bd", is);
   if (isx) prefs.putUChar("bdx", isx);
   if (own != OWN_UNSET) prefs.putUChar("bdown", own);
+  if (kind < LS_COUNT) prefs.putUChar("bdstrip", kind);
   /* Dark first: the owner's own number of LEDs goes with the settings, and any past the bar's own would stay lit as they were. */
   memset(frame, 0, sizeof frame);
   outShow();
@@ -5386,7 +5442,7 @@ static void handleFactory() {
   ESP.restart();
 }
 
-/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator"}, or {"board":"custom","pin":2,"rgbw":false,"leds":60}: the owner says which board this is. For a bar with nothing on it that says, and
+/* {"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator"}, or {"board":"custom","pin":2,"strip":"ws2812","leds":60}: the owner says which board this is. For a bar with nothing on it that says, and
    for putting a wrong answer right: the lights of a bar set as the wrong board stay dark or misbehave, and this is
    the way out, where before it took installing another file. It restarts, so the pins are set up from cold. */
 static void handleBoard() {
@@ -5394,14 +5450,19 @@ static void handleBoard() {
   if (!readBody(doc)) return;
   const int to = boardFind(doc["board"] | "");
   if (to == BD_NONE) return sendResult(false, "The board is p2, status, lux, rgb, popstatus, aura, auramini, creator or custom");
-  /* An own board says how it is wired: the pin always, the white channel and the number of LEDs if given. */
-  int pin = ownPin, leds = 0;
-  const bool white = doc["rgbw"] | ownWhite;
+  /* An own board says how it is wired: the pin always, the kind of strip and the number of LEDs if given. 1.6 asked only whether
+     the strip has a white channel, and that is still taken. */
+  int pin = ownPin, leds = 0, kind = ownKind;
+  const bool named = !doc["strip"].isNull();
+  if (named) {
+    if ((kind = stripFind(doc["strip"] | "")) < 0) return sendResult(false, "The strip is ws2812, ws2815, ws2811, cob, sk6812w, ws2814 or ws2814l");
+  } else if (doc["rgbw"].is<bool>() && doc["rgbw"].as<bool>() != ownWhite()) kind = doc["rgbw"].as<bool>() ? LS_SK6812W : LS_WS2812;
   if (to == BD_OWN) {
     if (!intIn(doc["pin"], 0, 21, pin) || !ownPinOk(pin)) return sendResult(false, "The strip's pin is GPIO 0 to 8, 10, 20 or 21: the others are the chip's own");
-    if (!doc["leds"].isNull() && !intIn(doc["leds"], 1, STRIP_MAX, leds)) return sendResult(false, "The strip is 1-300 LEDs");
+    const int most = STRIP_BYTES / (STRIPS[kind].white != WHITE_NONE ? 4 : 3) - STRIP_SPARE;
+    if (!doc["leds"].isNull() && !intIn(doc["leds"], 1, most, leds)) return sendResult(false, (String("The strip is 1 to ") + most + " LEDs: the chip has no memory for more").c_str());
   }
-  if (to == myBoard && boardSaved && (to != BD_OWN || (pin == ownPin && white == ownWhite && (!leds || leds == litLeds())))) return sendResult(true, "That is what it is set as already");
+  if (to == myBoard && boardSaved && (to != BD_OWN || (pin == ownPin && kind == ownKind && (!leds || leds == litLeds())))) return sendResult(true, "That is what it is set as already");
   /* The one choice that can hurt: an RGB Controller's dimming pins include four of the P2's microphone lines, one of them the chip's own output. The microphone chip answering is enough to say this is not an RGB Controller, which has none. Asked now if it was not asked at start-up (the bar is set as another board, which does not start the microphone). */
   if (to == BD_RGB) {
     bool codec = codecFound;
@@ -5421,9 +5482,9 @@ static void handleBoard() {
      known board that is told by the value: one still at that board's starting value was never chosen. From an unknown
      one there is no such value to compare with, and what the store holds is what this bar ran with on the firmware it
      had before, which was built for it: that is kept, and only a setting the store never held takes the new start.
-     An own board's length was typed for that board, so it stays behind when the bar is set as another. */
+     An own board's length and colour order were its own strip's, so they stay behind when the bar is set as another. */
   const bool known = myBoard != BD_NONE;
-  const bool orderAsBuilt = known ? !strcmp(order, isRgb() ? "RGB" : "GRB") : !orderGiven;
+  const bool orderAsBuilt = isOwn() ? to != BD_OWN : known ? !strcmp(order, isRgb() ? "RGB" : "GRB") : !orderGiven;
   const bool lengthAsBuilt = isOwn() ? to != BD_OWN : known ? stripLength == (isLux() ? 16 : 25) : !stripLengthGiven;
   const uint8_t wasBoard = myBoard;
   const uint16_t wasLength = stripLength, wasOverride = ledOverride;
@@ -5433,11 +5494,18 @@ static void handleBoard() {
   if (orderAsBuilt) strcpy(order, isRgb() ? "RGB" : "GRB");
   if (lengthAsBuilt) stripLength = isLux() ? 16 : 25;
   if (leds) { stripLength = leds; ledOverride = 0; }
+  /* Four bytes a LED hold fewer than three do: a number kept from before is brought within what the new strip may have. */
+  const uint16_t room = STRIP_BYTES / (to == BD_LUX || (to == BD_OWN && STRIPS[kind].white != WHITE_NONE) ? 4 : 3) - STRIP_SPARE;
+  stripLength = min(stripLength, room);
+  ledOverride = min(ledOverride, room);
+  /* A kind of strip just chosen starts with its own colour order; the same one again leaves an order the owner has put right. */
+  const bool reorder = to == BD_OWN && named && (wasBoard != BD_OWN || kind != ownKind);
+  if (reorder) strcpy(order, STRIPS[kind].order);
   saveConfig();
   /* The settings first, as they need the most room, then the board: anything the store has no room for leaves the bar as it was. */
-  if ((leds && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, white)) || !boardSave(to, HOW_OWNER)) {
+  if (((leds || reorder) && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind)) || !boardSave(to, HOW_OWNER)) {
     myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; strcpy(order, wasOrder);
-    if (isOwn()) ownSave(ownPin, ownWhite);
+    if (isOwn()) ownSave(ownPin, ownKind);
     saveConfig();
     return sendResult(false, "That could not be saved: the settings store is full");
   }
@@ -8057,7 +8125,7 @@ void loop() {
   portalLoop();
   static uint32_t lastFrameAt = 0;
   /* Slower while an update is being written: the LED signal is bit-timed and shares the core with the flash writes, so a frame now and then may come out wrong. At this rate that is a flicker on a progress bar, nothing worse. */
-  if (millis() - lastFrameAt >= (Update.isRunning() ? 150u : 25u)) {
+  if (millis() - lastFrameAt >= max<uint32_t>(Update.isRunning() ? 150 : 25, frameGap())) {
     lastFrameAt = millis();
     render();
   }

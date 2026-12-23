@@ -7,11 +7,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 P = [(10 + i, 100 + i, 200 + i) for i in range(25)]
 def where(name): return os.path.join(here, "reference", name + ".lights") if name.startswith("old-") else name + ".lights"
 def wire(order, rgb): return [rgb["RGB".index(c)] for c in order]
-def strip(n, order, reversed_, white):
+def strip(n, order, reversed_, white):   # white: None, "last" or "first"
     out = [None] * n
     for j in range(n):
         i = j if n == 25 else min(24, j * 25 // n)
-        out[n - 1 - j if reversed_ else j] = bytes(wire(order, P[i]) + ([0] if white else []))
+        out[n - 1 - j if reversed_ else j] = bytes(([0] if white == "first" else []) + wire(order, P[i]) + ([0] if white == "last" else []))
     return b"".join(out).hex()
 def pwm(order, split, reversed_):
     duties = []
@@ -22,8 +22,11 @@ def pwm(order, split, reversed_):
         n = max(1, b - a)
         duties += wire(order, [sum(P[i][c] for i in range(a, b)) // n for c in range(3)])
     return duties
-OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25, "custom": 25, "customw": 25}
-PIN = {"aura": 0, "auramini": 0, "custom": 3, "customw": 3}   # the rest on 5; host.py puts an own board's strip on 3
+OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25}
+# An own board's kinds of strip: the colour order each starts with, and where its white byte is, if it has one.
+KINDS = {"ws2812": ("GRB", None), "ws2815": ("GRB", None), "ws2811": ("RGB", None), "cob": ("BRG", None), "sk6812w": ("GRB", "last"), "ws2814": ("RGB", "first"), "ws2814l": ("RGB", "last")}
+for k in KINDS: OWN["own-" + k] = 25
+PIN = {"aura": 0, "auramini": 0, **{"own-" + k: 3 for k in KINDS}}   # the rest on 5; host.py puts an own board's strip on 3
 SPARE = 6   # dark LEDs past a set length
 def expected(board, old):
     """The driver calls each case should make, as the capture prints them. old: a build of 0.7.32, without the spare dark LEDs and without the owner's own number."""
@@ -34,7 +37,8 @@ def expected(board, old):
             e[case] = ["pwm write channel=%d duty=%d" % (c, d) for c, d in enumerate(pwm(o, sp, rv))]
         e["dark"] = ["pwm write channel=%d duty=0" % c for c in range(6)]
         return e
-    own, white, aura, plugged, on = OWN[board], board in ("lux", "customw"), board in ("aura", "auramini"), board in ("status", "lux", "creator", "custom", "customw"), PIN.get(board, 5)
+    usual, white = KINDS.get(board[4:], ("GRB", "last" if board == "lux" else None))
+    own, aura, plugged, on = OWN[board], board in ("aura", "auramini"), board in ("status", "lux", "creator") or board.startswith("own-"), PIN.get(board, 5)
     size = 4 if white else 3
     call = lambda pin, n, data: "strip pin=%d 800kHz=1 bytes=%d %s" % (pin, n * size, data)
     def sent(lit, own_now):
@@ -42,7 +46,7 @@ def expected(board, old):
         return max(lit + SPARE, own_now) if plugged or lit != own_now else lit
     wires = {}   # how many are being sent, and what each case comes to
     now = [sent(own, own)]
-    def show(case, lit, o="GRB", rv=0, own_now=None):
+    def show(case, lit, o=usual, rv=0, own_now=None):
         n = sent(lit, own if own_now is None else own_now); calls = []
         # A change of length first sends darkness down the length it was, so no LED past the new end is left lit.
         if n != now[0]: calls.append(call(on, now[0], "00" * now[0] * size)); now[0] = n
@@ -69,7 +73,7 @@ def read(name):
         else: cases[cur].append(l)
     return lines[:begin], start, cases
 ok = True
-for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), ("custom", None), ("customw", None)):
+for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), *(("own-" + k, None) for k in KINDS)):
     for build in (["old-" + env] if env else []) + ["one-" + board]:
         exp = expected(board, build.startswith("old-"))
         if not os.path.exists(where(build)): print("%-12s (no capture yet)" % build); continue

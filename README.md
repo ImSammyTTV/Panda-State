@@ -87,26 +87,29 @@ which board it is from the firmware it replaces, and remembers it.
 | **PopStatus** | 27, plus microphone and button | Snapmaker U1 |
 | **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | A1, A1 mini |
 | **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | Tested on the K2 Pro |
-| **Your own ESP32-C3 board** | A strip of 1 to 300, on a pin you choose | Bambu Lab, Klipper |
+| **Your own ESP32-C3 board** | A strip of any length, on a pin you choose | Bambu Lab, Klipper |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
 
 **More or fewer LEDs than the table says?** Set your own number under *LED options →
-Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller. A long
+Number of LEDs*. It is there on every board but the RGB Controller. A long
 strip needs its own power: the original Panda Status takes 5V strips and gives them
 about 1.5A at most.
 
 **Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
-addressable LEDs (WS2812, SK6812 and the like, with or without a white channel).
+addressable LEDs: WS2812, WS2813, WS2815, WS2811, SK6812, WS2814 or COB, at 5V, 12V
+or 24V, with or without white LEDs (which stay off for now).
 
 1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
    **A board that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
 2. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
-3. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
+3. Choose *My own board*, then the pin the strip's data wire goes to, the strip type and how many LEDs it has.
 
 The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
-for, and its own power if it is long. After that it updates from its own page like
+for, and its own power if it is long. On a bare board, a 12V or 24V supply goes to the
+strip only, with the grounds joined: more than 5V kills the board. Where one chip lights
+several LEDs (WS2811, WS2814, COB), count the sections between the cut marks. After that it updates from its own page like
 any bar. Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
