@@ -1343,10 +1343,10 @@ function mdLite(text){
     end();out+='<p>'+mdInline(line)+'</p>';}
   end();return out;}
 /* The part of a release's notes worth showing here: from its first heading on, without "Fixes and changes since ..."
-   (the version heading says as much) and without the lines on how to install it, which this page already does. */
+   (the version heading says as much) and without the lines on how to install it and which file to take, which this page already does. */
 function notesBody(body){
   const b=String(body||'').replace(/\r/g,''),at=b.search(/^## /m);
-  return mdLite((at<0?b:b.slice(at)).replace(/^## Fixes and changes since.*$/m,''));}
+  return mdLite((at<0?b:b.slice(at)).replace(/^## Fixes and changes since.*$/m,'').replace(/^\*\*Which file\?\*\*.*$/m,''));}
 let relCache=null,wnSeq=0;
 async function whatsNew(which){
   const u=(last&&last.update)||{},repo=/^[\w.-]+\/[\w.-]+$/.test(u.repo||'')?u.repo:'ImSammyTTV/Panda-State',mine=last?last.version:'';
