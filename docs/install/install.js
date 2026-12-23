@@ -15,7 +15,8 @@ const PARTS = [
   {name: 'partitions.bin', at: 0x8000, integrity: 'sha256-2/2meDh21x+j0yq9qn8ka6Nn6lmaWIHTU/vo4z98JOI='},
   {name: 'boot_app0.bin', at: 0xC000, integrity: 'sha256-+UxdeGp6j6sGrF0Q4zvzdxGmaXY23AN1WeoZzEEKF/A='},
 ];
-const APP_AT = 0x10000, SLOTS = [0x10000, 0x200000];   // where a Panda bar keeps its two firmwares
+const APP_AT = 0x10000, TABLE_AT = 0x8000;
+const NEEDS = '1.6.0';   // the first release that knows a board of one's own
 /* The makers of the USB chips on these boards: Espressif, WCH, Silicon Labs, FTDI, Prolific. Anything else in the list is not a board. */
 const USB = [0x303a, 0x1a86, 0x10c4, 0x0403, 0x067b].map(usbVendorId => ({usbVendorId}));
 const AP = {name: 'PandaState-Setup', password: 'pandastate', page: 'http://192.168.4.1/'};
@@ -99,7 +100,8 @@ function show({step, title, sub = '', leds, body = '', note = '', back, next, co
 }
 function moved() { window.scrollTo(0, 0); $('title').focus({preventScroll: true}); }   // a new screen: read from its title
 
-const canSerial = 'serial' in navigator;
+/* Android has the same way in, but almost no phone lists a USB board through it. */
+const canSerial = 'serial' in navigator && !/Android/.test(navigator.userAgent);
 let version = '', sums = '';
 
 function start(note = '') {
@@ -112,7 +114,7 @@ function start(note = '') {
       + item(icon('usb'), 'A USB cable that carries data', 'Some only charge')
       + item(canSerial ? icon('ok', 'good') : icon('no', 'bad'), 'Chrome or Edge on a computer', canSerial ? 'This browser works' : 'This browser cannot reach a USB board. Open this page in one of those.')
       + '</div>'
-      + `<div class="box warn">${icon('mind')}<span class="sn"><em>HAVE A PANDA BAR?</em><b>Don\u2019t use this page</b><span>It erases everything, the stock firmware too. <a href="${README}">Install from the bar\u2019s own page</a> and the stock firmware stays on it.</span></span></div>`,
+      + `<div class="box warn">${icon('mind')}<span class="sn"><em>HAVE A WORKING PANDA BAR?</em><b>Don\u2019t use this page</b><span>It erases everything, the stock firmware too. <a href="${README}">Install from the bar\u2019s own page</a> and the stock firmware stays on it.</span></span></div>`,
     note,
     next: ['Connect the board', connect],
   });
@@ -138,16 +140,20 @@ const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, 
 class Trouble extends Error {}   // said to the owner as it stands
 
 async function get(url, what, integrity) {
-  let r;
-  try { r = await fetch(url, integrity ? {integrity, cache: 'no-cache'} : {cache: 'no-cache'}); } catch { r = null; }
-  if (!r || !r.ok) throw new Trouble(`Could not download ${what}. Check this computer is online, then try again.`);
-  return new Uint8Array(await r.arrayBuffer());
+  let data = null;
+  try {
+    const r = await fetch(url, integrity ? {integrity, cache: 'no-cache'} : {cache: 'no-cache'});
+    if (r.ok) data = new Uint8Array(await r.arrayBuffer());   // in here too: a line that drops part way ends in this
+  } catch { /* said below */ }
+  if (!data) throw new Trouble(`Could not download ${what}. Check this computer is online, then try again.`);
+  return data;
 }
 /* Which release is the newest: the checksum list names its file. */
 async function findVersion() {
   const text = new TextDecoder().decode(await get(RELEASES + 'SHA256SUMS.txt', 'the release list'));
   const m = /^([0-9a-f]{64}) [ *]panda-state-(\d+\.\d+\.\d+)\.bin\s*$/m.exec(text);
   if (!m) throw new Trouble('The release list could not be read. Try again in a few minutes.');
+  if (m[2].localeCompare(NEEDS, 'en', {numeric: true}) < 0) throw new Trouble(`This page needs Panda State ${NEEDS}, which is not out yet. Try again in a few minutes.`);
   [, sums, version] = m;
   $('ver').textContent = version;
   $('ver').hidden = false;
@@ -217,16 +223,24 @@ function release() {
   const t = transport;
   loader = transport = null;
   writing = false;
-  if (t) letGo = Promise.race([t.disconnect().catch(() => {}), wait(2000)]);
+  if (t) letGo = Promise.race([restart(t).catch(() => {}).then(() => t.disconnect()).catch(() => {}), wait(2500)]);
   return letGo;
 }
-/* Out of the loader and into what was just written: a pulse on the reset line. (The library's own hard reset lets the line go
-   without having pulled it.) */
-async function restart() {
-  await transport.setDTR(false);
-  await transport.setRTS(true);
+/* Out of the loader and into whatever is on the board: a pulse on the reset line. (The library's own hard reset lets the line
+   go without having pulled it.) Not every board is wired for it, so the page also says to plug it in again. */
+async function restart(t) {
+  await t.setDTR(false);
+  await t.setRTS(true);
   await wait(150);
-  await transport.setRTS(false);
+  await t.setRTS(false);
+}
+/* The library does not notice a board that is pulled out: it waits for the answer until its time is up, two minutes for an
+   erase. So every wait for an answer also ends when the browser says the board is gone. */
+function watch(port, t) {
+  const gone = new Promise((_, no) => port.addEventListener('disconnect', () => no(new Error('The board was unplugged')), {once: true}));
+  gone.catch(() => {});
+  const read = t.read.bind(t);
+  t.read = ms => Promise.race([read(ms), gone]);
 }
 addEventListener('beforeunload', e => { if (writing) e.preventDefault(); });
 
@@ -240,9 +254,15 @@ function firmwareIn(raw) {
   if (/^(panda_|u1_status_|creator_status_)/.test(project)) return {kind: 'stock', name: `Stock firmware (${project})`};
   return {kind: 'other', name: 'Other firmware'};
 }
+/* Where the board keeps its firmware, by its own table: the places differ from bar to bar. */
+async function slots() {
+  const t = await loader.readFlash(TABLE_AT, 0xC00), v = new DataView(t.buffer, t.byteOffset, t.byteLength), found = [];
+  for (let i = 0; i + 32 <= t.length && v.getUint16(i, true) === 0x50aa; i += 32) if (t[i + 2] === 0) found.push(v.getUint32(i + 4, true));
+  return found.length ? found : [APP_AT];
+}
 async function whatIsOn() {
   let found = null;
-  for (const at of SLOTS) {
+  for (const at of await slots()) {
     const f = firmwareIn(await loader.readFlash(at, 0x200));
     if (f && (!found || f.kind === 'stock')) found = f;   // stock in either slot is what would be lost
   }
@@ -269,9 +289,10 @@ async function connectNow() {
   try {
     const {ESPLoader, Transport} = await getTool();
     transport = new Transport(port, false);
-    /* The chip's own USB takes any speed; the converter chips on other boards are happy at this one. */
-    const own = port.getInfo().usbVendorId === 0x303a, baudrate = own ? 115200 : 460800;
-    loader = new ESPLoader({transport, baudrate, romBaudrate: 115200, terminal});
+    watch(port, transport);
+    /* One speed throughout, the slow one: on a Panda Status P2's USB chip 460800 gave errors, and the library stays at a speed
+       that answers at all. */
+    loader = new ESPLoader({transport, baudrate: 115200, romBaudrate: 115200, terminal});
     await loader.main();
     if (loader.chip.CHIP_NAME !== 'ESP32-C3') {
       const name = loader.chip.CHIP_NAME;
@@ -284,8 +305,9 @@ async function connectNow() {
   } catch (e) {
     if (e instanceof Trouble) return failed('Could not get ready', e.message);
     log.push(String(e && e.message || e));
-    const inUse = /open|lock|in use|access/i.test(String(e && e.message)) && /serial port|port/i.test(String(e && e.message));
-    return failed('Could not talk to the board', inUse ? 'Something else on this computer is using it.' : 'It did not answer.', [
+    const shut = /open/i.test(String(e && e.message)) && /port/i.test(String(e && e.message));   // the browser does not say why
+    return failed('Could not talk to the board', shut ? 'This computer would not open it. Another program may be using it.' : 'It did not answer.', [
+      ...(shut && /Linux/.test(navigator.userAgent) ? ['On Linux your user may not be allowed to use USB boards. Run <code>sudo usermod -aG dialout $USER</code> (on Arch the group is <code>uucp</code>), sign out and in again, then try again.'] : []),
       'Close other programs that may be using the board, such as a serial monitor.',
       'Unplug it, hold its BOOT button, and plug it in again. Then let go.',
       'Try another USB cable. Some only charge.',
@@ -298,9 +320,9 @@ async function connectNow() {
     sub: 'Everything on it will be erased.',
     body: `<div class="box good">${icon('ok', 'good')}<span class="sn"><b>ESP32-C3</b><span>${size} MB of flash</span></span></div>`
       + '<div class="list">' + row('On it now', what ? what.name : 'Nothing') + row('To install', 'Panda State ' + version) + '</div>'
-      + (stock ? `<div class="box warn">${icon('mind')}<span class="sn"><em>THINK FIRST</em><b>This erases the stock firmware for good</b><span>We can\u2019t give you a copy. <a href="${README}">Install from the bar\u2019s own page</a> instead, and it stays on the bar.</span></span></div>`
-        : panda ? `<div class="box warn">${icon('mind')}<span class="sn"><b>It already runs Panda State</b><span>To update it, use its own page: that keeps your settings. This clears them.</span></span></div>` : ''),
-    back: ['Not this one', () => { start(); moved(); }],
+      + (stock ? `<div class="box warn">${icon('mind')}<span class="sn"><em>THINK FIRST</em><b>This erases the stock firmware for good</b><span>We can\u2019t give you a copy. <a href="${README}">Install from the bar\u2019s own page</a> instead, and it stays on the bar. Unplug it and plug it in again first: it is stopped while it is connected here.</span></span></div>`
+        : panda ? `<div class="box warn">${icon('mind')}<span class="sn"><b>It already runs Panda State</b><span>To update it, use its own page: that keeps your settings. This clears them. Unplug it and plug it in again first: it is stopped while it is connected here.</span></span></div>` : ''),
+    back: ['Not this one', () => { start('Unplug that board and plug it in again: it then starts as it did before.'); moved(); }],
     next: [stock ? 'Erase it anyway' : 'Erase and install', install, stock ? 'danger' : ''],
   });
   look = 'idle';
@@ -321,12 +343,12 @@ async function installNow() {
   show({
     step: 3, leds: 'search', title: 'Installing',
     body: '<div class="pct"><span id="now" role="status">Downloading Panda State</span><b id="pct"></b></div>',
-    note: 'Leave the cable in and this tab open. It takes about a minute.',
+    note: 'Leave the cable in and this tab open. It takes about two minutes.',
   });
   moved();
   try {
     const files = await getFiles();
-    if (!loader) throw new Error('The board was unplugged');
+    if (!await loader.isResponsive()) throw new Error('The board was unplugged, or restarted');
     writing = true;
     const whole = files.reduce((n, f) => n + f.data.length, 0), before = files.map((_, i) => files.slice(0, i).reduce((n, f) => n + f.data.length, 0));
     $('now').textContent = 'Erasing the board';
@@ -339,12 +361,12 @@ async function installNow() {
       },
     });
     writing = false;
-    try { await restart(); } catch { /* it starts when it is plugged in again */ }
   } catch (e) {
+    const begun = writing;
     writing = false;
     if (e instanceof Trouble) return failed('Nothing was changed', e.message);
     log.push(String(e && e.message || e));
-    return failed('The install did not finish', 'The board stopped answering part way. It is not broken: just start again.', [
+    return failed(begun ? 'The install did not finish' : 'Nothing was changed', begun ? 'The board stopped answering part way. It is not broken: just start again.' : 'The board stopped answering before anything was erased.', [
       'Unplug the board and plug it in again, holding its BOOT button.',
       'Try another USB cable or another USB port.',
     ]);
@@ -361,7 +383,7 @@ function done() {
       + item(icon('1'), 'Unplug the board, then plug it in again', 'It starts in a few seconds')
       + item(icon('2'), 'Join its Wi-Fi', `Network <code>${AP.name}</code>, password <code>${AP.password}</code>`)
       + item(icon('3'), 'Open its page', `The set-up is at <a href="${AP.page}" target="_blank" rel="noopener">192.168.4.1</a>`)
-      + item(icon('4'), 'Choose the board', '<b>My own board</b>, then the pin your strip is on. For a wiped bar, choose the bar you have.')
+      + item(icon('4'), 'Choose the board', '<b>My own board</b>, then the pin your strip is on. For a wiped bar, choose the bar you have. The board restarts: if your device drops off its Wi-Fi, join it again (a Panda Status P2 is then called <code>PandaP2-Setup</code>).')
       + '</div>',
     back: ['Install another', () => { start(); moved(); }],
     next: ['Open the set-up', () => window.open(AP.page, '_blank', 'noopener')],

@@ -1610,9 +1610,10 @@ function suBoard(s){
     await post('/api/setup',{step:2});
     const r=await post('/api/board',own?ownBody(own):{board:pick});
     if(!r.ok){post('/api/setup',{step:1});$('sumsg').textContent=r.message||'Not changed';$('sunext').disabled=false;return;}
-    const ap=!s.wifiConnected&&s.ap&&s.ap.ssid;
+    /* The hotspot's own name goes with the board, unless the owner gave it one: only the P2 has another. */
+    const was=!s.wifiConnected&&s.ap&&s.ap.ssid,ap=was==='PandaState-Setup'&&pick==='p2'?'PandaP2-Setup':was==='PandaP2-Setup'&&pick!=='p2'?'PandaState-Setup':was;
     if(pick===s.board){SU.board='';SU.step=2;suDraw();$('su').scrollTop=0;}
-    $('sumsg').textContent='The bar is restarting as '+(own?'your own board':'a '+SUBOARDS[pick][0])+'. This page catches up when it is back.'+(ap?' If this device has left the '+ap+' network by then, join it again.':'');
+    $('sumsg').textContent='The bar is restarting as '+(own?'your own board':'a '+SUBOARDS[pick][0])+'. This page catches up when it is back.'+(ap?' If this device drops off its Wi-Fi, join '+ap+'.':'');
   };
 }
 /* 2. Wi-Fi: the network the bar is on, to keep; or a list to join one from. */

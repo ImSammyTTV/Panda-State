@@ -38,7 +38,7 @@ h1{margin:14px 0 0;font-size:32px;line-height:1.12;font-weight:650;letter-spacin
 .box.warn .ic{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .box em{font-style:normal;font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--warn)}
 .box .sn>span a,.item a{color:var(--text);font-weight:600}
-.item code{padding:1px 6px;border-radius:6px;background:rgba(var(--ink),.08);font:600 12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.item code{overflow-wrap:anywhere;padding:1px 6px;border-radius:6px;background:rgba(var(--ink),.08);font:600 12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 details{border-radius:14px;border:1px solid var(--line);background:var(--bg);font-size:13px;color:var(--t2)}
 summary{padding:11px 14px;cursor:pointer;font-weight:600}
 pre{margin:0;padding:0 14px 12px;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
