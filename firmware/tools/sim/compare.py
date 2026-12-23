@@ -1,6 +1,7 @@
-"""compare.py, run in the folder holding one-p2.lights, one-status.lights, one-lux.lights, one-rgb.lights and
-one-unknown.lights (lights.py makes them). Checks each against what the picture should come out as, worked out here on
-its own, and against reference/: what the per-board builds of 0.7.32 asked of the drivers, captured the same way."""
+"""compare.py, run in the folder holding one-<board>.lights for each board and one-unknown.lights (lights.py makes them,
+or host.py all but the last). Checks each against what the picture should come out as, worked out here on its own, and
+the P2's and the RGB Controller's against reference/: what the per-board builds of 0.7.32 asked of the drivers, captured
+the same way. (The other two builds of then sent a set length without the dark LEDs past it that 1.5.3 adds.)"""
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 P = [(10 + i, 100 + i, 200 + i) for i in range(25)]
@@ -21,8 +22,10 @@ def pwm(order, split, reversed_):
         n = max(1, b - a)
         duties += wire(order, [sum(P[i][c] for i in range(a, b)) // n for c in range(3)])
     return duties
-def expected(board):
-    """The driver calls each case should make, as the capture prints them."""
+OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25}
+SPARE = 6   # dark LEDs past a set length
+def expected(board, old):
+    """The driver calls each case should make, as the capture prints them. old: a build of 0.7.32, without the spare dark LEDs and without the owner's own number."""
     e = {}
     if board == "rgb":
         for case, (o, sp, rv) in {"as built": ("RGB", 0, 0), "reversed": ("RGB", 0, 1), "colour order BRG": ("BRG", 0, 0),
@@ -30,16 +33,29 @@ def expected(board):
             e[case] = ["pwm write channel=%d duty=%d" % (c, d) for c, d in enumerate(pwm(o, sp, rv))]
         e["dark"] = ["pwm write channel=%d duty=0" % c for c in range(6)]
         return e
-    own, white = (16, True) if board == "lux" else (25, False)
-    line = lambda n, o, rv: ["strip pin=5 800kHz=1 bytes=%d %s" % (n * (4 if white else 3), strip(n, o, rv, white))]
-    e = {"as built": line(own, "GRB", 0), "reversed": line(own, "GRB", 1), "colour order BRG": line(own, "BRG", 0)}
-    if board != "p2":
+    own, white, aura, plugged = OWN[board], board == "lux", board in ("aura", "auramini"), board in ("status", "lux", "creator")
+    size = 4 if white else 3
+    call = lambda pin, n, data: "strip pin=%d 800kHz=1 bytes=%d %s" % (pin, n * size, data)
+    def sent(lit, own_now):
+        if old: return lit
+        return max(lit + SPARE, own_now) if plugged or lit != own_now else lit
+    wires = {}   # how many are being sent, and what each case comes to
+    now = [sent(own, own)]
+    def show(case, lit, o="GRB", rv=0, own_now=None):
+        n = sent(lit, own if own_now is None else own_now); calls = []
         # A change of length first sends darkness down the length it was, so no LED past the new end is left lit.
-        dark = lambda n: ["strip pin=5 800kHz=1 bytes=%d %s" % (n * (4 if white else 3), "00" * n * (4 if white else 3))]
-        e.update({"strip of 40": dark(own) + line(40, "GRB", 0), "strip of 40, reversed": line(40, "GRB", 1), "strip of 8": dark(40) + line(8, "GRB", 0),
-                  "strip back to its own length": dark(8) + line(own, "GRB", 0)})
-    e["dark"] = ["strip pin=5 800kHz=1 bytes=%d %s" % (own * (4 if white else 3), "00" * own * (4 if white else 3))]
-    return e
+        if n != now[0]: calls.append(call(0 if aura else 5, now[0], "00" * now[0] * size)); now[0] = n
+        calls.append(call(0 if aura else 5, n, strip(lit, o, rv, white) + "00" * (n - lit) * size))
+        if aura: calls.append(call(1, 9, strip(9, o, rv, white)))
+        wires[case] = calls
+    show("as built", own); show("reversed", own, rv=1); show("colour order BRG", own, "BRG")
+    if plugged:
+        show("strip of 40", 40, own_now=40); show("strip of 40, reversed", 40, rv=1, own_now=40); show("strip of 8", 8, own_now=8); show("strip back to its own length", own)
+    if not old:
+        show("set to 40 LEDs", 40); show("set to 12 LEDs", 12); show("set to 8 LEDs", 8); show("set to 8 LEDs, reversed", 8, rv=1); show("back to its own number", own)
+    n = sent(own, own)
+    wires["dark"] = [call(0 if aura else 5, n, "00" * n * size)] + ([call(1, 9, "00" * 27)] if aura else [])
+    return wires
 START = {"rgb": ["pin 7 mode=3", "pin 7 write=1"] + sum((["pwm setup channel=%d hz=5000 bits=8" % c, "pwm pin=%d channel=%d" % (p, c), "pwm write channel=%d duty=0" % c] for c, p in ((0, 10), (1, 1), (2, 4))), [])
                 + ["pin 8 mode=3", "pin 8 write=1"] + sum((["pwm setup channel=%d hz=5000 bits=8" % c, "pwm pin=%d channel=%d" % (p, c), "pwm write channel=%d duty=0" % c] for c, p in ((3, 6), (4, 0), (5, 5))), [])}
 def read(name):
@@ -52,19 +68,22 @@ def read(name):
         else: cases[cur].append(l)
     return lines[:begin], start, cases
 ok = True
-for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb")):
-    exp = expected(board)
-    for build in ("old-" + env, "one-" + board):
+for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None)):
+    for build in (["old-" + env] if env else []) + ["one-" + board]:
+        exp = expected(board, build.startswith("old-"))
         if not os.path.exists(where(build)): print("%-12s (no capture yet)" % build); continue
         before, start, cases = read(build)
         bad = [c for c in exp if cases.get(c) != exp[c]] + [c for c in cases if c not in exp]
         if board == "rgb": startok = start == START["rgb"]
+        elif board in ("aura", "auramini"): startok = start == ["pin 1 mode=3", "pin 1 write=0", "strip pin=1 800kHz=1 bytes=27 " + "00" * 27, "pin 0 mode=3", "pin 0 write=0", "strip pin=0 800kHz=1 bytes=%d %s" % (OWN[board] * 3, "00" * OWN[board] * 3)]
         else: startok = start[:2] == ["pin 5 mode=3", "pin 5 write=0"] and len(start) == 3 and start[2].startswith("strip pin=5 800kHz=1 bytes=") and set(start[2].split()[-1]) == {"0"}
         ok &= not bad and startok and not before
         print("%-12s start-up %s | %d pictures, %s | pins touched before the lights start: %s" % (build, "as expected" if startok else "NOT as expected: %s" % start, len(cases), "all as worked out" if not bad else "WRONG: %s" % bad, before or "none"))
+    if board not in ("p2", "rgb"): continue
     a, b = where("old-" + env), where("one-" + board)
     if os.path.exists(a) and os.path.exists(b):
-        same = read("old-" + env) == read("one-" + board); ok &= same
+        was, is_ = read("old-" + env), read("one-" + board)
+        same = was[:2] == is_[:2] and all(is_[2].get(c) == was[2][c] for c in was[2]); ok &= same
         print("   %s: one-file build and per-board build ask the drivers for %s" % (board, "exactly the same, line for line" if same else "DIFFERENT THINGS"))
 if os.path.exists("one-unknown.lights"):
     lines = [l for l in open("one-unknown.lights").read().split("\n") if l.startswith("SIM ") and not l.startswith("SIM case") and not l.startswith("SIM board:") and l not in ("SIM outBegin", "SIM done")]

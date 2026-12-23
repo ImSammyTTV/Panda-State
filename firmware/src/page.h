@@ -15,7 +15,7 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0e14'/%3E%3Crect x='6' y='23' width='52' height='18' rx='9' fill='%23171c26' stroke='%23ffffff' stroke-opacity='.14' stroke-width='1.5'/%3E%3Crect x='9' y='28' width='7.6' height='8' rx='2.5' fill='%23ff6a00'/%3E%3Crect x='18.6' y='28' width='7.6' height='8' rx='2.5' fill='%23ffd60a'/%3E%3Crect x='28.2' y='28' width='7.6' height='8' rx='2.5' fill='%2334c759'/%3E%3Crect x='37.8' y='28' width='7.6' height='8' rx='2.5' fill='%2300a8ff'/%3E%3Crect x='47.4' y='28' width='7.6' height='8' rx='2.5' fill='%23bf5af2'/%3E%3C/svg%3E">
 <style>
 /* Two themes from one set of tokens. --ink is the colour every translucent fill is made from (white on dark, black on light), so a fill keeps its weight in both. Auto follows the device; the switch in the header pins one, per browser. */
-:root{--bg:#08090C;--card:#0E1015;--line:#1E222B;--text:#F2F4F8;--t2:#A9B2C1;--t3:#7D8696;--c:#009dff;--ink:255,255,255;--cardA:#0E1015;--cardB:#0E1015;--tint:0%;--off:#1A1D25;--panel:rgba(0,0,0,.18);--scheme:dark}
+:root{--bg:#08090C;--card:#0E1015;--line:#1E222B;--text:#F2F4F8;--t2:#A9B2C1;--t3:#7D8696;--c:#009dff;--ct:var(--c);--ink:255,255,255;--cardA:#0E1015;--cardB:#0E1015;--tint:0%;--off:#1A1D25;--panel:rgba(0,0,0,.18);--scheme:dark}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}}
 :root[data-theme=light]{--bg:#eef1f5;--card:#fff;--line:rgba(0,0,0,.1);--text:#12161d;--t2:#475062;--t3:#6b7382;--ink:0,0,0;--cardA:#fff;--cardB:#f6f8fb;--tint:10%;--off:#d5dae2;--panel:rgba(0,0,0,.035);--scheme:light}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -109,7 +109,7 @@ select.pill:hover{background-color:rgba(var(--ink),.17)}
 .sheet h3{margin:0 0 4px;font-size:18px;font-weight:600}.sheet .prog{margin-top:16px}.sheet .msg{min-height:18px}
 .field{display:flex;flex-direction:column;gap:6px;margin-top:14px}.field label{font-size:13px;color:var(--t2)}.field .sub{font-size:12px}
 .field input{width:100%;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--ink),.06);color:var(--text);padding:0 12px;font:inherit;font-size:14px;color-scheme:var(--scheme)}
-.mbtns{justify-content:flex-end;margin-top:14px}.sheet .sub{line-height:1.5}/* The What's new box: see-through a little over the blurred page, with its own scroll and a slim grey scrollbar. */.sheet.wide{width:min(760px,100%);background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}.sheet.wide .msg{display:none}.sheet.wide .mbtns{margin-top:12px}#mbody.notes p:last-child{margin-bottom:0}.cntab{width:100%;border-collapse:collapse;font-size:13px}.cntab .why{display:block;font-size:12px;opacity:.6;margin-top:1px}.cntab td{padding:4px 6px;border-bottom:1px solid rgba(var(--ink),.08)}.cntab td:first-child{color:var(--t3,var(--t2));width:35%}#mbody.notes{max-height:min(64vh,580px);overflow-y:auto;overscroll-behavior:contain;margin:14px -10px 0 0;padding-right:10px;font-size:14px;line-height:1.55;color:var(--t2)}#mbody.notes h4{margin:18px 0 6px;font-size:15px;color:var(--text);display:flex;gap:10px;align-items:baseline}#mbody.notes h4:first-child{margin-top:4px}#mbody.notes h4 span{font-size:12px;font-weight:400;color:var(--t3)}#mbody.notes h5{margin:12px 0 4px;font-size:13px;color:var(--text)}#mbody.notes ul{margin:0;padding-left:18px}#mbody.notes li{margin:6px 0}#mbody.notes b{color:var(--text)}#mbody.notes p{margin:6px 0}#mbody.notes code{font-size:12.5px;padding:1px 5px;border-radius:6px;background:rgba(var(--ink),.08)}#mbody.notes a,#mbody.notes a:visited,#mbody.notes a:hover,#mbody.notes a:active,#mbody.notes a:focus{color:var(--c);outline:none}#mbody.notes a.allrel,#mbody.notes a.allrel:visited,#mbody.notes a.allrel:hover,#mbody.notes a.allrel:active,#mbody.notes a.allrel:focus{color:var(--t2)}#mbody.notes a:focus-visible{outline:2px solid var(--c);outline-offset:2px;border-radius:3px}#mbody.notes::-webkit-scrollbar{width:8px}#mbody.notes::-webkit-scrollbar-track{background:transparent}#mbody.notes::-webkit-scrollbar-thumb{background:rgba(var(--ink),.22);border-radius:8px;border:2px solid transparent;background-clip:padding-box}#mbody.notes::-webkit-scrollbar-thumb:hover{background-color:rgba(var(--ink),.36)}#mbody.notes::-webkit-scrollbar-button{display:none;height:0}@supports not selector(::-webkit-scrollbar){#mbody.notes{scrollbar-width:thin;scrollbar-color:rgba(var(--ink),.25) transparent}}
+.mbtns{justify-content:flex-end;margin-top:14px}.sheet .sub{line-height:1.5}/* The What's new box: see-through a little over the blurred page, with its own scroll and a slim grey scrollbar. */.sheet.wide{width:min(760px,100%);background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}.sheet.wide .msg{display:none}.sheet.wide .mbtns{margin-top:12px}#mbody.notes p:last-child{margin-bottom:0}.cntab{width:100%;border-collapse:collapse;font-size:13px}.cntab .why{display:block;font-size:12px;opacity:.6;margin-top:1px}.cntab td{padding:4px 6px;border-bottom:1px solid rgba(var(--ink),.08)}.cntab td:first-child{color:var(--t3,var(--t2));width:35%}#mbody.notes{max-height:min(64vh,580px);overflow-y:auto;overscroll-behavior:contain;margin:14px -10px 0 0;padding-right:10px;font-size:14px;line-height:1.55;color:var(--t2)}#mbody.notes h4{margin:18px 0 6px;font-size:15px;color:var(--text);display:flex;gap:10px;align-items:baseline}#mbody.notes h4:first-child{margin-top:4px}#mbody.notes h4 span{font-size:12px;font-weight:400;color:var(--t3)}#mbody.notes h5{margin:12px 0 4px;font-size:13px;color:var(--text)}#mbody.notes ul{margin:0;padding-left:18px}#mbody.notes li{margin:6px 0}#mbody.notes b{color:var(--text)}#mbody.notes p{margin:6px 0}#mbody.notes code{font-size:12.5px;padding:1px 5px;border-radius:6px;background:rgba(var(--ink),.08)}#mbody.notes a,#mbody.notes a:visited,#mbody.notes a:hover,#mbody.notes a:active,#mbody.notes a:focus{color:var(--ct);outline:none}#mbody.notes a.allrel,#mbody.notes a.allrel:visited,#mbody.notes a.allrel:hover,#mbody.notes a.allrel:active,#mbody.notes a.allrel:focus{color:var(--t2)}#mbody.notes a:focus-visible{outline:2px solid var(--c);outline-offset:2px;border-radius:3px}#mbody.notes::-webkit-scrollbar{width:8px}#mbody.notes::-webkit-scrollbar-track{background:transparent}#mbody.notes::-webkit-scrollbar-thumb{background:rgba(var(--ink),.22);border-radius:8px;border:2px solid transparent;background-clip:padding-box}#mbody.notes::-webkit-scrollbar-thumb:hover{background-color:rgba(var(--ink),.36)}#mbody.notes::-webkit-scrollbar-button{display:none;height:0}@supports not selector(::-webkit-scrollbar){#mbody.notes{scrollbar-width:thin;scrollbar-color:rgba(var(--ink),.25) transparent}}
 button.go.warn{background:#ef4444;color:#fff}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .tog{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--t2)}
@@ -188,14 +188,14 @@ main{position:relative;padding:30px 20px 60px}
 .bmrow.me,.bmgo{flex:1;min-width:0;height:auto;min-height:50px;padding:6px 10px;display:flex;align-items:center;gap:11px;border:0;background:none;color:var(--text);text-align:left;font:inherit}
 .bmgo{cursor:pointer;border-radius:12px}.bmgo:hover{background:none}
 .bmrow .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bmrow .nm b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bmrow .nm span{font-size:12px;font-weight:500;color:var(--t2)}
-.bmrow .tick{width:16px;height:16px;flex:none;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bmrow .tick{width:16px;height:16px;flex:none;fill:none;stroke:var(--ct);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .bdot{flex:none;width:8px;height:8px;border-radius:50%;background:#35D07F;box-shadow:0 0 8px rgba(53,208,127,.7)}.bdot.bad{background:#FF5A5A;box-shadow:0 0 8px rgba(255,90,90,.6)}.bdot.wait{background:var(--t3);box-shadow:none}
 .bmforget{flex:none;height:30px;min-width:0;margin-right:6px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--t2);font-size:12px;font-weight:600}.bmforget:hover{background:none;color:var(--text);border-color:var(--t3)}
 .bmnone,.bmfoot{padding:10px 12px;font-size:13px;color:var(--t2);display:flex;align-items:center;gap:10px}.bmfoot{border-top:1px solid var(--line);margin-top:2px}.bmfoot .spin{width:13px;height:13px}
 .kick{font-size:12px;letter-spacing:.14em;font-weight:600;color:var(--t2);text-transform:uppercase;margin-top:44px}
 .hero{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:8px}
 .hero .big,.kick+.hero .big{margin:0;font-size:84px;line-height:1;font-weight:650;letter-spacing:-.03em}
-#pct{font-size:34px;font-weight:600;color:var(--c)}
+#pct{font-size:34px;font-weight:600;color:var(--ct)}
 .said{font-size:15px;color:var(--t2);margin-top:16px}
 #now .bar{margin-top:28px;padding:18px;gap:6px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
 #now .bar i{height:40px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor}
@@ -212,14 +212,14 @@ main{position:relative;padding:30px 20px 60px}
 .st:hover{background:rgba(var(--ink),.04)}
 .st .l{font-size:11px;letter-spacing:.14em;color:var(--t2)}
 /* Each tile carries the icon of the section it opens. */
-.st .l{display:flex;align-items:center;gap:7px}.st .l svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--c)}.st .v{font-size:16px}.st .s{font-size:13px;color:var(--t2)}.st .s:empty{display:none}
+.st .l{display:flex;align-items:center;gap:7px}.st .l svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--ct)}.st .v{font-size:16px}.st .s{font-size:13px;color:var(--t2)}.st .s:empty{display:none}
 details.card{padding:0;border-radius:22px;background:var(--card);border:1px solid var(--line)}
 details.card[open]{padding-bottom:22px}
 details.card>:not(summary){margin-left:22px;margin-right:22px}
 details.card>summary{min-height:72px;margin:0;padding:0 18px;gap:14px}
 details.card[open]>summary{margin-bottom:4px}
 details.card>summary .ic{flex:none;width:38px;height:38px;border-radius:12px;background:rgba(var(--ink),.04);border:1px solid var(--line);display:grid;place-items:center;color:var(--text)}
-details.card[open]>summary .ic{color:var(--c)}
+details.card[open]>summary .ic{color:var(--ct)}
 .ic svg,.tabbar svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 details.card>summary .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 details.card>summary h2{font-size:15px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--text)}
@@ -250,17 +250,17 @@ details.card.shown>summary{display:none}
 details.card.shown>:not(summary){margin-left:0;margin-right:0}
 body:not([data-tab=bar]) .ptitle{display:block;padding:12px 4px 4px}
 .ptitle h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.02em}.ptitle .sub{font-size:15px;color:var(--t2);margin-top:4px}
-.back{height:32px;padding:0;background:none;color:var(--c);font-size:15px;font-weight:600}.back::before{content:'\2039  '}.back:hover{background:none}
+.back{height:32px;padding:0;background:none;color:var(--ct);font-size:15px;font-weight:600}.back::before{content:'\2039  '}.back:hover{background:none}
 body[data-tab=settings]:not(.insub) .setlist{display:block}
 .setlist h2{margin:22px 4px 10px;color:var(--t2);letter-spacing:.14em}
 .setlist .grp{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .setlist button{width:100%;height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:0;background:none;border-top:1px solid var(--line);font-size:16px;text-align:left}
-.setlist button:first-child{border-top:0}.setlist button{gap:14px;padding-left:12px}.setlist .ic{flex:none;width:32px;height:32px;border-radius:10px;background:rgba(var(--ink),.05);border:1px solid var(--line);display:grid;place-items:center;color:var(--c)}.setlist .ic svg{width:17px;height:17px}.setlist button:hover{background:rgba(var(--ink),.04)}
+.setlist button:first-child{border-top:0}.setlist button{gap:14px;padding-left:12px}.setlist .ic{flex:none;width:32px;height:32px;border-radius:10px;background:rgba(var(--ink),.05);border:1px solid var(--line);display:grid;place-items:center;color:var(--ct)}.setlist .ic svg{width:17px;height:17px}.setlist button:hover{background:rgba(var(--ink),.04)}
 .setlist .v{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--t2);font-size:15px}
 .setlist button::after{content:'';flex:none;width:7px;height:7px;margin:0 2px 0 4px;border-right:2px solid var(--t2);border-top:2px solid var(--t2);transform:rotate(45deg)}
 .tabbar{height:auto;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent)}
 .tabbar button{gap:4px;font-weight:600}.tabbar button::before{display:none}
-.tabbar button[aria-current]{color:var(--text)}.tabbar button[aria-current] svg{color:var(--c);background:color-mix(in srgb,var(--c) 20%,transparent)}
+.tabbar button[aria-current]{color:var(--text)}.tabbar button[aria-current] svg{color:var(--ct);background:color-mix(in srgb,var(--c) 20%,transparent)}
 }
 /* 1.0 Looks: ready-made looks, then a row per state. On a computer a row opens in place; on a phone it is a list, and a state opens as a screen of its own. */
 .lkhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:6px}.lkhead b{font-size:15px;font-weight:650}.lkhead span{font-size:13px;color:var(--t2)}
@@ -299,7 +299,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .cf i{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}
 .cf .hx{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}.cfd{display:none}
 .cf.unset i,.dots i.unset{background:none;border:1.5px dashed var(--t3)}.c2x{position:relative;z-index:1;margin-left:auto;flex:none;height:28px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--t2);font-size:12px;font-weight:600;cursor:pointer}.c2x:hover{color:var(--text);background:rgba(128,128,128,.14)}
-.ledstep{flex:none;display:flex;align-items:center;height:40px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}.ledstep button{width:40px;height:100%;padding:0;border:0;border-radius:0;background:none;color:var(--text);font-size:18px;font-weight:500;line-height:1}.ledstep button:hover{background:rgba(128,128,128,.14)}.ledstep output{min-width:38px;text-align:center;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:38px}
+.ledstep{flex:none;display:flex;align-items:center;height:40px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}.ledstep button{width:40px;height:100%;padding:0;border:0;border-radius:0;background:none;color:var(--text);font-size:18px;font-weight:500;line-height:1}.ledstep button:hover{background:rgba(128,128,128,.14)}.setrows .ledstep input[type=text]{flex:none;width:56px;max-width:none;height:100%;min-width:0;padding:0;margin:0;text-align:center;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;background:none;color:var(--text);box-shadow:none}.ledstep:focus-within{border-color:var(--t3)}.setrows .ledstep input[type=text]:focus{outline:0}.ledstep button:focus-visible{outline:2px solid var(--text);outline-offset:-3px}
 .suaddr{margin-top:12px;padding:14px;gap:12px}.suaddr p{margin:0 2px;font-size:14px;line-height:1.45;color:var(--t2)}.suaddr p b{color:var(--text);font-weight:600}.suaddrin{display:flex;align-items:center;height:46px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);transition:border-color .15s}.suaddrin:focus-within{border-color:var(--c)}.suaddrin input{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;box-shadow:none;outline:none;font-size:15px;font-weight:600;color:var(--text)}.suaddrin span{flex:none;font-size:15px;color:var(--t3)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;max-width:min(520px,calc(100% - 32px));padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:14.5px}#toast[hidden]{display:none}@media(max-width:560px){#toast{bottom:84px}}
 .mspd{display:flex;align-items:center;gap:12px;flex:0 1 260px}.mspd input{flex:1;min-width:0}.mspd b{min-width:28px;text-align:right;font-variant-numeric:tabular-nums}
@@ -313,7 +313,7 @@ body[data-tab=settings]:not(.insub) .setlist{display:block}
 .sfoot select.copy{width:auto;height:40px;border-radius:12px;border:1px solid var(--line);background-color:transparent;font-weight:600}
 /* The live strip, pinned to the top of the window once the page has scrolled past it. On a phone it is always there on the tabs that do not have the strip itself. */
 .pin{position:fixed;top:0;left:0;right:0;z-index:45;display:flex;align-items:center;gap:14px;padding:10px max(20px,calc(50% - 410px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.pin b{font-size:15px;font-weight:650;text-transform:capitalize}.pin #pinpct{font-size:15px;font-weight:600;color:var(--c)}
+.pin b{font-size:15px;font-weight:650;text-transform:capitalize}.pin #pinpct{font-size:15px;font-weight:600;color:var(--ct)}
 .pbar{flex:1;display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;padding:6px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .pbar i{height:12px;border-radius:3px;background:var(--off);color:transparent;box-shadow:0 0 8px -2px currentColor}
 .pin button{height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
@@ -497,7 +497,7 @@ body.insu{overflow:hidden}
 .sulook{padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;gap:12px}.sulook.sel{border-color:var(--c)}
 .sulook>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.sulook b{font-size:14px;font-weight:600}
 .sulook .sud{display:flex;gap:5px}.sulook .sud i{width:14px;height:6px;border-radius:3px}
-.su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--c)}
+.su .sulook button{flex:none;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:13px;font-weight:600}.su .sulook button:hover{border-color:var(--t3)}.su .sulook.sel button{border-color:var(--c);color:var(--ct)}
 .suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
 .suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes .tbox::after{right:8px}.su .sutimes .tbox{height:32px;width:auto;padding:0 28px 0 9px;border-radius:10px;font-size:13px}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
@@ -569,7 +569,7 @@ body.insu{overflow:hidden}
 @media(max-width:560px){.sensgrp{flex:1 1 100%}body:not(.music) #moderow .sensgrp{display:none}}
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
 .setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows .tbox{flex:none;width:132px}
-.setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input,#striplen{flex:none;width:72px;text-align:right}
+.setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input{flex:none;width:72px;text-align:right}
 /* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
 #fw{display:none}
 #schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
@@ -685,17 +685,16 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 
 <details class="card" id="fold-led">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
-  <div class="sub">How the LEDs are wired. Change these only if the colours or the direction look wrong.</div>
+  <div class="sub">How the LEDs are wired. Change these only if the colours, the direction or the number of LEDs look wrong.</div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Colour order</b><span class="ds">Which of red, green and blue the LEDs take first. Wrong, and every colour comes out as another.</span></span><select id="order" aria-label="Colour order"></select></div>
     <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
-    <div class="srow2" id="striprow" hidden><span class="nm"><b>LEDs on the strip</b><span class="ds">The 25-LED picture is stretched over however many there are.</span></span><input id="striplen" type="text" inputmode="numeric" aria-label="LEDs on the strip"></div>
-    <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds" id="k2ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option></select></div>
-    <div class="srow2" id="k2nrow" hidden><span class="nm"><b>LEDs it lights</b><span class="ds">One LED at the end dark, or lit the wrong colour? Add or take away one.</span></span><span class="ledstep" role="group" aria-label="LEDs it lights"><button type="button" id="k2less" aria-label="One fewer">−</button><output id="k2n">–</output><button type="button" id="k2more" aria-label="One more">+</button></span></div>
+    <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds" id="k2ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option><option value="own" hidden>Your own number</option></select></div>
+    <div class="srow2" id="ledrow" hidden><span class="nm"><b>Number of LEDs</b><span class="ds" id="ledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" id="ledless" aria-label="One fewer">−</button><input id="ledn" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of LEDs, 1 to 300"><button type="button" id="ledmore" aria-label="One more">+</button></span></div>
     <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
-  <div class="msg" id="ledmsg"></div>
+  <div class="msg" id="ledmsg" role="status"></div>
 </details>
 
 <details class="card" id="fold-printer">
@@ -843,6 +842,16 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 </div></div>
 <script>
 const $=(id)=>document.getElementById(id);
+/* --c is the colour of the look that is showing; --ct is the same for words and icons. A white look on a light page, or a near-black one on a dark page, could not be read, so it moves towards black or white until it stands out three to one. */
+let inkNow='#64748b';
+function paintInk(hex){
+  if(/^#[0-9a-f]{6}$/i.test(hex))inkNow=hex;
+  const st=document.documentElement.style,light=getComputedStyle(document.documentElement).getPropertyValue('--scheme').trim()==='light',to=light?0:255,back=light?0.87:0.005;
+  const lum=c=>{const l=c.map(v=>(v/=255)<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4));return 0.2126*l[0]+0.7152*l[1]+0.0722*l[2];};
+  const from=[1,3,5].map(i=>parseInt(inkNow.substr(i,2),16));let c=from;
+  for(let k=0.05;k<1;k+=0.05){const a=lum(c);if((Math.max(a,back)+0.05)/(Math.min(a,back)+0.05)>=3)break;c=from.map(v=>Math.round(v+(to-v)*k));}
+  st.setProperty('--c',inkNow);st.setProperty('--ct','rgb('+c.join(',')+')');
+}
 const post=(path,body)=>fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})}).then(r=>r.json()).catch(()=>({ok:false,message:'The bar did not answer'})).then(r=>{if(!r.ok&&path==='/api/config')unsaved(r.message);return r;});
 /* A setting the bar did not take: the page goes back to what the bar really has, and says so, so it never shows a change that was not made. */
 function unsaved(why){busy=0;const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();const t=$('toast');t.textContent='Not saved'+(why?': '+why:'')+'. Put back as it was.';t.hidden=false;clearTimeout(t.tm);t.tm=setTimeout(()=>t.hidden=true,6000);setTimeout(tick,50);}
@@ -996,8 +1005,6 @@ function build(s){
     $('boardasktext').replaceChildren(t,'Its stock firmware calls itself "'+alien+'", so the lights are left off. To help add it: save a copy of the stock firmware, tell us about the board, then switch back to stock.');}
   else $('boardasktext').textContent='This bar could not tell which Panda board it is, so its lights are off until you say.';
   $('boardhint').textContent=s.board?({stock:'Named by the stock firmware.',panda:'Carried over from the last Panda State.',owner:'Set by you.'}[s.boardHow]||'')+' Change it only if the lights do not work.':alien?'Panda State is made for the boards listed. If this is not one of them, do not choose one (it would drive pins that are something else on this board): go back to the stock firmware with the button below. If it is one of them under another name, choose it and press Set.':'Nothing on the bar says which board it is. Choose it and press Set: the bar restarts and the lights come on.';
-  if(s.board==='status'||s.board==='lux'){$('striprow').hidden=false;$('striplen').value=s.config.stripLength;}
-  $('k2row').hidden=s.board!=='creator';$('k2nrow').hidden=s.board!=='creator';if(s.board==='creator'&&Date.now()-busy>1500)$('k2n').textContent=s.config.stripLength;$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';if(s.board==='creator'&&document.activeElement!==$('k2sel')){const n=s.config.stripLength,v=n===25?'':String([24,29,34].reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a));$('k2sel').value=v;}
   if(s.board==='rgb'){$('splitrow').hidden=false;$('split').checked=s.config.split;} $('cmin').value=s.config.cool.minutes; $('doorend').checked=!!s.config.doorEndsFinish; $('pauseerr').checked=!!s.config.pauseError; $('prfollow').checked=s.config.followPrinter!==false; $('cbed').value=s.config.cool.target;
   const sc=s.config.schedule; schedOn=sc.enabled; paintSched(); $('lighton').checked=!!sc.light; $('tuplvl').value=sc.timeUp||0; $('schfrom').value=sc.from; $('schto').value=sc.to; $('schlvl').value=sc.level;
   /* The zone list: the saved one first if it is not a listed zone, then the browser's own, then the table. */
@@ -1802,11 +1809,27 @@ $('grleave').onclick=()=>ask({title:'Unlink this bar?',sub:'It keeps the looks i
 $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{controllers:$('ctrlon').checked});$('hamsg').textContent=r.ok?($('ctrlon').checked?'Other apps can set the state again.':'Other apps are turned away. The bar follows the printer.'):(r.message||'Not saved');};
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
-const k2step=async d=>{const n=Math.max(1,Math.min(300,(+$('k2n').textContent||s0len())+d));busy=Date.now();$('k2n').textContent=n;const r=await post('/api/config',{stripLength:n});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-function s0len(){return last&&last.config?last.config.stripLength:25;}
-$('k2less').onclick=()=>k2step(-1);$('k2more').onclick=()=>k2step(1);
-$('k2sel').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('k2sel').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
-$('striplen').onchange=async()=>{busy=Date.now();const r=await post('/api/config',{stripLength:+$('striplen').value});$('ledmsg').textContent=r.ok?'Saved':(r.message||'Not saved');};
+/* How many LEDs, on every bar with a strip. A strip that is plugged in has no number of its own, so there the number is its length; the others come with one, and the owner's own is kept beside it (0: none). */
+let ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
+function paintLeds(s){
+  const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux';
+  $('ledrow').hidden=!g.own;$('k2row').hidden=!k2;
+  const none=k2&&c.stripLength===25,mine=!!c.ledOverride&&(none||g.lit!==g.own);ledK2=none;
+  if(!g.own||ledTm||ledOut||Date.now()-ledAt<700)return;   // a number being set here is not written over by the one before it
+  if(document.activeElement!==$('ledn'))$('ledn').value=g.lit;
+  $('ledds').textContent=ledPlug?'However many your strip has, up to 300.':none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.':'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.';
+  if(k2){$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
+    if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
+}
+async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+(n===1?' LED':' LEDs'):(r.message||'Not saved');}
+/* Typed, it is saved at once; stepped, once the steps stop for a moment, so a held key or quick clicks send one change and not one each. */
+function setLeds(n,wait){n=Math.max(1,Math.min(300,n));$('ledn').value=n;const change=ledPlug?{stripLength:n,ledOverride:0}:{ledOverride:n===ledOwn&&!ledK2?0:n};
+  clearTimeout(ledTm);if(wait)ledTm=setTimeout(()=>saveLeds(change,n),wait);else saveLeds(change,n);}
+const ledStep=d=>setLeds((parseInt($('ledn').value,10)||(last&&last.strip?last.strip.lit:ledOwn))+d,400);
+$('ledless').onclick=()=>ledStep(-1);$('ledmore').onclick=()=>ledStep(1);
+$('ledn').onchange=()=>{const n=parseInt($('ledn').value,10);if(n>0)setLeds(n);else if(last&&last.strip)$('ledn').value=last.strip.lit;};
+$('ledn').onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();ledStep(d);}};
+$('k2sel').onchange=()=>{const n=+$('k2sel').value;if(n)saveLeds({stripLength:n,ledOverride:0},n);};
 $('split').onchange=()=>{busy=Date.now();post('/api/config',{split:$('split').checked});};
 $('pair').onclick=async()=>{const k=$('prtype').value==='klipper';const r=await post('/api/printer',k?{type:'klipper',host:$('klhost').value,port:+($('klport').value||7125),key:$('klkey').value}:{ip:$('prip').value,serial:$('prsn').value,code:$('prcode').value});if(r.ok)$('klkey').value='';$('prmsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)$('prcode').value='';};
 $('unpair').onclick=()=>ask({title:'Unpair from the printer?',sub:'The bar stops following the printer until you pair it again here.',ok:'Unpair',warn:true,
@@ -1895,7 +1918,7 @@ async function tickOnce(){
   const r=s.rssi||-200,bars=r>=-60?4:r>=-70?3:r>=-80?2:r>-200?1:0,col=bars===4?'#22c55e':bars===3?'#eab308':bars===2?'#f97316':'#ef4444';
   [...$('sig').children].forEach((el,i)=>{el.style.background=i<bars?col:'';}); $('sig').hidden=!s.rssi; /* off Wi-Fi there is no signal to show: its divider goes with it, so two never stand side by side */ $('sigbox').hidden=$('sigsep').hidden=!s.rssi; $('sigword').textContent=['','Poor','Weak','Good','Strong'][bars]; $('sigbox').title=s.rssi?'Wi-Fi signal, '+s.rssi+' dBm':'';
   $('state').textContent=s.state;
-  const look=s.config.states[s.state]; document.documentElement.style.setProperty('--c',look?look.colour:'#64748b');
+  const look=s.config.states[s.state]; paintInk(look?look.colour:'#64748b');
   const pct=(s.state==='printing'||s.state==='cooling'||s.state==='paused'||s.state==='preparing')?' · '+Math.round(s.progress)+'%':'';
   $('pct').textContent=pct?Math.round(s.progress)+'%':'';
   const musicMode=s.mode==='music',idleOn=!!(s.config.music&&s.config.music.idle),music=s.musicNow!==undefined?s.musicNow:musicMode;
@@ -1993,7 +2016,8 @@ async function tickOnce(){
    $('st-fw').textContent=nv?'Update ready':({current:'Up to date',checking:'Checking',downloading:'Updating',installed:'Installed',failed:'Could not check'})[u.phase]||'Not checked yet';$('st-fws').textContent=nv?'Version '+v+' is out':s.version+' \u00b7 on for '+upFor(s.uptime);$('sl-fw').textContent=s.version+(nv?', update ready':u.phase==='current'?', up to date':'');}
   {const w=!h.on?'Off':h.connected?'Connected':'Not connected';$('st-ha').textContent=w;$('sl-ha').textContent=w;$('st-has').textContent=!h.on?'Not set up':h.connected?'Shown as a light':h.error||'';}
   $('sl-sched').textContent=[sc.enabled?'Dark '+sc.from+' to '+sc.to:'',sc.light?'With the printer\'s light':'',s.config.music&&s.config.music.idle&&s.mode!=='music'?'Music between prints':''].filter(Boolean).join(' · ')||'Off';
-  $('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&s.config.stripLength===25?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'')+(s.board==='creator'?', '+s.config.stripLength+' LEDs':'');
+  paintLeds(s);
+  {const g=s.strip||{lit:0,own:0};$('ledsum').textContent=$('sl-led').textContent=s.board==='creator'&&s.config.stripLength===25&&!s.config.ledOverride?'Choose which K2 it fits':(s.config.order||'GRB')+(s.config.reversed?', reversed':'')+(s.board==='creator'||g.lit!==g.own?', '+g.lit+' LEDs':'');}
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
 }
@@ -2091,7 +2115,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.tar
 document.addEventListener('scroll',e=>{if(DD.el&&!DD.el.contains(e.target))ddClose();},true);
 function paintTheme(){const t=document.documentElement.dataset.theme||'auto';$('thm').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+THEME_ICONS[t]+'</svg>';$('thm').setAttribute('aria-label','Page theme: '+THEME_NAMES[t]);$('thm').title='Page theme: '+(t==='auto'?'following this device':THEME_NAMES[t].toLowerCase())+'. Click to change.';}
 $('thm').onclick=()=>{const now=document.documentElement.dataset.theme||'auto',next=THEMES[(THEMES.indexOf(now)+1)%3];
-  if(next==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=next;
+  if(next==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=next;paintInk(inkNow);
   try{if(next==='auto')localStorage.removeItem('theme');else localStorage.setItem('theme',next);}catch(e){}paintTheme();};
 paintTheme();
 /* Shown after the first answer, or after four seconds without one, so a bar that is slow to answer still shows its page and the "not answering" in its header. */

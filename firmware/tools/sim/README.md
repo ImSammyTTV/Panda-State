@@ -46,6 +46,15 @@ python3 lights.py one-unknown firmware.bin -
 python3 compare.py
 ```
 
+Without the emulator, `host.py` checks the second of the two on any computer
+with a C++ compiler, for all eight boards: it compiles the drawing code as it
+stands in `main.cpp` against a stand-in for the LED drivers, and leaves the
+same `one-<board>.lights` files for `compare.py`:
+
+```sh
+python3 host.py ../../src/main.cpp && python3 compare.py
+```
+
 `compare.py` works out for itself what each case should send and checks the
 captures against that, and against `reference/`: what the per-board builds of
 0.7.32 asked of the drivers, captured the same way. With the board unknown it

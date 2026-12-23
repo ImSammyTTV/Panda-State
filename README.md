@@ -92,6 +92,9 @@ but nobody has reported trying them yet.
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
 
+**More or fewer LEDs than the table says?** Set your own number under *LED options →
+Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller.
+
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.
 

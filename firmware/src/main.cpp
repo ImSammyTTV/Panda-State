@@ -192,6 +192,20 @@ static const uint8_t AURA_LEDS = 60, AURA_MINI_LEDS = 42, AURA_SIDE_LEDS = 9;
 static const uint16_t STRIP_MAX = 300;
 static const uint16_t STRIP_SPARE = 6;   // dark LEDs sent past a set length (see outStrip)
 static uint16_t stripLength = 25;
+/* The owner's own number of LEDs, on any board with a strip (1.5.3): 0 is the number the board comes with, or the length set for
+   a strip that is plugged in. Kept apart from stripLength, which a bar's store may hold from a time it was set as another board. */
+static uint16_t ledOverride = 0;
+/* How many LEDs the board has when nobody has said otherwise. None on the RGB Controller, whose channels are not LEDs one by one. */
+static uint16_t ownLeds() {
+  if (myBoard == BD_NONE || isRgb()) return 0;
+  return stripSettable() ? stripLength : isPop() ? POP_LEDS : myBoard == BD_AURA ? AURA_LEDS : myBoard == BD_AURA_MINI ? AURA_MINI_LEDS : LED_COUNT;
+}
+/* How many show the picture, and how many are sent (see outStrip). A bar left as it comes is sent exactly its own. */
+static uint16_t litLeds() { return ledOverride && ownLeds() ? ledOverride : ownLeds(); }
+static uint16_t sentLeds() {
+  const uint16_t own = ownLeds(), lit = litLeds();
+  return stripSettable() || lit != own ? max<uint16_t>(lit + STRIP_SPARE, own) : own;
+}
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
@@ -675,6 +689,7 @@ static void configToJson(JsonDocument &doc) {
   doc["followPrinter"] = followPrinter;
   if (stripSettable()) doc["stripLength"] = stripLength;
   else if (isRgb()) doc["split"] = rgbSplit;
+  doc["ledOverride"] = ledOverride;
   doc["cool"]["minutes"] = coolMinutes;
   doc["cool"]["target"] = coolTarget;
   doc["mode"] = MODE_NAMES[mode];
@@ -737,6 +752,11 @@ static const char *applyConfig(JsonVariantConst doc) {
     int value;
     if (intIn(doc["stripLength"], 1, STRIP_MAX, value)) { stripLength = value; stripLengthGiven = true; }
     else if (stripSettable()) return "The strip is 1-300 LEDs";
+  }
+  if (!doc["ledOverride"].isNull()) {
+    int value;
+    if (!intIn(doc["ledOverride"], 0, STRIP_MAX, value)) return "The number of LEDs is 1-300, or 0 for the bar's own";
+    ledOverride = value;
   }
   if (!doc["split"].isNull()) { rgbSplit = doc["split"].as<bool>(); splitGiven = true; }
   if (!doc["cool"]["minutes"].isNull()) {
@@ -932,6 +952,7 @@ static void saveConfigNow() {
   /* configToJson gives the page the settings this board has; the store also keeps the ones it was given for another. */
   if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
   if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
+  if (!ledOverride) doc.remove("ledOverride");
   pruneLooks(doc);
   String states, kinds, text;
   if (doc["states"].size()) serializeJson(doc["states"], states);
@@ -2732,11 +2753,9 @@ static void outBegin() {
     return;
   }
   if (isLux()) strip.updateType(NEO_RGBW + NEO_KHZ800);
-  if (stripSettable()) strip.updateLength(stripLength + STRIP_SPARE);
-  if (isPop()) strip.updateLength(POP_LEDS);
+  strip.updateLength(sentLeds());
   if (isAura()) {
     strip.setPin(AURA_PIN);
-    strip.updateLength(myBoard == BD_AURA ? AURA_LEDS : AURA_MINI_LEDS);
     strip2.begin();
     strip2.clear();
     strip2.show();
@@ -2748,15 +2767,16 @@ static void outBegin() {
 
 /* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched.
    A strip whose length is set is sent a few more LEDs than that, always dark: a strip longer than the length set would otherwise
-   leave its last LEDs showing whatever they last caught. */
+   leave its last LEDs showing whatever they last caught. A bar told it has fewer than it comes with is sent all of its own. */
 static void outStrip(Adafruit_NeoPixel &s) {
-  const int n = stripSettable() && &s == &strip ? stripLength : s.numPixels();
+  const int sent = s.numPixels(), n = &s == &strip ? min<int>(litLeds(), sent) : sent;
   for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
     wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
     s.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
   }
+  for (int j = n; j < sent; j++) s.setPixelColor(j, 0);
   s.show();
 }
 static void outShow() {
@@ -2776,8 +2796,8 @@ static void outShow() {
     }
     return;
   }
-  if (stripSettable() && strip.numPixels() != stripLength + STRIP_SPARE) { strip.clear(); strip.show(); strip.updateLength(stripLength + STRIP_SPARE); }
-  outStrip(strip);   // the P2's own 25, the PopStatus's 27, the Aura's 60 or 42, or the length set for a strip that is plugged in
+  if (strip.numPixels() != sentLeds()) { strip.clear(); strip.show(); strip.updateLength(sentLeds()); }
+  outStrip(strip);   // the P2's own 25, the PopStatus's 27, the Aura's 60 or 42, the length set for a strip that is plugged in, or the owner's own number
   if (isAura()) outStrip(strip2);
 }
 
@@ -3792,7 +3812,9 @@ static void handleStatus() {
   if (apPass == apPassword()) ap["defaultPassword"] = apPass;
   else ap["defaultPassword"] = nullptr;
   doc["onTrial"] = onTrial;
-  doc["leds"] = LED_COUNT;
+  doc["leds"] = LED_COUNT;   // of the picture; the bar's own are in "strip"
+  doc["strip"]["lit"] = litLeds();
+  doc["strip"]["own"] = ownLeds();
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
@@ -4990,7 +5012,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"1-300: LEDs on the strip (Panda Status, Lux, Creator Status)","ledOverride":"1-300: your own number of LEDs, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status)","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -5320,6 +5342,9 @@ static void handleFactory() {
   if (proven.length()) prefs.putString("okbuild", proven);
   if (is) prefs.putUChar("bd", is);
   if (isx) prefs.putUChar("bdx", isx);
+  /* Dark first: the owner's own number of LEDs goes with the settings, and any past the bar's own would stay lit as they were. */
+  memset(frame, 0, sizeof frame);
+  outShow();
   sendResult(true, "Settings cleared. Restarting.");
   delay(500);
   ESP.restart();
@@ -7374,6 +7399,13 @@ static void simLights() {
     reversed = true; simShow("strip of 40, reversed"); reversed = false;
     stripLength = 8; simShow("strip of 8");
     stripLength = length; simShow("strip back to its own length");
+  }
+  if (ownLeds()) {
+    ledOverride = 40; simShow("set to 40 LEDs");
+    ledOverride = 12; simShow("set to 12 LEDs");
+    ledOverride = 8; simShow("set to 8 LEDs");
+    reversed = true; simShow("set to 8 LEDs, reversed"); reversed = false;
+    ledOverride = 0; simShow("back to its own number");
   }
   if (isRgb()) {
     rgbSplit = true; simShow("split in two");
