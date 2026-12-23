@@ -93,7 +93,9 @@ but nobody has reported trying them yet.
 installing again.
 
 **More or fewer LEDs than the table says?** Set your own number under *LED options →
-Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller.
+Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller. A long
+strip needs its own power: the original Panda Status takes 5V strips and gives them
+about 1.5A at most.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.

@@ -1817,7 +1817,7 @@ function paintLeds(s){
   const none=k2&&c.stripLength===25,mine=!!c.ledOverride&&(none||g.lit!==g.own);ledK2=none;
   if(!g.own||ledTm||ledOut||Date.now()-ledAt<700)return;   // a number being set here is not written over by the one before it
   if(document.activeElement!==$('ledn'))$('ledn').value=g.lit;
-  $('ledds').textContent=ledPlug?'However many your strip has, up to 300.':none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.':'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.';
+  $('ledds').textContent=ledPlug?(s.board==='status'?'Up to 300, 5V strips only. Past about 1.5A, a strip needs its own power.':'However many your strip has, up to 300. A long one needs its own power.'):none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.'+(g.lit>g.own?' Extra LEDs may need their own power.':''):'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.';
   if(k2){$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
     if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
 }
