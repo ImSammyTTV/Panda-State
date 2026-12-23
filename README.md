@@ -33,7 +33,7 @@ effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API.
 
 > **Keep a copy of stock first.** Installing Panda State leaves the stock firmware in the bar's other slot, but the *next* Panda State update writes over it. Before that, save it with *Save a copy* in the first set-up or *Firmware → Dump stock firmware*. More under [Back to stock](#back-to-stock).
 
-1. Download the `panda-state` file ending in `.bin` from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every bar. Ignore the others: the `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves, and the `-usb.zip` is only for [your own ESP32-C3 board](#boards) with nothing on it yet.
+1. Download the `panda-state` file from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board. Ignore the `panda-<board>-custom` files next to it: they are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.
 2. Open the bar's page at `http://<bar address>/` (the stock app or your router shows the address), find the firmware update section, and upload the file.
 3. The bar restarts into Panda State in a few seconds, still on your Wi-Fi and still paired, and its page walks you through the rest.
 
@@ -96,19 +96,19 @@ Number of LEDs*, 1 to 300. It is there on every board but the RGB Controller. A 
 strip needs its own power: the original Panda Status takes 5V strips and gives them
 about 1.5A at most.
 
-**Your own board** needs an ESP32-C3 with at least 4 MB of flash and a strip of
-addressable LEDs (WS2812, SK6812 and the like, with or without a white channel).
-Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
+**Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
+addressable LEDs (WS2812, SK6812 and the like, with or without a white channel),
+and firmware on it that can update over Wi-Fi. It takes the same `panda-state` file
+as every bar.
 
-1. Download the `panda-state-…-usb.zip` file and unzip it.
-2. Plug the board into a computer and open [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge. This writes over everything on the board.
-3. Press *Connect*, choose the unzipped `.bin`, set the flash address to `0x0`, and press *Program*.
-4. Unplug it and plug it in again, join the Wi-Fi network `PandaState-Setup` (password `pandastate`), and open `http://192.168.4.1/`.
-5. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
+1. Open the board's page and find its firmware update. In WLED, tick *Ignore firmware validation* first if your version shows it.
+2. Upload the `panda-state` file. The board restarts into Panda State.
+3. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
+4. Choose *My own board*, then the pin the strip's data wire goes to and how many LEDs it has.
 
 The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
 for, and its own power if it is long. After that it updates from its own page like
-any bar.
+any bar. Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.

@@ -5566,7 +5566,7 @@ static void handleReboot() {
 static bool uploadOk = false;   // this upload began an update and nothing has gone wrong with it
 static bool uploadOnTrial = false;   // it was turned away because the running build has not proved itself yet
 static bool uploadFirst = false;     // the next piece is the start of the file
-static bool uploadNoApp = false;     // the file was turned away for not being one the bar can start: the USB file for blank boards, say
+static bool uploadNoApp = false;     // the file was turned away for not being firmware the bar can start
 static char uploadBoard[16] = "";    // the board the file was made for, when it was turned away for being another one's
 static bool uploadAnyBoard = false;  // the owner confirmed on the page: install it even though it is for another board (a bar flashed with the wrong board's image cannot get out of it any other way)
 static void handleUpdateDone() {
@@ -5576,7 +5576,7 @@ static void handleUpdateDone() {
   if (!ok && uploadNoApp) {
     uploadNoApp = false;
     logLine("Firmware upload refused: not firmware that can be installed here");
-    return sendResult(false, "That file cannot be installed from here. The usb file is only for a blank board, over a cable: use the panda-state .bin file.");
+    return sendResult(false, "That file is not firmware this bar can start. Use the panda-state .bin file from the release.");
   }
   if (!ok && uploadBoard[0]) {
     const String why = String("That file is Panda State for another board (") + uploadBoard + (myBoard == BD_NONE ? String("), and which board this is has not been set yet.") : String("); this is a ") + boardName() + ".") + " Nothing was written.";
@@ -5613,8 +5613,9 @@ static void handleUpdateChunk() {
       uploadFirst = false;
       char board[16], build[48];
       imageTag(upload.buf, upload.currentSize, board, sizeof board, build, sizeof build);
-      /* Every firmware a bar can start says so right after its first header. The USB file begins with the start-up program
-         instead, which is an image of its own and passed every other check: it was "installed", and nothing had changed. */
+      /* Every firmware a bar can start says so right after its first header. A copy of a whole board (a full USB backup, say) begins
+         with the start-up program instead, which is an image of its own and passed every other check: it was "installed", and
+         nothing had changed. */
       uint32_t says = 0;
       if (upload.currentSize >= 36) memcpy(&says, upload.buf + 32, sizeof says);
       if (says != ESP_APP_DESC_MAGIC_WORD) { Update.abort(); uploadOk = false; uploadNoApp = true; barProgress = -1; }

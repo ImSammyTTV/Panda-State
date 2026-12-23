@@ -61,11 +61,6 @@ jobs:
             cmp -s "panda-state-$VERSION.bin" "panda-$board-custom-$VERSION.bin" || { echo "panda-$board-custom-$VERSION.bin is not a copy of the image"; exit 1; }
             grep -q "  panda-$board-custom-$VERSION.bin\$" SHA256SUMS.txt || { echo "No checksum listed for the $board copy"; exit 1; }
           done
-          # The file for a blank board, over USB (firmware/tools/usb_image.py): it must hold this very image. A .zip and
-          # never a .bin, or bars in use would take it for their update.
-          test -f "panda-state-$VERSION-usb.zip" || { echo "Missing panda-state-$VERSION-usb.zip"; exit 1; }
-          grep -q "  panda-state-$VERSION-usb.zip\$" SHA256SUMS.txt || { echo "No checksum listed for the USB file"; exit 1; }
-          python3 ../firmware/tools/usb_image.py --check "panda-state-$VERSION-usb.zip" "panda-state-$VERSION.bin"
           sha256sum -c SHA256SUMS.txt
 
       - name: Publish
@@ -78,7 +73,7 @@ jobs:
           # The same note in every release: which file to take. It goes above the first heading, because a bar's own
           # What's new box shows the notes from that heading on, and someone reading there has no file to pick.
           printf '%s\n' "$NOTES" | awk '
-            function which() { print "**Which file?** Install the `panda-state` file ending in `.bin`. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves. The `-usb.zip` is for your own ESP32-C3 board with nothing on it yet.\n"; told = 1 }
+            function which() { print "**Which file?** Install the `panda-state` file. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.\n"; told = 1 }
             /^## / && !told { which() }
             { print }
             END { if (!told) { print ""; which() } }' > "$RUNNER_TEMP/notes.md"
@@ -89,5 +84,4 @@ jobs:
             --latest \
             "releases/panda-state-$VERSION.bin" \
             $(for b in p2 status lux rgb; do printf 'releases/panda-%s-custom-%s.bin ' "$b" "$VERSION"; done) \
-            "releases/panda-state-$VERSION-usb.zip" \
             releases/SHA256SUMS.txt
