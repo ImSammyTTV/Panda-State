@@ -258,7 +258,10 @@ static const neoPixelType NEO_W_RGB = (0 << 6) | (1 << 4) | (2 << 2) | 3;
 #if CONFIG_IDF_TARGET_ESP32
 /* Not 6 to 11 (the flash the firmware runs from), 34 to 39 (they can only listen) or 0 (the button, which also decides how the
    chip starts). 20, 24 and 28 to 31 do not exist. */
-static bool ownPinOk(int pin) { return (pin >= 1 && pin <= 5) || (pin >= 12 && pin <= 19) || (pin >= 21 && pin <= 23) || (pin >= 25 && pin <= 27) || pin == 32 || pin == 33; }
+/* 16 and 17, the usual ones on ready-made controllers, only on the plain chip: in the small packages, and beside extra memory,
+   they are lines to the flash or that memory. */
+static bool pins1617() { static const bool plain = !strncmp(ESP.getChipModel(), "ESP32-D0WD", 10) && !psramFound(); return plain; }
+static bool ownPinOk(int pin) { return (pin >= 1 && pin <= 5) || (pin >= 12 && pin <= 15) || ((pin == 16 || pin == 17) && pins1617()) || pin == 18 || pin == 19 || (pin >= 21 && pin <= 23) || (pin >= 25 && pin <= 27) || pin == 32 || pin == 33; }
 static const char OWN_PINS[] = "GPIO 1 to 5, 12 to 19, 21 to 23, 25 to 27, 32 or 33";
 #else
 /* Not 11 to 17 (the flash the firmware runs from), 18 and 19 (USB, the way back in over a cable) or 9 (the button, which also
@@ -300,28 +303,32 @@ static uint16_t sentLeds() {
 /* How long from one picture to the next, in milliseconds: 25, as long as the strip can be told in time. The LEDs are told one
    after another, 30 us each or 40 with white, and nothing else on this task runs meanwhile, the page included; so a long strip
    is given at least half as long again to leave room for it. 300 LEDs still get 25; 1,000 get 45; 8,000 a third of a second. */
+static uint32_t drawTook = 0;   // how long a picture has been taking to work out and send, in microseconds (loop): several segments with effects of their own take a while too
 static uint32_t frameGap() {
-  const uint32_t send = (uint32_t)sentLeds() * (fourBytes() ? 40 : 30) / 1000;
-  return max<uint32_t>(25, send + max<uint32_t>(15, send / 2));
+  const uint32_t took = max<uint32_t>((uint32_t)sentLeds() * (fourBytes() ? 40 : 30), drawTook) / 1000;
+  return max<uint32_t>(25, took + max<uint32_t>(15, took / 2));
 }
 /* Segments (1.7): the strip in stretches, one after another from its start, each with something of its own to show. None is the
    whole strip showing the bar. Each says how many LEDs it has, but for the last, which has all that are left, so a strip whose
    length changes never has a stretch nobody chose. The names' order is the numbers' own; the store keeps the names. */
-enum { SG_BAR, SG_MORE, SG_STATE, SG_COLOUR, SG_OFF, SG_COUNT };
+enum { SG_BAR, SG_MORE, SG_STATE, SG_EFFECT, SG_MUSIC, SG_OFF, SG_COUNT };
 static const char *const SG_NAMES[SG_COUNT] = {
   "bar",      // the whole bar, over this stretch
   "more",     // the bar again, going on from where the last such stretch left it: with a dark one between, a strip can go round a corner
   "state",    // the colour of what is showing, steady
-  "colour",   // one colour of its own, at the bar's brightness
+  "effect",   // an effect of its own, in its own colours, whatever the bar shows
+  "music",    // a music style of its own, whether or not the bar is dancing
   "off",
 };
-struct Segment { uint16_t leds; uint8_t show; bool reversed; uint32_t colour; };
+struct Segment { uint16_t leds; uint8_t show; bool reversed; uint8_t effect, speed, style; uint32_t colour, colour2; };
 static const uint8_t SEG_MAX = 8;
 static Segment segments[SEG_MAX];
 static uint8_t segCount = 0;
 /* What the stretches that are not the bar have to show, kept by whoever draws the bar (render and the like): the state's colour
-   as it goes on the LEDs, and how bright a colour of one's own is. Both nought while the bar is dark. */
+   as it goes on the LEDs, a picture for each effect or music style, drawn on 25 LEDs as the bar's is and stretched the same way,
+   and how bright those are. All nought while the bar is dark. */
 static uint8_t segState[3] = {0, 0, 0};
+static uint8_t segPicture[SEG_MAX][LED_COUNT][3];
 static float segLevel = 0;
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
@@ -465,12 +472,12 @@ static CrashRecord crashNote;       // the loop's once-a-second figures, copied 
 /* Where the chip's data memory is, and whether a word off the stack points into the program (flash or RAM code): that address,
    or 0. Inlined, as the handler may call nothing that is in flash. */
 #if CONFIG_IDF_TARGET_ARCH_RISCV
-static const uint32_t DATA_FROM = 0x3FC80000u, DATA_TO = 0x3FCE0000u;
+static const uint32_t DATA_FROM = 0x3FC80000u, DATA_TO = 0x3FCE0000u, STACK_BELOW = 0;
 static inline __attribute__((always_inline)) uint32_t crashCode(uint32_t v) {
   return !(v & 1) && ((v >= 0x42000000u && v < 0x42800000u) || (v >= 0x40380000u && v < 0x403E0000u)) ? v : 0;
 }
 #else
-static const uint32_t DATA_FROM = 0x3FFAE000u, DATA_TO = 0x40000000u;
+static const uint32_t DATA_FROM = 0x3FFAE000u, DATA_TO = 0x40000000u, STACK_BELOW = 16;   // the way back to a caller is kept in the 16 bytes under the stack
 static inline __attribute__((always_inline)) uint32_t crashCode(uint32_t v) {
   if (v < 0x40000000u) return 0;
   v = (v & 0x3FFFFFFFu) | 0x40000000u;   // a call keeps how far it moved the registers in the top two bits of the way back
@@ -504,8 +511,8 @@ extern "C" void IRAM_ATTR __attribute__((optimize("no-tree-loop-distribute-patte
     for (uint32_t i = 0; i < sizeof r.build; i++) r.build[i] = crashNote.build[i];
     uint32_t n = 0;
     /* Only within the chip's data memory, and only words that point into the program (flash or RAM code). */
-    if (r.sp >= DATA_FROM && r.sp < DATA_TO && !(r.sp & 3)) {
-      const uint32_t *p = (const uint32_t *)r.sp;
+    if (r.sp >= DATA_FROM + STACK_BELOW && r.sp < DATA_TO && !(r.sp & 3)) {
+      const uint32_t *p = (const uint32_t *)(r.sp - STACK_BELOW);
       for (uint32_t i = 0; i < 768 && (uint32_t)(p + i) < DATA_TO && n < CRASH_STACK; i++) {
         const uint32_t v = crashCode(p[i]);
         if (v && v != r.pc && v != r.ra && (n == 0 || r.stack[n - 1] != v)) r.stack[n++] = v;
@@ -699,6 +706,7 @@ static volatile uint8_t bandOwn[BANDS];   // from this bar's microphone, 0-255 e
 static uint8_t bandIn[BANDS];             // from a bar in the group
 static uint32_t bandInAt = 0;             // when they last came, 0 for never
 static char bandFrom[14] = "";            // which bar they come from
+static uint32_t bandAskedAt = 0;          // when a linked bar without a microphone last asked for this one's sound
 static bool bandInLive() { return bandInAt && millis() - bandInAt < 1500; }
 /* Where this bar sits in its group for music, worked out once a second: its place in name order, and how many. */
 static uint8_t musicPos = 0, musicOf = 1;
@@ -839,9 +847,16 @@ static void configToJson(JsonDocument &doc) {
   for (int k = 0; k < segCount; k++) {
     JsonObject one = parts.add<JsonObject>();
     if (k < segCount - 1) one["leds"] = segments[k].leds;   // the last has what is left
-    one["show"] = SG_NAMES[segments[k].show];
-    if (segments[k].reversed) one["reversed"] = true;
-    if (segments[k].show == SG_COLOUR) one["colour"] = colourText(segments[k].colour);
+    const Segment &seg = segments[k];
+    one["show"] = SG_NAMES[seg.show];
+    if (seg.reversed) one["reversed"] = true;
+    if (seg.show == SG_EFFECT) {
+      one["effect"] = FX_NAMES[seg.effect];
+      one["colour"] = colourText(seg.colour);
+      if (seg.colour2 != AUTO) one["colour2"] = colourText(seg.colour2);
+      if (seg.speed != 50) one["speed"] = seg.speed;
+    }
+    if (seg.show == SG_MUSIC) one["style"] = MS_NAMES[seg.style];
   }
   doc["cool"]["minutes"] = coolMinutes;
   doc["cool"]["target"] = coolTarget;
@@ -915,24 +930,6 @@ static const char *applyConfig(JsonVariantConst doc) {
   { int value;
     if (intIn(doc["longStrip"], 301, stripMax(), value)) { stripLength = value; stripLengthGiven = true; }
     if (intIn(doc["longOverride"], 301, stripMax(), value)) ledOverride = value; }
-  /* All of them or none: a list with something wrong in it leaves the ones there were. */
-  if (!doc["segments"].isNull()) {
-    JsonArrayConst list = doc["segments"].as<JsonArrayConst>();
-    if (!doc["segments"].is<JsonArrayConst>() || list.size() > SEG_MAX) return "Segments are a list of 0 to 8";
-    Segment parts[SEG_MAX];
-    uint8_t count = 0;
-    for (JsonVariantConst one : list) {
-      Segment &seg = parts[count++];
-      int value = 0;
-      if (!intIn(one["leds"], 1, STRIP_BYTES / 3, value) && (count < list.size() || !one["leds"].isNull())) return "A segment has at least 1 LED (leds); the last one needs no number, it has the rest";
-      const int show = one["show"].isNull() ? (int)SG_BAR : findName(SG_NAMES, SG_COUNT, one["show"].as<const char *>());
-      if (show < 0) return "A segment shows bar, more, state, colour or off";
-      seg.leds = value; seg.show = show; seg.reversed = one["reversed"] | false; seg.colour = 0xFFFFFF;
-      if (!one["colour"].isNull() && !parseColour(one["colour"].as<const char *>(), seg.colour)) return "A segment's colour is #RRGGBB";
-    }
-    memcpy(segments, parts, count * sizeof parts[0]);
-    segCount = count;
-  }
   if (!doc["split"].isNull()) { rgbSplit = doc["split"].as<bool>(); splitGiven = true; }
   if (!doc["cool"]["minutes"].isNull()) {
     int value;
@@ -1047,6 +1044,31 @@ static const char *applyConfig(JsonVariantConst doc) {
       kinds[at].effect = fx;
     }
     if (!one["on"].isNull()) kinds[at].on = one["on"].as<bool>();
+  }
+  /* Last, as what follows a field that is turned away is not read: a list from a later version costs only itself. All of them or
+     none: a list with something wrong in it leaves the segments there were. */
+  if (!doc["segments"].isNull()) {
+    JsonArrayConst list = doc["segments"].as<JsonArrayConst>();
+    if (!doc["segments"].is<JsonArrayConst>() || list.size() > SEG_MAX) return "Segments are a list of 0 to 8";
+    Segment parts[SEG_MAX];
+    uint8_t count = 0;
+    for (JsonVariantConst one : list) {
+      Segment &seg = parts[count++];
+      int value = 0, speed = 50;
+      if (!intIn(one["leds"], 1, STRIP_BYTES / 3, value) && (count < list.size() || !one["leds"].isNull())) return "A segment has at least 1 LED (leds); the last one needs no number, it has the rest";
+      const int show = one["show"].isNull() ? (int)SG_BAR : findName(SG_NAMES, SG_COUNT, one["show"].as<const char *>());
+      if (show < 0) return "A segment shows bar, more, state, effect, music or off";
+      const int effect = one["effect"].isNull() ? (int)FX_SOLID : findName(FX_NAMES, FX_COUNT, one["effect"].as<const char *>());
+      if (effect < 0) return "Unknown effect";
+      const int style = one["style"].isNull() ? (int)MS_METER : findName(MS_NAMES, MS_COUNT, one["style"].as<const char *>());
+      if (style < 0) return "Music style is meter, pulse, wave, centre, flow, ripple, sparkle or glow";
+      if (!one["speed"].isNull() && !intIn(one["speed"], 1, 100, speed)) return "Speed is 1-100";
+      seg = {(uint16_t)value, (uint8_t)show, one["reversed"] | false, (uint8_t)effect, (uint8_t)speed, (uint8_t)style, 0xFFFFFF, AUTO};
+      if (!one["colour"].isNull() && !parseColour(one["colour"].as<const char *>(), seg.colour)) return "A segment's colour is #RRGGBB";
+      if (!one["colour2"].isNull() && !parseColour(one["colour2"].as<const char *>(), seg.colour2)) return "A segment's second colour is #RRGGBB";
+    }
+    memcpy(segments, parts, count * sizeof parts[0]);
+    segCount = count;
   }
   return nullptr;
 }
@@ -2606,7 +2628,15 @@ static void along(const float pal[2][3], float x, float out[3]) {
 /* x reduced to [0, period), worked in double and handed back as a float. The lamp effects' phases are taken this way so they stay exact however long the bar has been on, and do not jump when a shorter clock starts again (they did, every 2 h 47 min, 0.7.12). */
 static float cyc(double x, double period) { return (float)fmod(x, period); }
 
-static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8_t speed, double t, float dt) {
+/* What an effect remembers from one frame to the next. The bar has one, and so has each segment with an effect of its own. */
+struct FxMemory {
+  float heat[LED_COUNT], glow[LED_COUNT], tint[LED_COUNT][3], flick[LED_COUNT], dis[LED_COUNT], drops[8], flickAll, bolt;
+  int dropCount, boltFrom, boltTo;
+  bool disTo[LED_COUNT];
+};
+static FxMemory fxMemory;
+
+static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8_t speed, double t, float dt, FxMemory &m) {
   const float pal[2][3] = {
     {(float)((colour >> 16) & 255), (float)((colour >> 8) & 255), (float)(colour & 255)},
     {(float)((colour2 >> 16) & 255), (float)((colour2 >> 8) & 255), (float)(colour2 & 255)},
@@ -2615,9 +2645,10 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
   /* The lamp effects run at a speed of about 1-8 (4 is middling); the page's 1-100 maps onto that. */
   const float s = 0.5f + speed / 100.0f * 7.5f;
   const int N = LED_COUNT;
-  static float heat[LED_COUNT], glow[LED_COUNT], tint[LED_COUNT][3];
-  static float drops[8];
-  static int dropCount = 0;
+  float *heat = m.heat, *glow = m.glow, *drops = m.drops, *flick = m.flick, *dis = m.dis, (*tint)[3] = m.tint;
+  bool *disTo = m.disTo;
+  float &flickAll = m.flickAll, &bolt = m.bolt;
+  int &dropCount = m.dropCount, &boltFrom = m.boltFrom, &boltTo = m.boltTo;
   /* Each effect's phases, once per frame: the work in double is ten calls, not ten for every LED. */
   const double TAU = 6.283185307179586, sd = s;
   const float waveDrift = cyc(t * 0.05 * sd, 1), waveBend = cyc(t * 0.6 * sd, TAU), waveLevel = cyc(t * 0.9 * sd, TAU);
@@ -2625,8 +2656,6 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
   const int theatre = (int)cyc(t * sd * 3, 3);
   const float aurora1 = cyc(t * sd * 0.35, TAU), aurora2 = cyc(t * sd * 0.25, TAU), auroraDrift = cyc(t * 0.02 * sd, 1);
   const float heart = cyc(t * sd * 0.25, 1), strobe = cyc(t * sd * 0.6, 1), ripple = cyc(t * sd * 1.6, TAU), stack = cyc(t * sd * 0.12, 2);
-  static float flick[LED_COUNT];
-  static float flickAll = 1;
   /* 0.7.21's. */
   const float fade = cyc(t * sd * 0.4, TAU), plasma1 = cyc(t * sd * 0.9, TAU), plasma2 = cyc(t * sd * 0.6, TAU), plasmaDrift = cyc(t * 0.03 * sd, 1);
   const float lava1 = cyc(t * sd * 0.15, TAU), lava2 = cyc(t * sd * 0.11, TAU), drip = cyc(t * sd * 0.2, 1);
@@ -2637,10 +2666,6 @@ static void paintEffect(uint8_t effect, uint32_t colour, uint32_t colour2, uint8
     /* A ball's height is |sin|: a bounce off the end of the bar, quickest there and slowest at the top, each ball with its own rhythm. */
     bounce[n] = (N - 1) * fabsf(sinf(cyc(t * sd * (0.45 + 0.13 * n) + n * 0.9, TAU / 2)));
   }
-  static float dis[LED_COUNT];
-  static bool disTo[LED_COUNT];
-  static float bolt = 0;
-  static int boltFrom = 0, boltTo = 0;
 
   for (int i = 0; i < N; i++) {
     float *c = fxColour[i];
@@ -2952,30 +2977,35 @@ static void outBegin() {
 /* The 25-LED picture on a strip of any length: the nearest of the 25 for each LED, so a longer strip shows the same picture, stretched.
    A strip whose length is set is sent a few more LEDs than that, always dark: a strip longer than the length set would otherwise
    leave its last LEDs showing whatever they last caught. A bar told it has fewer than it comes with is sent all of its own. */
-static void outSegments(Adafruit_NeoPixel &s, int n) {
-  int size[SEG_MAX], start[SEG_MAX], whole[SEG_MAX], first[SEG_MAX], at = 0, lead = -1;
-  /* How long each stretch is; and, for the ones that show the bar, how many LEDs that bar is over and where in it they begin. */
-  for (int k = 0; k < segCount; k++) {
-    size[k] = k == segCount - 1 ? n - at : min<int>(segments[k].leds, n - at);
-    at += size[k];
-    start[k] = 0; whole[k] = size[k]; first[k] = k;
+struct SegPlan { int size[SEG_MAX], start[SEG_MAX], whole[SEG_MAX], first[SEG_MAX]; };
+/* How long each stretch of n LEDs is; and for each, how many LEDs its picture is over and where in it this stretch begins. */
+static void segPlan(SegPlan &p, int n) {
+  for (int k = 0, at = 0, lead = -1; k < segCount; k++) {
+    p.size[k] = k == segCount - 1 ? n - at : min<int>(segments[k].leds, n - at);
+    at += p.size[k];
+    p.start[k] = 0; p.whole[k] = p.size[k]; p.first[k] = k;
     if (segments[k].show == SG_BAR || (segments[k].show == SG_MORE && lead < 0)) lead = k;
-    else if (segments[k].show == SG_MORE) { first[k] = lead; start[k] = whole[lead]; whole[lead] += size[k]; }
+    else if (segments[k].show == SG_MORE) { p.first[k] = lead; p.start[k] = p.whole[lead]; p.whole[lead] += p.size[k]; }
   }
-  at = 0;
-  for (int k = 0; k < segCount; k++) {
-    const Segment &seg = segments[k];
-    uint8_t wire[3] = {0, 0, 0};
-    if (seg.show == SG_STATE) wireOrder(segState[0], segState[1], segState[2], wire);
-    if (seg.show == SG_COLOUR) wireOrder(((seg.colour >> 16) & 255) * segLevel, ((seg.colour >> 8) & 255) * segLevel, (seg.colour & 255) * segLevel, wire);
-    const int over = whole[first[k]];
-    for (int j = 0; j < size[k]; j++, at++) {
-      if (seg.show == SG_BAR || seg.show == SG_MORE) {
-        const int in = start[k] + (seg.reversed ? size[k] - 1 - j : j), i = over == LED_COUNT ? in : min(LED_COUNT - 1, in * LED_COUNT / over);
-        wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
-      }
-      s.setPixelColor(reversed ? n - 1 - at : at, wire[0], wire[1], wire[2]);
-    }
+}
+/* What LED j of stretch k shows: red, green, blue. */
+static const uint8_t *segLed(const SegPlan &p, int k, int j) {
+  static const uint8_t DARK[3] = {0, 0, 0};
+  const Segment &seg = segments[k];
+  if (seg.show == SG_STATE) return segState;
+  if (seg.show == SG_OFF) return DARK;
+  const int over = p.whole[p.first[k]], in = p.start[k] + (seg.reversed ? p.size[k] - 1 - j : j);
+  const int i = over == LED_COUNT ? in : min(LED_COUNT - 1, in * LED_COUNT / over);
+  return seg.show == SG_BAR || seg.show == SG_MORE ? frame[i] : segPicture[k][i];
+}
+static void outSegments(Adafruit_NeoPixel &s, int n) {
+  SegPlan p;
+  segPlan(p, n);
+  for (int k = 0, at = 0; k < segCount; k++) for (int j = 0; j < p.size[k]; j++, at++) {
+    const uint8_t *c = segLed(p, k, j);
+    uint8_t wire[3];
+    wireOrder(c[0], c[1], c[2], wire);
+    s.setPixelColor(reversed ? n - 1 - at : at, wire[0], wire[1], wire[2]);
   }
 }
 static void outStrip(Adafruit_NeoPixel &s) {
@@ -3016,6 +3046,7 @@ static void outShow() {
 static void outDark() {
   memset(frame, 0, sizeof frame);
   memset(segState, 0, sizeof segState);
+  memset(segPicture, 0, sizeof segPicture);
   segLevel = 0;
   outShow();
 }
@@ -3033,6 +3064,7 @@ static void renderProgress() {
   }
   for (int c = 0; c < 3; c++) segState[c] = ((PROGRESS_COLOUR >> (16 - 8 * c)) & 255) * level;
   segLevel = level;
+  memset(segPicture, 0, sizeof segPicture);   // the effects and the music wait: an update needs the time they take
   outShow();
 }
 
@@ -3138,9 +3170,9 @@ static void musicColour(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b) {
     default: meterColour(along, r, g, b); return;
   }
 }
-static void musicLed(int i, float t, uint8_t &r, uint8_t &g, uint8_t &b, float &v) {
+static void musicLed(int i, float t, uint8_t style, uint8_t &r, uint8_t &g, uint8_t &b, float &v) {
   musicColour(i, t, r, g, b);
-  switch (musicStyle) {
+  switch (style) {
     case MS_PULSE: v = 0.08f + 0.92f * max(mPulse, mLevel * 0.35f); return;
     case MS_CENTRE: {
       const float lit = mLevel * (LED_COUNT / 2.0f + 0.5f) - fabsf(i - (LED_COUNT - 1) / 2.0f);
@@ -3191,15 +3223,105 @@ static bool musicShowing(State state, Source source) {
   return musicIdle && sound && (state == ST_IDLE || state == ST_READY || state == ST_FINISHED || state == ST_OFFLINE);
 }
 
+/* The effects that are drawn for the whole bar at once (paintEffect), ahead of asking lookLed for each LED. */
+static bool isLamp(uint8_t effect) { return effect >= FX_GRADIENT && effect != FX_MARQUEE; }
+/* One LED of a look: its colour, and how bright it is before the level. fillTo is how far Fill and its like go, 0 to 25. */
+static void lookLed(int i, const Look &look, float fillTo, float t, uint8_t &r, uint8_t &g, uint8_t &b, float &v) {
+  /* 1-100 on the page is 0.1 to 2 cycles a second. */
+  const float rate = 0.1f + look.speed / 100.0f * 1.9f, unlit = glow ? 0.2f : 0;   // what an unlit LED shows: see render
+  const uint8_t baseR = (look.colour >> 16) & 255, baseG = (look.colour >> 8) & 255, baseB = look.colour & 255;
+  r = baseR; g = baseG; b = baseB; v = 1;
+  switch (look.effect) {
+    case FX_BREATHE: v = (glow ? 0.10f : 0) + (glow ? 0.90f : 1) * (0.5f - 0.5f * cosf(2 * PI * t * rate * 0.5f)); break;
+    case FX_FILL: case FX_MARQUEE: {
+      /* The LED the edge is in is lit in proportion, so progress moves smoothly rather than a whole LED at a time. The rest stay faintly lit so the bar never looks switched off mid-print. */
+      float lit = fillTo - i;
+      /* Marquee: the filled part sits a little lower and a band three LEDs either side runs through it from the start to the edge, faster with the speed. */
+      float m = 1;
+      if (look.effect == FX_MARQUEE && lit > 0) {
+        const float head = fmodf(t * rate * 8, fillTo + 6) - 3;
+        m = 0.55f + 0.45f * max(0.0f, 1 - fabsf(i - head) / 3.0f);
+      }
+      v = lit >= 1 ? m : lit > 0 ? max(lit * m, unlit) : unlit;
+      /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
+      if (look.colour2 != AUTO && look.colour2 != NONE) {
+        const float k = constrain(lit, 0.0f, 1.0f) * m, under = (1 - constrain(lit, 0.0f, 1.0f)) * 0.1225f;
+        r = baseR * k + ((look.colour2 >> 16) & 255) * under;
+        g = baseG * k + ((look.colour2 >> 8) & 255) * under;
+        b = baseB * k + (look.colour2 & 255) * under;
+        v = 1;
+      }
+      break;
+    }
+    case FX_FLASH: v = fmodf(t * rate * 2, 1) < 0.5f ? 1 : (glow ? 0.15f : 0); break;
+    case FX_CHASE: {
+      float head = fmodf(t * rate * LED_COUNT * 0.5f, LED_COUNT);
+      float behind = fmodf(head - i + LED_COUNT, LED_COUNT);
+      v = behind < 6 ? 1 - behind / 6 : unlit;
+      if (v < unlit) v = unlit;
+      break;
+    }
+    case FX_RAINBOW: hsv(fmodf((float)i / LED_COUNT + t * rate * 0.2f, 1), r, g, b); break;
+    default:
+      if (isLamp(look.effect)) {
+        r = constrain(fxColour[i][0], 0.0f, 255.0f); g = constrain(fxColour[i][1], 0.0f, 255.0f); b = constrain(fxColour[i][2], 0.0f, 255.0f);
+        v = fxLevel[i];
+      }
+      break;
+  }
+}
+
+/* The pictures of the segments that have an effect or a music style of their own. After the bar's own, which uses the same
+   workings, and even with no segments at all, so that what one remembered is let go. heard: the music has been listened to
+   for this frame already. */
+static void drawSegments(float fillTo, float t, float dt, bool heard) {
+  static FxMemory *memory[SEG_MAX];
+  for (int k = 0; k < SEG_MAX; k++) {
+    const Segment &seg = segments[k];
+    const bool here = k < segCount && !isRgb(), own = here && seg.show == SG_EFFECT, lamp = own && isLamp(seg.effect);
+    if (!lamp && memory[k]) { free(memory[k]); memory[k] = nullptr; }
+    if (!own && !(here && seg.show == SG_MUSIC)) continue;
+    if (lamp && !memory[k]) memory[k] = (FxMemory *)calloc(1, sizeof(FxMemory));
+    if (segLevel <= 0 || (lamp && !memory[k])) { memset(segPicture[k], 0, sizeof segPicture[k]); continue; }
+    const Look look(seg.colour, seg.effect, seg.speed, seg.colour2);
+    if (lamp) paintEffect(look.effect, look.colour, secondColour(look), look.speed, esp_timer_get_time() / 1e6, dt, *memory[k]);
+    if (!own && !heard) { musicFrame(dt); heard = true; }
+    for (int i = 0; i < LED_COUNT; i++) {
+      uint8_t r, g, b;
+      float v = 0;
+      if (own) lookLed(i, look, fillTo, t, r, g, b, v); else musicLed(i, t, seg.style, r, g, b, v);
+      const float scale = v * v * segLevel;
+      segPicture[k][i][0] = r * scale; segPicture[k][i][1] = g * scale; segPicture[k][i][2] = b * scale;
+    }
+  }
+}
+/* How bright the segments that are not the bar are: the bar's own brightness, whatever a state's look has, so a steady light
+   stays steady; but dark or dim with the schedule, and with Idle or Offline once their time is up. */
+static float plainLevel(bool timeUp) { return (schedActive() ? schedLevel : timeUp ? min(brightness, timeUpLevel) : brightness) / 100.0f; }
+
 static void render() {
   if (barProgress >= 0) return renderProgress();
+  /* Seconds, starting again every 10,000 of them. A float of the whole uptime runs out of digits: the effects went jerky after a couple of weeks and the error flash stopped after 39 days (0.7.11). At 10,000 s every speed on the page has done a whole number of breathe, flash, chase and rainbow cycles, so nothing jumps there. */
+  const float t = (millis() % 10000000UL) / 1000.0f;
+  static uint32_t lastFrameMs = 0;
+  const float dt = lastFrameMs ? min(0.1f, (millis() - lastFrameMs) / 1000.0f) : 0.025f;
+  lastFrameMs = millis();
   /* Another bar's lights, when this one mirrors it; the button's own notice still shows over them. */
   if (mirrorLive() && !(noticeUntil && millis() < noticeUntil)) {
     memcpy(frame, mirrorFrame, sizeof frame);
-    /* Only the other bar's picture comes across, so its brightest LED stands for its colour, and a dark one for all of it dark. */
-    int most = -1;
-    for (int i = 0; i < LED_COUNT; i++) { const int sum = frame[i][0] + frame[i][1] + frame[i][2]; if (sum > most) { most = sum; memcpy(segState, frame[i], sizeof segState); } }
-    segLevel = most > 0 ? (schedActive() ? schedLevel : brightness) / 100.0f : 0;
+    /* Only the other bar's picture comes across, so its brightest LED stands for its colour, followed slowly: in a picture of many
+       colours another LED is the brightest each moment. Dark for a moment is part of a flash or a breath; for 5 s, it is off. */
+    static uint32_t litAt = 0;
+    static float hue[3];
+    int most = 0, best = 0;
+    for (int i = 0; i < LED_COUNT; i++) { const int sum = frame[i][0] + frame[i][1] + frame[i][2]; if (sum > most) { most = sum; best = i; } }
+    if (most) { litAt = millis() | 1; for (int c = 0; c < 3; c++) hue[c] += (frame[best][c] - hue[c]) * min(1.0f, dt * 2); }
+    const bool on = litAt && millis() - litAt < 5000;
+    for (int c = 0; c < 3; c++) segState[c] = on ? hue[c] : 0;
+    segLevel = on ? plainLevel(false) : 0;
+    float fill = 0;
+    if (segCount) { Source source; shown(fill, source); }
+    drawSegments(fill / 100.0f * LED_COUNT, t, dt, false);
     outShow();
     mirrorSend();
     return;
@@ -3227,28 +3349,22 @@ static void render() {
   if (manual) fill = 100;
   const bool dark = state == ST_OFF && !addon && !manual;
   const float fillTo = fill / 100.0f * LED_COUNT;
-  /* Seconds, starting again every 10,000 of them. A float of the whole uptime runs out of digits: the effects went jerky after a couple of weeks and the error flash stopped after 39 days (0.7.11). At 10,000 s every speed on the page has done a whole number of breathe, flash, chase and rainbow cycles, so nothing jumps there. */
-  const float t = (millis() % 10000000UL) / 1000.0f;
-  /* 1-100 on the page is 0.1 to 2 cycles a second. */
-  const float rate = 0.1f + look.speed / 100.0f * 1.9f;
   /* The dark spell's level wins; otherwise the state's own brightness, where it has one. Only the bar's own looks have one: a look from Home Assistant or an add-on keeps the bar's. */
   const uint8_t ownLevel = manual || (addon && addon->kind == ADDON_LOOK) ? 0 : looks[state].level;
   uint8_t lit = schedActive() ? schedLevel : ownLevel ? ownLevel : brightness;
   /* Idle or Offline past its time limit, with a dim level chosen: dimmed, never brightened. The dark spell's level already wins. */
-  if (!schedActive() && timeUpLevel && (state == ST_IDLE || state == ST_OFFLINE) && source != SRC_PREVIEW && stateOverLimit(state)) lit = min(lit, timeUpLevel);
+  const bool timeUp = !schedActive() && timeUpLevel && (state == ST_IDLE || state == ST_OFFLINE) && source != SRC_PREVIEW && stateOverLimit(state);
+  if (timeUp) lit = min(lit, timeUpLevel);
   const float level = lit / 100.0f;
   const uint8_t baseR = (look.colour >> 16) & 255, baseG = (look.colour >> 8) & 255, baseB = look.colour & 255;
   /* Meters share the bar equally, with one dark LED between neighbours so two full meters do not read as one. */
   const int meters = addon && addon->kind == ADDON_METERS ? addon->meterCount : 0;
   const float meterSpan = meters ? (LED_COUNT - (meters - 1)) / (float)meters : 0;
-  static uint32_t lastFrameMs = 0;
-  const float dt = lastFrameMs ? min(0.1f, (millis() - lastFrameMs) / 1000.0f) : 0.025f;
-  lastFrameMs = millis();
   /* What an unlit LED shows: 0.2 squared below is a 4% glow (0.05 came out as nothing at all on the real LEDs, 0.1.0), or fully off when the owner turned the glow off (0.7.17: "the LEDs that should be off sit at 1%"). */
   const float unlit = glow ? 0.2f : 0;
-  const bool lampFx = !dark && !music && look.effect >= FX_GRADIENT && look.effect != FX_MARQUEE;
+  const bool lampFx = !dark && !music && isLamp(look.effect);
   if (music) musicFrame(dt);
-  if (lampFx) paintEffect(look.effect, look.colour, secondColour(look), look.speed, esp_timer_get_time() / 1e6, dt);   // microseconds since start in 64 bits: no wrap for centuries
+  if (lampFx) paintEffect(look.effect, look.colour, secondColour(look), look.speed, esp_timer_get_time() / 1e6, dt, fxMemory);   // microseconds since start in 64 bits: no wrap for centuries
 
   for (int i = 0; i < LED_COUNT; i++) {
     uint8_t r = baseR, g = baseG, b = baseB;
@@ -3257,7 +3373,7 @@ static void render() {
       r = g = b = 255;
       v = i < noticeQuarters * LED_COUNT / 4 ? 0.7f : 0;
     } else if (music) {
-      musicLed(i, t, r, g, b, v);
+      musicLed(i, t, musicStyle, r, g, b, v);
     } else if (addon && addon->kind == ADDON_FRAME) {
       r = addon->pixels[i][0]; g = addon->pixels[i][1]; b = addon->pixels[i][2];
     } else if (meters) {
@@ -3270,44 +3386,7 @@ static void render() {
         const float lit = addon->meterValue[which] / 100.0f * meterSpan - within;
         v = lit >= 1 ? 1 : lit > 0 ? max(lit, unlit) : unlit;
       }
-    } else switch (dark ? FX_SOLID : look.effect) {
-      case FX_BREATHE: v = (glow ? 0.10f : 0) + (glow ? 0.90f : 1) * (0.5f - 0.5f * cosf(2 * PI * t * rate * 0.5f)); break;
-      case FX_FILL: case FX_MARQUEE: {
-        /* The LED the edge is in is lit in proportion, so progress moves smoothly rather than a whole LED at a time. The rest stay faintly lit so the bar never looks switched off mid-print. */
-        float lit = fillTo - i;
-        /* Marquee: the filled part sits a little lower and a band three LEDs either side runs through it from the start to the edge, faster with the speed. */
-        float m = 1;
-        if (look.effect == FX_MARQUEE && lit > 0) {
-          const float head = fmodf(t * rate * 8, fillTo + 6) - 3;
-          m = 0.55f + 0.45f * max(0.0f, 1 - fabsf(i - head) / 3.0f);
-        }
-        v = lit >= 1 ? m : lit > 0 ? max(lit * m, unlit) : unlit;
-        /* A second colour the owner chose is the background: at 12% (0.1225 = 0.35 squared), enough to tell its colour, with the edge LED blending from it to the first. */
-        if (look.colour2 != AUTO && look.colour2 != NONE) {
-          const float k = constrain(lit, 0.0f, 1.0f) * m, under = (1 - constrain(lit, 0.0f, 1.0f)) * 0.1225f;
-          r = baseR * k + ((look.colour2 >> 16) & 255) * under;
-          g = baseG * k + ((look.colour2 >> 8) & 255) * under;
-          b = baseB * k + (look.colour2 & 255) * under;
-          v = 1;
-        }
-        break;
-      }
-      case FX_FLASH: v = fmodf(t * rate * 2, 1) < 0.5f ? 1 : (glow ? 0.15f : 0); break;
-      case FX_CHASE: {
-        float head = fmodf(t * rate * LED_COUNT * 0.5f, LED_COUNT);
-        float behind = fmodf(head - i + LED_COUNT, LED_COUNT);
-        v = behind < 6 ? 1 - behind / 6 : unlit;
-        if (v < unlit) v = unlit;
-        break;
-      }
-      case FX_RAINBOW: hsv(fmodf((float)i / LED_COUNT + t * rate * 0.2f, 1), r, g, b); break;
-      default:
-        if (lampFx) {
-          r = constrain(fxColour[i][0], 0.0f, 255.0f); g = constrain(fxColour[i][1], 0.0f, 255.0f); b = constrain(fxColour[i][2], 0.0f, 255.0f);
-          v = fxLevel[i];
-        }
-        break;
-    }
+    } else lookLed(i, look, fillTo, t, r, g, b, v);
     if ((dark && !music && !notice) || haOff) v = 0;
     /* Squared: LEDs are far from linear, and without it "breathe" spends most of its time looking fully on. */
     const float scale = v * v * level;
@@ -3316,7 +3395,8 @@ static void render() {
   }
   const bool out = (dark && !music && !notice) || haOff;
   segState[0] = out ? 0 : baseR * level; segState[1] = out ? 0 : baseG * level; segState[2] = out ? 0 : baseB * level;
-  segLevel = out ? 0 : (schedActive() ? schedLevel : brightness) / 100.0f;   // the bar's own brightness, whatever a state's look has, so a steady light stays steady
+  segLevel = out ? 0 : plainLevel(timeUp);
+  drawSegments(fillTo, t, dt, music);
   outShow();
   mirrorSend();
 }
@@ -3785,6 +3865,7 @@ static void boardBegin() {
   myBoardHow = how;
   boardHow = HOW_NAMES[how];
   if (isRgb()) strcpy(order, "RGB");
+  if (isOwn()) strcpy(order, STRIPS[ownKind].order);   // the kind is kept through a reset of the settings, and the order it starts with goes with it
   if (isLux()) stripLength = 16;
   strlcpy(hostName, DEFAULT_HOST, sizeof hostName);
   logLine("Board: %s, %s", boardName(), boardHowText());
@@ -4012,6 +4093,9 @@ static void handleStatus() {
   doc["firmware"] = FW_NAME;
   doc["version"] = FW_VERSION;
   doc["chip"] = CHIP_NAME;
+#if CONFIG_IDF_TARGET_ESP32
+  if (!pins1617()) { doc["noPins"][0] = 16; doc["noPins"][1] = 17; }   // of the list the page has for this chip
+#endif
   doc["build"] = BUILD_ID;
   doc["uptime"] = millis() / 1000;
   /* Why the bar last started: a crash or a watchdog says something is wrong, a restart or power-on does not. */
@@ -4078,10 +4162,7 @@ static void handleStatus() {
   doc["strip"]["lit"] = litLeds();
   doc["strip"]["own"] = ownLeds();
   doc["strip"]["max"] = ownLeds() ? stripMax() : 0;
-  if (segCount) {   // what the segments that are not the bar show just now: the state's colour as it is sent, and how bright (0-1) one's own colour is
-    doc["strip"]["state"] = colourText((uint32_t)segState[0] << 16 | segState[1] << 8 | segState[2]);
-    doc["strip"]["level"] = segLevel;
-  }
+  doc["strip"]["every"] = frameGap();   // milliseconds from one picture to the next
   doc["board"] = boardId();   // empty while the board is not known
   doc["boardName"] = boardName();
   doc["boardHow"] = boardHow;
@@ -4216,7 +4297,7 @@ static void handleStatus() {
     /* What the description cannot say: that it is Panda State, which version, for which board. */
     char board[16], build[48];
     otherSlotTag(other, board, sizeof board, build, sizeof build);
-    if (board[0]) { otherDoc["board"] = board; otherDoc["panda"] = build; }
+    if (board[0]) { otherDoc["fits"] = imageFits(board); otherDoc["board"] = board; otherDoc["panda"] = build; }
     otherDoc["ours"] = slotIsPanda(other, desc);   // the page offers the backup when it is not
   } else {
     otherDoc["label"] = other ? other->label : "?";
@@ -4606,6 +4687,7 @@ static void groupStatusJson(JsonDocument &doc) {
 /* Music together: once a second, where this bar sits in name order; and, on a bar with a microphone in Music mode
    (or Music between prints), its eight parts to every bar in the group, about 30 times a second: "PSM1B", its id in
    14, then the eight levels, one byte each. Sent only while it has a group, and only inside the home network. */
+static bool musicSegment() { for (int k = 0; k < segCount; k++) if (segments[k].show == SG_MUSIC) return true; return false; }
 static void musicGroupLoop() {
   static uint32_t placedAt = 0;
   static uint32_t peerIp[GROUP_MAX];
@@ -4626,8 +4708,22 @@ static void musicGroupLoop() {
     groupLockGive();
     musicPos = min((int)before, musicOf - 1);
   }
-  if (mirrorSock < 0 || !ipCount || !hasMic() || !audioRunning || (mode != MODE_MUSIC && !musicIdle)) return;
+  if (mirrorSock < 0 || !ipCount) return;
   static uint32_t sentAt = 0;
+  /* A music segment on a bar with no microphone: it asks the others for their sound, which they share by themselves only while
+     the group is dancing. Bars before 1.7 do not know the question and let it pass. */
+  if (!hasMic() && musicSegment() && millis() - sentAt > 2000) {
+    sentAt = millis();
+    uint8_t ask[5 + 14] = {};
+    memcpy(ask, "PSM1L", 5); strncpy((char *)ask + 5, barId(), 13);
+    for (int i = 0; i < ipCount; i++) {
+      sockaddr_in to = {};
+      to.sin_family = AF_INET; to.sin_port = htons(MIRROR_PORT); to.sin_addr.s_addr = peerIp[i];
+      sendto(mirrorSock, ask, sizeof ask, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
+    }
+  }
+  const bool asked = bandAskedAt && millis() - bandAskedAt < 5000;
+  if (!hasMic() || !audioRunning || (mode != MODE_MUSIC && !musicIdle && !asked)) return;
   if (millis() - sentAt < 33) return;
   sentAt = millis();
   uint8_t pkt[5 + 14 + BANDS] = {};
@@ -4676,6 +4772,10 @@ static void mirrorLoop() {
         if (!w.until || (int32_t)(w.until - millis()) <= 0) slot = &w;
       }
       slot->ip = from.sin_addr.s_addr; slot->port = ntohs(from.sin_port); slot->until = (millis() + 5000) | 1;
+    } else if (got == 5 + 14 && !memcmp(buf, "PSM1L", 5)) {
+      groupLockTake();
+      if (peerAt(who) >= 0) bandAskedAt = millis() | 1;
+      groupLockGive();
     } else if (got == 5 + 14 + BANDS && !memcmp(buf, "PSM1B", 5)) {
       /* Sound from a bar in the group: the first one heard is followed until it goes quiet for a second and a half. */
       if (hasMic() && audioRunning) continue;
@@ -5278,7 +5378,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"GET /api/status","does":"Everything: what is showing and why, printer link, microphone, clock, add-ons, settings, the 25 LEDs as hex"},
 {"call":"POST /api/state","body":{"state":"idle|printing|paused|finished|cooling|ready|error|off","progress":"0-100"},"does":"A controller saying what the printer is doing. Repeat at least every 45 s; when it stops, the bar's own printer link takes over"},
 {"call":"POST /api/addon","body":{"id":"a-z0-9-_ up to 15","name":"shown on the page","ttl":"seconds this post stays valid, default 120","look":{"colour":"#RRGGBB","colour2":"#RRGGBB","effect":"any effect listed under /api/config","speed":"1-100","progress":"0-100"},"meters":[{"value":"0-100","colour":"#RRGGBB"}],"frame":"25 colours as a list of #RRGGBB or 150 hex digits"},"does":"An add-on saying what it wants shown: send ONE of look, meters (1-4) or frame, and keep posting. Shown only if picked under Add-ons. {id, remove:true} withdraws it"},
-{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"LEDs on the strip, from 1 (Panda Status, Lux, Creator Status, custom)","ledOverride":"your own number of LEDs, from 1, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status, with the most the chip has memory for)","segments":"a list of up to 8 of {leds, show, reversed, colour}: the strip in stretches from its start, the last with all the LEDs left. show is bar (the whole bar), more (the bar, going on from the last such stretch), state (the colour of what is showing), colour (your own, #RRGGBB) or off. An empty list: the whole strip is one bar","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
+{"call":"POST /api/config","body":{"brightness":"0-100","mode":"status|music","music":{"sensitivity":"low|medium|high|auto","idle":"true: music between prints, in the mode that follows the printer","style":"meter|pulse|wave|centre|flow|ripple|sparkle|glow","colours":"meter|across|cycle|own","colour":"#RRGGBB (own)","colour2":"#RRGGBB (own)","speed":"1-100"},"musicPart":"auto|whole|bass|mids|highs: which part of the sound this bar follows (not shared with the group)","states":{"<state>":{"colour":"#RRGGBB","colour2":"#RRGGBB or auto","on":"true|false","effect":"one of the effects listed in GET /api/status (effects)","speed":"1-100"}},"error":{"minutes":"0-1440: how long an error is shown before the idle look returns; 0 until it clears"},"cool":{"minutes":"0-120","target":"20-60"},"schedule":{"enabled":true,"from":"HH:MM","to":"HH:MM","level":"0-100","timeUp":"0-100: Idle and Offline past their time limit dim to this; 0 is dark","light":"true: dark while a Bambu printer's chamber light is off"},"time":{"tz":"POSIX rule","zone":"label"},"addon":{"show":"<id> or empty","when":"idle|always"},"order":"GRB|RGB|...","reversed":false,"stripLength":"LEDs on the strip, from 1 (Panda Status, Lux, Creator Status, custom)","ledOverride":"your own number of LEDs, from 1, on any bar but the RGB Controller; 0: the bar's own (strip in GET /api/status, with the most the chip has memory for)","segments":"a list of up to 8 of {leds, show, reversed, effect, colour, colour2, speed, style}: the strip in stretches from its start, the last with all the LEDs left. show is bar (the whole bar), more (the bar, going on from the last such stretch), state (the colour of what is showing), effect (one of effects in GET /api/status, with colour, colour2 as #RRGGBB and speed 1-100), music (style as in music) or off. An empty list: the whole strip is one bar","glow":"true: unlit LEDs keep a faint glow; false: fully off","controllers":"false: the bar turns away POST /api/state and MQTT state/set and follows the printer","followPrinter":"true (the default): a Bambu Lab printer that has not answered for two minutes and announces itself at a new address is followed there","errorKinds":{"plate|filament|printer":{"colour":"#RRGGBB","effect":"one of the effects","on":"true: errors of this kind have this look instead of Error's"}}},"does":"Change any subset of the settings; saved"},
 {"call":"POST /api/preview","body":{"state":"<state>","progress":"0-100","seconds":"1-120","kind":"with state error: plate|filament|printer, to try that kind's look"},"does":"Show a state briefly without it counting as the printer's"},
 {"call":"POST /api/printer","body":{"ip":"...","serial":"...","code":"..."},"does":"Pair with a Bambu printer; ip and serial may be left out for a printer in printersFound; {forget:true} unpairs"},
 {"call":"POST /api/printer","body":{"type":"klipper","host":"IP or name.local","port":"7125","key":"Moonraker API key, optional"},"does":"Follow a Klipper printer through Moonraker instead (polled every 2 s)"},
@@ -5682,7 +5782,8 @@ static void handleBoard() {
   if (reorder) strcpy(order, STRIPS[kind].order);
   saveConfig();
   /* The settings first, as they need the most room, then the board: anything the store has no room for leaves the bar as it was. */
-  if (((leds || reorder) && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind, power < 0 ? NO_PIN : power)) || !boardSave(to, HOW_OWNER)) {
+  const bool mustSave = leds || reorder || strcmp(order, wasOrder) || stripLength != wasLength || ledOverride != wasOverride || segCount != wasCount;
+  if ((mustSave && !cfgSaveOk) || (to == BD_OWN && !ownSave(pin, kind, power < 0 ? NO_PIN : power)) || !boardSave(to, HOW_OWNER)) {
     myBoard = wasBoard; stripLength = wasLength; ledOverride = wasOverride; segCount = wasCount; strcpy(order, wasOrder);
     if (isOwn()) ownSave(ownPin, ownKind, ownPower);
     saveConfig();
@@ -5892,7 +5993,7 @@ static void handleUpdateChunk() {
     uploadOnTrial = false;
     barProgress = -1;
   }
-  if (barProgress >= 0 && millis() - drawnAt > 150) { drawnAt = millis(); renderProgress(); }
+  if (barProgress >= 0 && millis() - drawnAt > max<uint32_t>(150, 2 * frameGap())) { drawnAt = millis(); renderProgress(); }
 }
 
 /* ---------------------------------------------------------- online -- */
@@ -7736,14 +7837,17 @@ static void simLights() {
     ledOverride = 0; simShow("back to its own number");
     /* Segments: 16 LEDs is the shortest strip, so these fit all of them. */
     segState[0] = 7; segState[1] = 8; segState[2] = 9; segLevel = 0.5f;
-    segments[0] = {5, SG_BAR, false, 0}; segments[1] = {5, SG_BAR, true, 0};
+    segments[0] = {5, SG_BAR, false, 0, 0, 0, 0, 0}; segments[1] = {5, SG_BAR, true, 0, 0, 0, 0, 0};
     segCount = 2; simShow("two bars, the second reversed");
-    segments[1] = {3, SG_OFF, false, 0}; segments[2] = {0, SG_MORE, false, 0};
+    segments[1] = {3, SG_OFF, false, 0, 0, 0, 0, 0}; segments[2] = {0, SG_MORE, false, 0, 0, 0, 0, 0};
     segCount = 3; simShow("round a corner");
     reversed = true; simShow("round a corner, reversed"); reversed = false;
-    segments[0] = {4, SG_COLOUR, false, 0x204060}; segments[1] = {6, SG_STATE, false, 0}; segments[2] = {2, SG_MORE, true, 0}; segments[3] = {0, SG_BAR, false, 0};
-    segCount = 4; simShow("a colour, the state, two bars");
-    segments[0] = {500, SG_BAR, false, 0}; segments[1] = {5, SG_COLOUR, false, 0x204060};
+    for (int i = 0; i < LED_COUNT; i++) for (int c = 0; c < 3; c++) { segPicture[0][i][c] = 30 + i + 40 * c; segPicture[1][i][c] = 31 + i + 40 * c; }
+    segments[0] = {4, SG_EFFECT, false, 0, 0, 0, 0, 0}; segments[1] = {6, SG_STATE, false, 0, 0, 0, 0, 0}; segments[2] = {2, SG_MORE, true, 0, 0, 0, 0, 0}; segments[3] = {0, SG_BAR, false, 0, 0, 0, 0, 0};
+    segCount = 4; simShow("an effect, the state, two bars");
+    segments[0] = {6, SG_BAR, false, 0, 0, 0, 0, 0}; segments[1] = {0, SG_MUSIC, true, 0, 0, 0, 0, 0};
+    segCount = 2; simShow("a bar, then music reversed");
+    segments[0] = {500, SG_BAR, false, 0, 0, 0, 0, 0}; segments[1] = {5, SG_EFFECT, false, 0, 0, 0, 0, 0};
     segCount = 2; simShow("a segment past the end");
     segCount = 0; simShow("one bar again");
   }
@@ -7884,8 +7988,17 @@ void setup() {
   server.on("/api/board", HTTP_POST, handleBoard);
   /* Just the 25 colours, for the page's live picture: a few hundred bytes, so it can be asked five times a second where the full status is asked once. */
   server.on("/api/frame", HTTP_GET, []() {
-    char hex[LED_COUNT * 6 + 1];
-    for (int i = 0; i < LED_COUNT; i++) snprintf(hex + i * 6, 7, "%02x%02x%02x", frame[i][0], frame[i][1], frame[i][2]);
+    /* With ?segments, each segment's as well, at 25 places along it: what its LEDs show, whatever that is made from. */
+    const int extra = server.hasArg("segments") && ownLeds() ? segCount : 0;
+    static char hex[(1 + SEG_MAX) * LED_COUNT * 6 + 1];
+    SegPlan p;
+    segPlan(p, litLeds());
+    for (int k = 0, at = 0; k <= extra; k++) for (int i = 0; i < LED_COUNT; i++, at += 6) {
+      static const uint8_t DARK[3] = {0, 0, 0};
+      const int size = k ? p.size[k - 1] : 0;
+      const uint8_t *c = !k ? frame[i] : size ? segLed(p, k - 1, (2 * i + 1) * size / (2 * LED_COUNT)) : DARK;
+      snprintf(hex + at, 7, "%02x%02x%02x", c[0], c[1], c[2]);
+    }
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "text/plain", hex);
   });
@@ -8329,7 +8442,11 @@ void loop() {
   /* Slower while an update is being written: the LED signal is bit-timed and shares the core with the flash writes, so a frame now and then may come out wrong. At this rate that is a flicker on a progress bar, nothing worse. */
   if (millis() - lastFrameAt >= max<uint32_t>(Update.isRunning() ? 150 : 25, frameGap())) {
     lastFrameAt = millis();
+    const uint32_t began = micros();
     render();
+    /* The quickest of late: another task that took a turn meanwhile is not the picture's doing. */
+    const uint32_t took = micros() - began;
+    drawTook = took < drawTook ? took : drawTook + (took - drawTook) / 32;
   }
   pollButton();
   listenForPrinters();

@@ -57,7 +57,7 @@ select option{background:var(--card);color:var(--text)}
 .dd{position:fixed;z-index:95;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45);outline:0}
 .dd input{flex:none;height:34px}.dd input:focus{outline:0;border-color:var(--t3)}
 .ddl{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:1px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.ddo{flex:none;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border-radius:10px;font-size:13.5px;color:var(--text);cursor:pointer;user-select:none}
+.ddg{flex:none;padding:10px 10px 4px;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--t3)}.ddg:first-child{padding-top:4px}.ddo{flex:none;display:flex;align-items:center;gap:10px;min-height:34px;padding:6px 10px;border-radius:10px;font-size:13.5px;color:var(--text);cursor:pointer;user-select:none}
 .ddo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ddo.hi{background:rgba(var(--ink),.07)}.ddo[aria-selected=true]{font-weight:650}.ddo[aria-disabled=true]{color:var(--t3);cursor:default}
 .ddo svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -204,7 +204,7 @@ main{position:relative;padding:30px 20px 60px}
 /* Brightness: the row is the slider. The range input lies over all of it, unseen, and does the work; .brif is how far it is up, with a handle at its end. The input's thumb is next to nothing wide, so where it is pressed is where the fill ends. */
 #brirow{--v:0;position:relative;display:flex;align-items:center;gap:14px;height:58px;padding:0 18px 0 15px;border-radius:18px;background:rgba(var(--ink),.045);overflow:hidden;touch-action:pan-y}#brirow:focus-within:has(input:focus-visible){outline:2px solid var(--ct);outline-offset:2px}
 .brif{position:absolute;inset:0 auto 0 0;width:calc(100%*var(--v));background:linear-gradient(90deg,color-mix(in srgb,var(--ct) 9%,transparent),color-mix(in srgb,var(--ct) 30%,transparent));transition:background .4s}.brif::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--ct);opacity:.75;transition:width .15s,opacity .15s}#brirow:hover .brif::after{width:3px;opacity:1}
-#brirow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}#bri::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:62px}#bri::-moz-range-thumb{width:2px;height:62px;border:0}
+#brirow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}@media(pointer:coarse){#brirow #bri{pointer-events:none}}#bri::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:62px}#bri::-moz-range-thumb{width:2px;height:62px;border:0}
 #brirow>svg{position:relative;width:20px;height:20px;flex:none;fill:none;stroke:var(--ct);stroke-width:1.9;stroke-linecap:round;pointer-events:none}#brirow label{position:relative;flex:1;font-size:15px;font-weight:600;color:var(--text);pointer-events:none}#brirow .ib{pointer-events:auto}#briv{position:relative;font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;pointer-events:none}
 /* What the bar follows: two halves, the one in use lit in the bar's own colour. */
 #moderow{display:grid;grid-template-columns:1fr 1fr;gap:6px}#moderow[hidden]{display:none}
@@ -249,7 +249,7 @@ main{padding:22px 16px 110px}
 #now .bar{margin-top:22px;padding:14px;gap:4px;border-radius:22px}#now .bar i{height:36px;border-radius:4px}
 .ctl{margin-top:18px;border-radius:22px}#brirow{height:52px;padding:0 15px 0 13px;gap:11px;border-radius:16px}
 .ml{display:none}
-#moderow button{min-height:50px;gap:9px;padding:0 10px;border-radius:16px;justify-content:center}.mi,#moderow [aria-checked=true] .mi{width:auto;height:auto;background:none}.mi svg{width:18px;height:18px}.mt span{display:none}.mt b{font-size:14.5px;white-space:nowrap}
+#moderow button{min-height:50px;gap:9px;padding:0 10px;border-radius:16px;justify-content:center}.mi,#moderow [aria-checked=true] .mi{width:auto;height:auto;background:none}.mi svg{width:18px;height:18px}.mt span{display:none}.mt b{font-size:clamp(13px,3.9vw,14.5px);white-space:nowrap}
 .stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .st{min-height:78px}.st .l{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}.st .l svg{width:17px;height:17px}.st .v{font-size:17px}.st .s{display:none}
 body:not([data-tab=bar]) #now,body:not([data-tab=bar]) .stat{display:none}
@@ -577,7 +577,7 @@ body.insu{overflow:hidden}
 @media(max-width:820px){.stat{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* What an option does: a small i beside its name, and a bubble with the words. */
 .ib{display:inline-grid;place-items:center;width:28px;height:28px;margin:-6px -4px -6px 1px;padding:0;border:0;border-radius:50%;background:none;color:var(--t3);vertical-align:middle;flex:none}.ib svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.ib:hover,.ib[aria-expanded=true]{color:var(--text);background:rgba(var(--ink),.07)}
-.tipped{display:none!important}.sw i{box-shadow:inset 0 0 0 1px rgba(var(--ink),.08)}.fl .ib{margin:-8px 0 -8px 2px}.cfd .ib{position:relative;z-index:2}
+.tipped{display:none!important}.sw i{box-shadow:inset 0 0 0 1px rgba(var(--ink),.08)}.fl .ib{margin:-8px 0 -8px 2px}.cfd .ib,.lrow .ib{position:relative;z-index:2}
 #tip{position:fixed;z-index:60;width:max-content;max-width:min(320px,calc(100vw - 24px));padding:12px 15px;border-radius:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--text) 16%,var(--line));box-shadow:0 12px 34px rgba(0,0,0,.34);color:var(--text);font-size:14px;line-height:1.45;font-weight:450;letter-spacing:0;text-transform:none;white-space:pre-line}#tip[hidden]{display:none}
 #tip::before{content:"";position:absolute;left:var(--at,20px);top:-6px;width:10px;height:10px;transform:rotate(45deg);background:inherit;border:1px solid color-mix(in srgb,var(--text) 16%,var(--line));border-right:0;border-bottom:0}#tip.up::before{top:auto;bottom:-6px;transform:rotate(225deg)}
 /* Buttons to choose from inside a row of settings. */
@@ -598,9 +598,10 @@ body.insu{overflow:hidden}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
 .setrows .inb button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}.setrows .grp{display:contents}.setrows .grp>.srow2:first-child{border-top:1px solid var(--line)}#schmsg:empty,#ledmsg:empty,#segmsg:empty,#boardmsg:empty{display:none}
 .segmap{display:flex;gap:7px;padding:14px 14px 9px}.segmap>span{flex:1 1 0;min-width:12px;display:flex;flex-direction:column;gap:5px;text-align:center}.segmap>span>span{display:flex;gap:2px;height:16px}.segmap i{flex:1 1 0;min-width:1px;border-radius:3px;background:var(--off);transition:background-color var(--fd,150ms) linear}.segmap b{font-size:11px;font-weight:600;color:var(--t3);font-variant-numeric:tabular-nums}
+.segmap{touch-action:pan-y;user-select:none;-webkit-user-select:none}.segmap.pull{cursor:ew-resize}.segmap>span{position:relative}.segmap>span:not(:last-child)::after{content:"";position:absolute;right:-5px;top:-3px;width:3px;height:22px;border-radius:2px;background:var(--t3);opacity:.55}.segmap:hover>span::after,.segmap.pull>span::after{opacity:1}
 .segmap[hidden]+.grp:empty+.srow2{border-top:0}.setrows .segr{gap:10px}.segn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:650;color:var(--t2);background:rgba(var(--ink),.07)}.segb{font-variant-numeric:tabular-nums}.segrest{flex:none;width:138px;text-align:center;font-size:13px;color:var(--t2)}.setrows .segr select{width:196px;max-width:none}
-.segt{flex:none;width:36px;display:grid;place-items:center}.segt .kc{width:24px;height:24px}.segv,.segx{flex:none;width:36px;height:36px;padding:0;border-radius:11px;display:grid;place-items:center;color:var(--t2)}.segx{background:none;border-color:transparent}.segv svg,.segx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.segv[aria-pressed=true]{background:var(--text);color:var(--card);border-color:var(--text)}.setrows #segadd{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}
-@media(max-width:700px){.setrows .segr{flex-wrap:wrap;gap:10px}.segr .nm{flex:1 1 0}.segr .segt,.segr .segx{order:0}.segr .ledstep,.segr .segrest,.segr select{order:1}.setrows .segr select{flex:1 1 0;width:auto;min-width:0}.segr::after{content:"";order:0;flex-basis:100%;height:0;margin-top:-10px}}
+.segt{flex:none;width:36px;display:grid;place-items:center}.setrows .segr{flex-wrap:wrap}.segr .nm{flex:1 1 0}.sego{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 0 6px 34px}.segs{font-size:13px;color:var(--t2)}.sego .mcf{height:36px;font-size:13px}.sego .mcf i{width:20px;height:20px}.segsp{flex:1 1 200px;display:flex;align-items:center;gap:12px;min-width:0;font-size:13px;color:var(--t2)}.segsp input{flex:1;min-width:0}.segsp b{width:26px;text-align:right;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.segv,.segx{flex:none;width:36px;height:36px;padding:0;border-radius:11px;display:grid;place-items:center;color:var(--t2)}.segx{background:none;border-color:transparent}.segv svg,.segx svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.segv[aria-pressed=true]{background:var(--text);color:var(--card);border-color:var(--text)}.setrows #segadd{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}
+@media(max-width:700px){.setrows .segr{gap:10px}.sego{order:2;padding-left:0}.segr .segt,.segr .segx{order:0}.segr .ledstep,.segr .segrest,.segr select{order:1}.setrows .segr select{flex:1 1 0;width:auto;min-width:0}.segr::after{content:"";order:0;flex-basis:100%;height:0;margin-top:-10px}}
 @media(max-width:560px){.setrows .srow2{flex-wrap:wrap;gap:8px 12px}.setrows .stack .nm{flex-basis:100%}.setrows select{flex:1;max-width:none}.setrows .stack>input,.setrows .stack .inb{flex:1;width:auto;max-width:none;min-width:0}.setrows .stack .inb .unit,.setrows .stack .inb input,.setrows .stack .inb select{flex:1}}
 /* The bar's picture arrives five times a second; each LED glides to the new colour, glow and all, over the time until the next, so an effect runs smoothly rather than in steps. */
 .bar i,.pbar i{transition:background-color var(--fd,.1s) linear,color var(--fd,.1s) linear}
@@ -715,7 +716,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 
 <details class="card" id="fold-led">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
-  <div class="sub">How the LEDs are wired. Change these only if the colours, the direction or the number of LEDs look wrong.</div>
+  <div class="sub">How the LEDs are wired. Change these only if something looks wrong.</div>
   <div class="klist prsw setrows">
     <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
     <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
@@ -754,7 +755,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     </div>
     <div class="grp" id="klrow" hidden>
     <div class="srow2 stack"><span class="nm"><b>Moonraker address</b></span><input aria-label="Moonraker address" id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></div>
-    <div class="srow2 short adv" id="klportrow"><span class="nm"><b>Port</b></span><input aria-label="Port" id="klport" type="text" inputmode="numeric" placeholder="7125"></div>
+    <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Port" id="klport" type="text" inputmode="numeric" placeholder="7125"></div>
     <div class="srow2 stack"><span class="nm"><b>API key</b><span class="ds">Only if Moonraker asks for one.</span></span><span class="inb"><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></span></div>
     </div>
   </div>
@@ -1134,7 +1135,7 @@ function renderAddons(s){
   const html=tiles.length?tiles.map(t=>'<div class="tile'+(tiles.length===1?' wide':'')+'"'+(t.id&&t.id===want?' data-on':'')+'><div class="body"><div class="t"><i class="dot"'+(t.live?' data-live':'')+(t.bad?' data-bad':'')+'></i><span>'+esc(t.name)+'</span>'+(t.tag?'<em class="tag">'+t.tag+'</em>':'')+'</div>'+adStrip(t.url)
     +(t.desc?'<div class="d">'+esc(t.desc)+'</div>':'')+'<div class="sub">'+esc(t.sub||'')+(s.addonShowing&&s.addonShowing===t.id?' · on the bar now':'')+'</div></div>'
     +'<div class="acts">'+(t.kept?'<label class="tog turn" title="Take turns on the bar with the other ticked add-ons"><input type="checkbox" data-turn="'+esc(t.id)+'"'+(turns.includes(t.id)?' checked':'')+'> Take turns</label>':'')+(t.saved?'<button data-use="'+esc(t.id)+'">Show this</button><button data-forget="'+esc(t.id)+'">Remove</button>':t.missing?'<button data-pick="">Clear</button>':t.id?(t.id===want?'<button class="go" disabled>Picked</button>':'<button data-pick="'+esc(t.id)+'">Show this</button>'):'')+(t.maint?'<button data-maint="1" title="Start counting the print hours again">Done</button>':'')+(t.file?'<button data-remove="'+esc(t.id||'')+'">Remove</button>':'')+'</div></div>').join('')
-    :'<div class="empty"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span><b>Nothing on the bar yet</b>Pick one from the store below, or upload a file of your own.</span></div>';
+    :'<div class="empty"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 13.5v7M13.5 17h7"/></svg></span><span><b>Nothing on the bar yet</b>Pick one from the store below<span class="adv">, or upload a file of your own</span>.</span></div>';
   if(html!==window.adHtml){window.adHtml=html;$('adtiles').innerHTML=html;}
   /* Nothing on the bar: there is nothing to show or take turns with, so the choices wait until there is. */
   document.querySelector('.adopts').hidden=!tiles.length;
@@ -1863,7 +1864,7 @@ function drawBars(members){
   if(bars==='busy'){L.innerHTML='<div class="netbusy"><i class="spin"></i>Looking for bars\u2026</div>';return;}
   if(!Array.isArray(bars))return;
   const ids=new Set((members||[]).map(x=>x.id));
-  L.innerHTML='<div class="nethead"><span>'+(bars.length?bars.length+(bars.length===1?' other bar':' other bars')+' found':'No other bars found. A bar on Panda State 0.7 or earlier is not listed: add it by address once it is on 1.0.')+'</span><button id="barscan">Look again</button></div><div class="rows">'
+  L.innerHTML='<div class="nethead"><span>'+(bars.length?bars.length+(bars.length===1?' other bar':' other bars')+' found':'No other bars found. A bar on Panda State 0.7 or earlier is not listed: update it first.')+'</span><button id="barscan">Look again</button></div><div class="rows">'
     +bars.map(b=>'<div class="netrow barrow"><span class="nm"><b>'+esc(b.name)+'</b><span class="ds">'+esc(b.ip)+(b.version?' \u00b7 '+esc(b.version):'')+'</span></span>'+(ids.has(b.id)?'<span class="grtag">In the group</span>':'<button class="add go" data-ip="'+esc(b.ip)+'">Add</button>')+'</div>').join('')+'</div>';
   $('barscan').onclick=()=>scanBars(true);
   L.querySelectorAll('.add').forEach(b=>b.onclick=()=>addBar(b.dataset.ip));
@@ -1885,9 +1886,9 @@ $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
 /* How many LEDs, on every bar with a strip. A strip that is plugged in has no number of its own, so there the number is its length; the others come with one, and the owner's own is kept beside it (0: none). */
-/* The most the chip has memory for, and how often a long strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see. */
+/* The most the chip has memory for, and how often the strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see. */
 const ledMax=()=>last&&last.strip&&last.strip.max||8000;
-const ledPace=(n,s)=>{const four=s.board==='lux'||(s.own&&s.own.rgbw),t=(n+6)*(four?40:30)/1000,f=Math.round(1000/Math.max(25,t+Math.max(15,t/2)));return f<30?' At this length it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
+const ledPace=(n,s)=>{const f=Math.round(1000/(s.strip&&s.strip.every||25));return f<30?' Like this it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
 let ledInfo='',ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
 function paintLeds(s){
   const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux'||s.board==='custom';
@@ -1901,54 +1902,87 @@ function paintLeds(s){
   if(k2){$('k2ds').hidden=!s.k2Found;$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
     if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
 }
-/* Segments: the strip in stretches, one after another, each with something of its own to show. The little picture over them is worked out as the firmware does it (outSegments). */
-const SEGSHOW={bar:'The whole bar',more:'The bar, carried on',state:'The state\u2019s colour',colour:'One colour',off:'Dark'},SEGMAX=8;
-let SEGS=[],segN=0,segSig='',segAt=0,segTm=0,segChips=false;
+/* Segments: the strip in stretches, one after another, each with something of its own to show: the bar, an effect or a music style. */
+const SEGSHOW={bar:'The whole bar',more:'The bar, carried on',state:'The state\u2019s colour',off:'Dark'},SEGMAX=8,MSTYLES=['meter','pulse','wave','centre','flow','ripple','sparkle','glow'];
+/* Which colours an effect uses, so only those are asked for: none, or the first alone; the rest use both. */
+const FXNOCOL=['rainbow','fire','christmas','halloween','newyear'],FXONECOL=['solid','breathe','flash','chase','fill','marquee','sparkle','rain','strobe'],FXSTILL=['solid','gradient','fill'];
+const segNew=g=>({leds:1,show:'bar',reversed:false,effect:'rainbow',colour:'#3BA3FF',colour2:'',speed:50,style:'meter',...g});
+let SEGS=[],segN=0,segAt=0,segTm=0,segChips=false,lastHex='';
+/* What is sent, and what the bar's own list is held against: only what counts for what is shown. */
+const segOut=L=>L.map((g,k)=>({...(k<L.length-1?{leds:g.leds}:{}),show:g.show,reversed:g.reversed,...(g.show==='effect'?{effect:g.effect,colour:g.colour,...(g.colour2?{colour2:g.colour2}:{}),speed:g.speed}:g.show==='music'?{style:g.style}:{})}));
+const segIn=L=>L.map(g=>segNew({...g,leds:g.leds||1,show:SEGSHOW[g.show]||g.show==='effect'||g.show==='music'?g.show:'bar',colour:(g.colour||'#3BA3FF').toUpperCase(),colour2:(g.colour2||'').toUpperCase()}));
 function segSizes(){let at=0;return SEGS.map((g,k)=>{const z=k===SEGS.length-1?segN-at:Math.min(g.leds,segN-at),r={from:at,n:z};at+=z;return r;});}
+const segSecond=g=>g.colour2||'#'+partner(hex3(g.colour)).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();
 function paintSegs(s){
-  const n=s.strip&&s.strip.own?s.strip.lit:0;$('segbox').hidden=!n;
-  if(!n||segTm||Date.now()-segAt<1500||$('seglist').contains(document.activeElement))return;
-  const own=s.board==='custom'&&s.own&&STRIPS[s.own.strip],list=s.config.segments||[],sig=JSON.stringify([list,n,!!(own&&own.chips)]);if(sig===segSig)return;
-  segSig=sig;segN=n;segChips=!!(own&&own.chips);SEGS=list.map(g=>({leds:g.leds||1,show:SEGSHOW[g.show]?g.show:'bar',reversed:!!g.reversed,colour:g.colour||'#FFFFFF'}));segDraw();
+  const n=s.strip&&s.strip.own?s.strip.lit:0;$('segbox').hidden=!n;if(!n)return;
+  const own=s.board==='custom'&&s.own&&STRIPS[s.own.strip],chips=!!(own&&own.chips),at=document.activeElement,here=$('seglist').contains(at);
+  /* Not over a change on its way, a number being typed, a slider being moved, an open list or an open colour picker. */
+  if(segTm||Date.now()-segAt<1500||DD.el||document.querySelector('.cpk:not([hidden])')||here&&at.tagName==='INPUT')return;
+  const next=segIn(s.config.segments||[]);if(n===segN&&chips===segChips&&JSON.stringify(segOut(next))===JSON.stringify(segOut(SEGS))&&$('segaddb').textContent)return;
+  const row=here&&at.closest('.segr'),key=row&&[row.dataset.k,[...row.querySelectorAll('button,select')].indexOf(at)];
+  segN=n;segChips=chips;SEGS=next;segDraw();
+  if(key){const r=$('seglist').children[key[0]],c=r&&r.querySelectorAll('button,select')[key[1]];if(c)c.focus({preventScroll:true});}
 }
+const segOpt=(v,t,cur)=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+t+'</option>';
+function segList(g,k){const cur=g.show==='effect'?'fx:'+g.effect:g.show==='music'?'mu:'+g.style:g.show,led=SEGS.slice(0,k).some(x=>x.show==='bar'||x.show==='more'),sound=!$('fold-music').hidden;
+  return '<optgroup label="The bar">'+Object.entries(SEGSHOW).filter(([v])=>v!=='more'||led||g.show==='more').map(([v,t])=>segOpt(v,t,cur)).join('')+'</optgroup>'
+    +(sound||g.show==='music'?'<optgroup label="Music">'+MSTYLES.map(m=>segOpt('mu:'+m,'Music: '+cap(m),cur)).join('')+'</optgroup>':'')
+    +'<optgroup label="Effects">'+((last&&last.effects)||[g.effect]).map(e=>segOpt('fx:'+e,fxName(e,''),cur)).join('')+'</optgroup>';}
+const segSwatch=(c,l,w)=>'<label class="mcf"><input type="color" data-c="'+w+'" value="'+c.toLowerCase()+'" aria-label="'+l+'"><i style="background:'+c+'"></i><span class="hx">'+l+'</span></label>';
+function segMore(g,k){
+  if(g.show==='music')return '<div class="sego"><span class="segs">Its colours, speed and sensitivity are the ones under Music.</span></div>';
+  if(g.show!=='effect')return '';
+  const none=FXNOCOL.includes(g.effect),one=FXONECOL.includes(g.effect),still=FXSTILL.includes(g.effect);if(none&&still)return '';
+  return '<div class="sego">'+(none?'':segSwatch(g.colour,'Colour',1)+(one?'':segSwatch(segSecond(g),'Second colour',2)))
+    +(still?'':'<label class="segsp"><span>Speed</span><input type="range" min="1" max="100" value="'+g.speed+'" aria-label="Speed of segment '+(k+1)+'"><b>'+g.speed+'</b></label>')+'</div>';}
+const segWhat=k=>{const g=SEGS[k]||{};if(g.show==='music'){const i=document.querySelector('input[name=mstyle][value='+g.style+']'),d=i&&i.closest('.srow2').querySelector('.ds');return 'Music, '+g.style+': '+(d?d.textContent.charAt(0).toLowerCase()+d.textContent.slice(1)+'.':'');}
+  return g.show==='effect'?cap(fxName(g.effect,''))+': '+(FXINFO[g.effect]||'').replace(/^[A-Z]/,c=>c.toLowerCase()):({bar:'The full picture of the bar, on this part.',more:'The bar goes on here from where the part before left it, so it can go round a corner.',state:'A steady light in the colour of what is showing.',off:'No light on this part.'})[g.show]||'';};
 function segDraw(){
-  const end=SEGS.length-1;
-  $('seglist').innerHTML=SEGS.map((g,k)=>'<div class="srow2 segr" data-k="'+k+'"><span class="segn" aria-hidden="true">'+(k+1)+'</span><span class="nm"><b class="segb"></b></span>'
+  const end=SEGS.length-1;tipShut();
+  $('seglist').innerHTML=SEGS.map((g,k)=>'<div class="srow2 segr" data-k="'+k+'"><span class="segn" aria-hidden="true">'+(k+1)+'</span><span class="nm"><b><span class="segb"></span></b></span>'
     +(k<end?'<span class="ledstep" role="group" aria-label="Length of segment '+(k+1)+'"><button type="button" data-d="-1" aria-label="One shorter">\u2212</button><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Length of segment '+(k+1)+'"><button type="button" data-d="1" aria-label="One longer">+</button></span>':'<span class="segrest">All the rest</span>')
-    +'<select aria-label="What segment '+(k+1)+' shows">'+Object.entries(SEGSHOW).filter(([v])=>v!=='more'||SEGS.slice(0,k).some(x=>x.show==='bar'||x.show==='more')||g.show==='more').map(([v,t])=>'<option value="'+v+'"'+(v===g.show?' selected':'')+'>'+t+'</option>').join('')+'</select>'
-    +'<span class="segt">'+(g.show==='colour'?'<label class="kc" title="Colour"><input type="color" value="'+g.colour.toLowerCase()+'" aria-label="Colour of segment '+(k+1)+'"><i style="background:'+g.colour+'"></i></label>'
-      :g.show==='bar'||g.show==='more'?'<button type="button" class="segv" aria-pressed="'+g.reversed+'" aria-label="Run segment '+(k+1)+' the other way" title="Run the other way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19"/></svg></button>':'')+'</span>'
-    +'<button type="button" class="segx" aria-label="Remove segment '+(k+1)+'" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>').join('');
+    +'<select aria-label="What segment '+(k+1)+' shows">'+segList(g,k)+'</select>'
+    +'<span class="segt">'+(g.show==='state'||g.show==='off'?'':'<button type="button" class="segv" aria-pressed="'+g.reversed+'" aria-label="Run segment '+(k+1)+' the other way" title="Run the other way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19"/></svg></button>')+'</span>'
+    +'<button type="button" class="segx" aria-label="Remove segment '+(k+1)+'" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>'+segMore(g,k)+'</div>').join('');
   $('segaddb').textContent=SEGS.length?SEGS.length+(SEGS.length===1?' segment':' segments'):'The whole strip is one bar';
-  $('segaddds').textContent=SEGS.length>=SEGMAX?'That is as many as there can be.':SEGS.length?'A new one takes half of the last.':'Split it to show the bar twice, say, once up each side of the printer.';
+  $('segaddds').textContent=SEGS.length>=SEGMAX?'That is as many as there can be.':SEGS.length?'Drag the lines above to move where they meet. A new one takes half of the last.':'Split it to give each part an effect or music of its own, or to show the bar twice.';
   $('segadd').textContent=SEGS.length?'Add one':'Split the strip';$('segadd').disabled=SEGS.length>=SEGMAX;
-  const size=segSizes(),cells=Math.min(48,segN);$('segmap').hidden=!SEGS.length;
-  $('segmap').innerHTML=size.map((z,k)=>'<span style="flex-grow:'+Math.max(z.n,segN/24)+'"><span>'+'<i></i>'.repeat(z.n?Math.max(1,Math.round(cells*z.n/segN)):0)+'</span><b>'+(k+1)+'</b></span>').join('');
-  for(const r of $('seglist').children){const k=+r.dataset.k,g=SEGS[k],put=i=>{if(!i)return;i.onchange=()=>segLen(k,parseInt(i.value,10)||segSizes()[k].n);i.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();segLen(k,segSizes()[k].n+d,400);}};};
-    put(r.querySelector('.ledstep input'));for(const b of r.querySelectorAll('[data-d]'))b.onclick=()=>segLen(k,segSizes()[k].n+ +b.dataset.d,400);
-    r.querySelector('select').onchange=e=>{g.show=e.target.value;segDraw();$('seglist').children[k].querySelector('select').focus();segSave();};
-    const c=r.querySelector('input[type=color]');if(c)c.onchange=()=>{g.colour=c.value.toUpperCase();r.querySelector('.kc i').style.background=g.colour;segSave();};
-    const v=r.querySelector('.segv');if(v)v.onclick=()=>{g.reversed=!g.reversed;v.setAttribute('aria-pressed',g.reversed);segSave();};
-    r.querySelector('.segx').onclick=()=>{const z=segSizes()[k].n,to=SEGS[k?k-1:1];if(to&&k<end)to.leds=segSizes()[k?k-1:1].n+z;SEGS.splice(k,1);if(SEGS.length<2)SEGS=[];segDraw();$('segadd').focus();segSave();};}
   segText();
+  for(const r of $('seglist').children){const k=+r.dataset.k,i=r.querySelector('.ledstep input');
+    infoAdd(r.querySelector('.nm b'),()=>segWhat(k));
+    if(i){i.onchange=()=>segLen(k,parseInt(i.value,10)||segSizes()[k].n);i.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();segLen(k,segSizes()[k].n+d,400);}};}
+    for(const b of r.querySelectorAll('[data-d]'))b.onclick=()=>segLen(k,segSizes()[k].n+ +b.dataset.d,400);
+    r.querySelector('select').onchange=e=>{const [a,b]=e.target.value.split(':'),g=SEGS[k];if(a==='fx'){g.show='effect';g.effect=b;}else if(a==='mu'){g.show='music';g.style=b;}else g.show=a;
+      segDraw();$('seglist').children[k].querySelector('select').focus({preventScroll:true});segSave();};
+    for(const c of r.querySelectorAll('input[type=color]'))c.oninput=c.onchange=e=>{SEGS[k][c.dataset.c==='2'?'colour2':'colour']=c.value.toUpperCase();c.parentElement.querySelector('i').style.background=c.value;
+      const two=r.querySelector('[data-c="2"]');if(two&&!SEGS[k].colour2){two.value=segSecond(SEGS[k]).toLowerCase();two.parentElement.querySelector('i').style.background=two.value;}segSave(e.type==='input'?250:0);};
+    const v=r.querySelector('.segv');if(v)v.onclick=()=>{const g=SEGS[k];g.reversed=!g.reversed;v.setAttribute('aria-pressed',g.reversed);segSave();};
+    const sp=r.querySelector('.segsp input');if(sp)sp.oninput=sp.onchange=e=>{SEGS[k].speed=+sp.value;sp.nextElementSibling.textContent=sp.value;segSave(e.type==='input'?250:0);};
+    r.querySelector('.segx').onclick=()=>{const z=segSizes(),to=SEGS[k?k-1:1];if(to&&k<SEGS.length-1)to.leds=Math.max(1,z[k?k-1:1].n+z[k].n);SEGS.splice(k,1);if(SEGS.length<2)SEGS=[];segDraw();$('segadd').focus();segSave();};}
 }
-function segText(){const w=segChips?['Section ','Sections ']:['LED ','LEDs '];segSizes().forEach((z,k)=>{const r=$('seglist').children[k],i=r.querySelector('.ledstep input');r.querySelector('.segb').textContent=!z.n?'No LEDs left':z.n===1?w[0]+(z.from+1):w[1]+(z.from+1)+' to '+(z.from+z.n);if(i)i.value=z.n;});if(lastHex)SEGMAP(lastHex);}
+/* The words and the picture for the lengths as they are, without making the rows afresh: so both follow while a length is being changed. */
+function segText(){const w=segChips?['Section ','Sections ']:['LED ','LEDs '],size=segSizes(),cells=Math.min(48,segN);
+  size.forEach((z,k)=>{const r=$('seglist').children[k],i=r.querySelector('.ledstep input');r.querySelector('.segb').textContent=!z.n?'No LEDs left':z.n===1?w[0]+(z.from+1):w[1]+(z.from+1)+' to '+(z.from+z.n);if(i)i.value=z.n;});
+  const M=$('segmap');M.hidden=!SEGS.length;while(M.children.length>size.length)M.lastChild.remove();while(M.children.length<size.length)M.insertAdjacentHTML('beforeend','<span><span></span><b></b></span>');
+  size.forEach((z,k)=>{const box=M.children[k],row=box.firstChild,n=z.n?Math.max(1,Math.round(cells*z.n/segN)):0;box.style.flexGrow=Math.max(z.n,segN/24);box.lastChild.textContent=k+1;while(row.children.length>n)row.lastChild.remove();while(row.children.length<n)row.appendChild(document.createElement('i'));});
+  if(lastHex)SEGMAP(lastHex);}
 /* One stretch longer or shorter: the last gives or takes, and keeps one LED. */
-function segLen(k,n,wait){const z=segSizes(),room=z[k].n+z[z.length-1].n-1;SEGS[k].leds=Math.max(1,Math.min(Math.max(1,room),n));segText();segSave(wait);}
-function segSave(wait){clearTimeout(segTm);segTm=setTimeout(async()=>{segTm=0;segAt=Date.now();busy=Date.now();
-  const r=await post('/api/config',{segments:SEGS.map((g,k)=>({...(k<SEGS.length-1?{leds:g.leds}:{}),show:g.show,reversed:g.reversed,...(g.show==='colour'?{colour:g.colour}:{})}))});
-  segSig='';segAt=r.ok?Date.now():0;$('segmsg').textContent=r.ok?'Saved':(r.message||'Not saved');},wait||0);}
+function segLen(k,n,wait){const z=segSizes();if(!z[k].n){segText();return;}SEGS[k].leds=Math.max(1,Math.min(Math.max(z[k].n,z[k].n+z[z.length-1].n-1),n));segText();segSave(wait);}
+function segSave(wait){clearTimeout(segTm);segTm=setTimeout(async()=>{segTm=0;segAt=Date.now();busy=Date.now();const r=await post('/api/config',{segments:segOut(SEGS)});segAt=r.ok?Date.now():0;$('segmsg').textContent=r.ok?'Saved':(r.message||'Not saved');},wait||1);}
 $('segadd').onclick=()=>{const z=segSizes(),n=SEGS.length?z[z.length-1].n:segN;if(n<2){$('segmsg').textContent='The last segment is too short to split.';return;}
-  if(!SEGS.length)SEGS=[{leds:1,show:'bar',reversed:false,colour:'#FFFFFF'}];
-  SEGS[SEGS.length-1].leds=Math.ceil(n/2);SEGS.push({leds:1,show:'bar',reversed:false,colour:'#FFFFFF'});segDraw();segSave();};
-/* The picture over the segments, from the bar's 25 LEDs as they are now. */
-let lastHex='';
-function SEGMAP(hex){lastHex=hex;if(!SEGS.length||!last||!last.strip||!$('fold-led').open)return;
-  const size=segSizes(),st=last.strip,over=[],begin=[];let lead=-1;
-  SEGS.forEach((g,k)=>{begin[k]=0;over[k]=size[k].n;g.lead=k;if(g.show==='bar'||(g.show==='more'&&lead<0))lead=k;else if(g.show==='more'){g.lead=lead;begin[k]=over[lead];over[lead]+=size[k].n;}});
-  SEGS.forEach((g,k)=>{const box=$('segmap').children[k];if(!box)return;const cs=box.firstChild.children,own=g.show==='colour'?'rgb('+[1,3,5].map(i=>Math.round(parseInt(g.colour.substr(i,2),16)*(st.level??1))).join(',')+')':g.show==='state'?st.state||'#000000':'#000000';
-    for(let c=0;c<cs.length;c++){let x=own;if(g.show==='bar'||g.show==='more'){const j=Math.floor((c+.5)*size[k].n/cs.length),at=begin[k]+(g.reversed?size[k].n-1-j:j);x='#'+hex.substr(Math.min(24,Math.floor(at*25/over[g.lead]))*6,6);}
-      const off=x==='#000000'||x==='rgb(0,0,0)';cs[c].style.backgroundColor=off?'':x;}});
+  if(!SEGS.length)SEGS=[segNew()];SEGS[SEGS.length-1].leds=Math.ceil(n/2);SEGS.push(segNew());segDraw();segSave();};
+/* The gap between two segments can be dragged: one grows and the other gives. The buttons in the rows do the same by keyboard. */
+{const M=$('segmap');let pull=-1;const near=e=>{const b=[...M.children];let k=-1,d=e.pointerType==='mouse'?9:22;b.slice(0,-1).forEach((x,i)=>{const at=(x.getBoundingClientRect().right+b[i+1].getBoundingClientRect().left)/2,far=Math.abs(e.clientX-at);if(far<d){d=far;k=i;}});return k;};
+M.addEventListener('pointerdown',e=>{pull=near(e);if(pull<0)return;e.preventDefault();M.classList.add('pull');try{M.setPointerCapture(e.pointerId);}catch(x){}});
+M.addEventListener('pointermove',e=>{if(pull<0){M.style.cursor=near(e)<0?'':'ew-resize';return;}
+  const z=segSizes(),k=pull,sum=z[k].n+z[k+1].n;if(sum<2)return;const l=M.children[k].getBoundingClientRect().left,r=M.children[k+1].getBoundingClientRect().right,n=Math.max(1,Math.min(sum-1,Math.round((e.clientX-l)/(r-l)*sum)));
+  if(n===z[k].n)return;SEGS[k].leds=n;if(k+1<SEGS.length-1)SEGS[k+1].leds=sum-n;segText();segSave(400);});
+const drop=()=>{if(pull<0)return;pull=-1;M.classList.remove('pull');if(segTm)segSave();};M.addEventListener('pointerup',drop);M.addEventListener('pointercancel',drop);}
+/* The colours of the picture: after the bar's own 25, the bar sends 25 places along each segment. */
+const segLive=()=>SEGS.length&&$('fold-led').open&&(!phone.matches||$('fold-led').classList.contains('shown'));
+function SEGMAP(hex){lastHex=hex;if(!segLive())return;
+  SEGS.forEach((g,k)=>{const box=$('segmap').children[k],from=150*(k+1);if(!box)return;const cs=box.firstChild.children;
+    for(let c=0;c<cs.length;c++){const x=hex.substr(from+Math.floor((c+.5)*25/cs.length)*6,6);cs[c].style.backgroundColor=x.length<6||x==='000000'?'':'#'+x;}});
 }
 async function saveLeds(change,n){clearTimeout(ledTm);ledTm=0;ledOut++;busy=Date.now();const r=await post('/api/config',change);ledOut--;ledAt=r.ok?Date.now():0;$('ledmsg').textContent=r.ok?'Saved: '+n+($('ledb').textContent==='Number of sections'?n===1?' section':' sections':n===1?' LED':' LEDs'):(r.message||'Not saved');if(r.ok&&last&&last.board==='custom')$('ownleds').value=n;}
 /* Typed, it is saved at once; stepped, once the steps stop for a moment, so a held key or quick clicks send one change and not one each. */
@@ -1974,6 +2008,12 @@ $('rev').onchange=()=>post('/api/config',{reversed:$('rev').checked});
 $('glow').onchange=()=>{GLOW=$('glow').checked;document.querySelectorAll('#rows .sw.live').forEach(sw=>{if(sw.repaint)sw.repaint();});post('/api/config',{glow:$('glow').checked});};
 function briPaint(){const v=+$('bri').value;$('briv').textContent=v+'%';$('brirow').style.setProperty('--v',v/100);}
 $('bri').oninput=()=>{busy=Date.now();briPaint();};
+/* By finger the row works itself (the field under it is out of the way then, see #bri): an iPhone moves a slider only by its knob, and this one has none to take hold of. Up or down still scrolls the page. */
+{const row=$('brirow'),i=$('bri');let from=null,on=false;const to=e=>{const r=row.getBoundingClientRect();i.value=Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*100);i.oninput();};
+row.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.target===i||e.target.closest('.ib'))return;from={x:e.clientX,y:e.clientY};on=false;});
+row.addEventListener('pointermove',e=>{if(!from)return;const x=Math.abs(e.clientX-from.x),y=Math.abs(e.clientY-from.y);if(!on&&x>5&&x>y){on=true;try{row.setPointerCapture(e.pointerId);}catch(x){}}if(on)to(e);});
+row.addEventListener('pointerup',e=>{if(!from)return;if(on||Math.abs(e.clientY-from.y)<6){to(e);i.onchange();}from=null;});
+row.addEventListener('pointercancel',()=>{if(on)i.onchange();from=null;});}
 $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').value});};
 /* A name the last scan did not see is asked about once before it is used: it may be a hidden network, or a name typed into the wrong box. */
 let wifiWarned='';
@@ -1984,11 +2024,11 @@ $('wifi').onclick=async()=>{const v=$('ssid').value;
 $('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
 /* The kinds of strip an own board may have, by the name on the box (the firmware's STRIPS). The voltage is for the wiring, not
    the firmware. chips: one chip lights a whole section of the strip at once, so it is the sections that are counted. */
-const HV=v=>'Needs its own '+v+' supply. On a bare board, join only the grounds: more than 5V kills it. A controller made for '+v+' handles this itself.';
+const HV=v=>'Needs its own supply, '+(v==='12V'?'12V':'of the voltage printed on the strip (12V or 24V)')+'. On a bare board, join only the grounds: more than 5V kills it. A controller made for '+v+' handles this itself.';
 const STRIPS={ws2812:{n:'WS2812, WS2813 or SK6812 (5V)',tip:'The usual kind. A long one needs its own 5V supply, with the grounds joined.'},
   ws2815:{n:'WS2815 (12V)',hv:1,tip:HV('12V')},
-  ws2811:{n:'WS2811 (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
-  cob:{n:'COB or FCOB, RGB (12V or 24V)',hv:1,tip:HV('12V or 24V'),chips:'Count the sections between the cut marks, not the LEDs: each has dozens.'},
+  ws2811:{n:'WS2811 (12V or 24V)',hv:1,tip:HV('12V or 24V')+' For a 5V one, choose WS2812.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
+  cob:{n:'COB or FCOB, RGB (12V or 24V)',hv:1,tip:HV('12V or 24V')+' For a 5V one, choose WS2812.',chips:'Count the sections between the cut marks, not the LEDs: each has dozens.'},
   sk6812w:{n:'SK6812 RGBW (5V)',white:1,tip:'Has white LEDs too. A long one needs its own 5V supply, with the grounds joined.'},
   ws2814:{n:'WS2814 or COB, RGBW (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'},
   ws2814l:{n:'WS2814 RGBW, white last (12V or 24V)',white:1,hv:1,tip:HV('12V or 24V')+' Colours wrong? Try the other WS2814.',chips:'Count the sections between the cut marks, not the LEDs. A 12V strip usually has 3 LEDs in each, a 24V one 6.'}};
@@ -1996,11 +2036,11 @@ const STRIP_OPTS=Object.entries(STRIPS).map(([k,x])=>'<option value="'+k+'">'+x.
 /* The pins a strip may be on, by chip (the firmware's ownPinOk). BIQU's boards all have an ESP32-C3, so a bar with another chip can only be an own board. */
 const PINS={'ESP32-C3':[0,1,2,3,4,5,6,7,8,10,20,21],ESP32:[1,2,3,4,5,12,13,14,15,16,17,18,19,21,22,23,25,26,27,32,33]};
 const chipOf=s=>s&&s.chip||'ESP32-C3',onlyOwn=s=>chipOf(s)!=='ESP32-C3';
-function chipFill(s){if($('ownpin').options.length)return;const o=(PINS[chipOf(s)]||PINS.ESP32).map(p=>'<option value="'+p+'">GPIO '+p+'</option>').join('');$('ownpin').innerHTML=o;$('ownpower').innerHTML='<option value="-1">None</option>'+o;
+function chipFill(s){if($('ownpin').options.length)return;const o=(PINS[chipOf(s)]||PINS.ESP32).filter(p=>!(s.noPins||[]).includes(p)).map(p=>'<option value="'+p+'">GPIO '+p+'</option>').join('');$('ownpin').innerHTML=o;$('ownpower').innerHTML='<option value="-1">None</option>'+o;
   for(const e of [...$('boardsel').options]){if(e.value==='custom')e.textContent='My own board ('+chipOf(s)+')';else if(e.value&&onlyOwn(s))e.remove();}}
 /* Your own board: its pin, its kind of strip and how many LEDs, the same three under Firmware and in the first set-up (p: the ids' start). */
 function ownTips(p){const x=STRIPS[$(p+'strip').value]||STRIPS.ws2812;$(p+'tip').textContent=x.tip;$(p+'ledb').textContent=x.chips?'Number of sections':'Number of LEDs';$(p+'ledds').textContent=x.chips||'You can change the number later under LED options.';}
-function ownPut(p,s){const o=s.own||{pin:onlyOwn(s)?16:2};$(p+'pin').value=o.pin;$(p+'power').value=o.power>=0?o.power:-1;$(p+'strip').value=STRIPS[o.strip]?o.strip:o.rgbw?'sk6812w':'ws2812';$(p+'leds').value=s.board==='custom'&&s.strip?s.strip.lit:30;ownTips(p);}
+function ownPut(p,s){const o=s.own||{pin:onlyOwn(s)&&!s.noPins?16:2};$(p+'pin').value=o.pin;$(p+'power').value=o.power>=0?o.power:-1;$(p+'strip').value=STRIPS[o.strip]?o.strip:o.rgbw?'sk6812w':'ws2812';$(p+'leds').value=s.board==='custom'&&s.strip?s.strip.lit:30;ownTips(p);}
 function ownFill(s){ownPut('own',s);$('ownrows').hidden=$('boardsel').value!=='custom';}
 function ownRead(p){const n=$(p+'leds').value.trim(),w={pin:+$(p+'pin').value,strip:$(p+'strip').value,power:+$(p+'power').value,leds:/^\d+$/.test(n)?+n:0};const most=STRIPS[w.strip].white?6138:8186;if(w.leds<1)w.bad='Type how many '+(STRIPS[w.strip].chips?'sections':'LEDs')+' the strip has.';else if(w.leds>most)w.bad='That is more than the chip has memory for: '+most+' at most.';else if(w.power===w.pin){w.bad='The power pin and the data pin can\u2019t be the same one.';w.at='power';}return w;}
 const ownBody=w=>({board:'custom',pin:w.pin,power:w.power,strip:w.strip,leds:w.leds}),ownSame=(s,w)=>s.board==='custom'&&!!s.own&&s.own.pin===w.pin&&(s.own.power>=0?s.own.power:-1)===w.power&&s.own.strip===w.strip&&s.strip.lit===w.leds;
@@ -2121,7 +2161,7 @@ async function tickOnce(){
     :'Paired with '+p.ip+', not linked'+(p.error?': '+p.error:'')+'.';
   if(Date.now()-busy>3000)$('bri').value=s.config.brightness;briPaint();
   const o=s.otherSlot;
-  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+(o.board!=='all'&&o.board!==s.board?' for another board ('+o.board+')':''):unnamed(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
+  {const h='<div class="pst"><span>Running now · '+esc(s.slot)+'</span><b>'+esc(s.build)+(s.onTrial?'<br><em>On trial until it has been on Wi-Fi for 20 s</em>':'')+'</b></div><div class="pst"><span>Other slot · '+esc(o.label)+'</span><b>'+esc(o.panda?'Panda State '+o.panda+((o.fits===undefined?o.board!=='all'&&o.board!==s.board:!o.fits)?' for another board ('+o.board+')':''):unnamed(o)?'Other firmware, built '+o.built:o.project?o.project+' '+o.version+', built '+o.built:'Empty')+'</b></div>';if(h!==$('slots').dataset.h){$('slots').dataset.h=h;$('slots').innerHTML=h;}}
   $('other').disabled=!o.project; $('backup').disabled=!o.project;
   // A build on trial takes no new firmware: the other slot is its way back. Said on the buttons, rather than after a whole file has been sent.
   const waitTrial=s.onTrial?'This version is still on trial. It takes new firmware once it has been on Wi-Fi for 20 seconds.':'';
@@ -2186,12 +2226,12 @@ async function tickOnce(){
 }
 /* What every option does, behind the i beside its name. A row's own line of description goes in there; INFO has the rest, by the id of the control in the row (or of the row). A line that says how things are just now, or that is needed to choose, stays in sight: those have an id and are not in LIVE. */
 const INFO={bri:'How bright the bar is, whatever it shows. A state can have a brightness of its own, under What each state looks like, and the schedule can dim the bar at night.',
-  mcols:'Like a meter: blue when it is quiet, red when it is loud.\nA colour for each bar: every linked bar has its own.\nSlowly changing: drifts through the colours.\nYour own: a blend of two you pick.',
+  mcols:'Like a meter: from blue at the start of the bar, through green and yellow, to red at its end.\nA colour for each bar: every linked bar has its own.\nSlowly changing: drifts through the colours.\nYour own: a blend of two you pick.',
   mic:'What the microphone hears right now. On its own, the bar follows the whole sound. Linked bars share it out, low to high.',
   adwhen:'When the add-on has the bar.\nNot busy: a print still shows its progress.\nAlways: the add-on covers that too.',turnevery:'With more than one add-on picked, how long each one shows before the next.',
   schfrom:'When the bar goes dark each day. Set it later than the time it comes back on, and it runs past midnight.',schto:'When the bar lights up again.',schlvl:'How bright the bar is in that time. 0 is fully dark.',
   zone:'Where the bar is, so that its clock is right, summer time included. The schedule and automatic updates go by it.',
-  k2sel:'The bar comes in three lengths, one for each K2. This sets how many LEDs it lights.',segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner with a dark part between.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nOne colour: a light of your own.\nDark: off.',
+  k2sel:'The bar comes in three lengths, one for each K2. This sets how many LEDs it lights.',segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nMusic: dances to the sound, whatever the rest is doing.\nEffects: any effect, in colours of its own.\nDark: off.',
   prtype:'What kind of printer the bar follows. A Bambu Lab printer is paired with its access code. The others are followed through Moonraker.',prip:'The printer\u2019s own address on your network. Its screen shows it in the network settings.',
   prsn:'How the bar knows it has the right printer, even at a new address. It fills itself in when the bar hears the printer.',prcode:'The code on the printer\u2019s screen under LAN Only or Network. It lets the bar listen to the printer. Needed only to pair; the bar keeps it.',
   klhost:'The address you open the printer\u2019s own page at, without http://. A name like mainsail.local works too.',klport:'Where Moonraker answers at that address. 7125, unless you changed it.',klkey:'A password for programs. Only if your Moonraker asks for one; most do not.',
@@ -2201,7 +2241,7 @@ const INFO={bri:'How bright the bar is, whatever it shows. A state can have a br
   ssid:'The network for the bar to join, spelled exactly as your router has it. The bar can only use 2.4 GHz networks.',pass:'That network\u2019s password. If the bar cannot join with it, it goes back to the network it was on.',
   hostname:'A name to open this page by, instead of a number. Each bar needs one of its own.',fixip:'The address the bar keeps. Pick one your router does not give to anything else.',fixgw:'Your router\u2019s own address, also called the gateway.',fixmask:'Which addresses belong to your network. On nearly every home network it is 255.255.255.0.',fixdns:'What turns names into addresses, so the bar can find updates and add-ons. Leave it empty to use the router.',
   apmode:'When the bar puts up a Wi-Fi network of its own: only while it cannot reach yours, or always.',apssid:'What the hotspot is called in your phone\u2019s list of networks.',appass:'What it takes to join the hotspot. Leave it empty to keep the one it has.',
-  updself:'Installs a new release at the time below, and only when nothing is printing. A release that will not start is undone.',counton:'Sends the version, the board, the kind of printer and what crashed, if anything did. It helps find and fix crashes, and test new releases on boards and printers like yours.',
+  updself:'Installs a new release at the time below, and only when nothing is printing. A release that will not start is undone.',counton:'Sends a number made up for this bar, the version, the board, the kind of printer, which features are on, why it last restarted and what crashed, if anything did. It helps find and fix crashes, and test new releases on boards and printers like yours.',
   boardsel:'Which board this is. It decides which pins are the lights, how many LEDs there are and whether there is a microphone.',ownstrip:'The chip the LEDs on your strip have. It is on the reel or in the shop\u2019s description. It decides the colour order, and whether there is a white channel.',ownleds:'How long your strip is. The bar\u2019s picture is stretched over all of it.'};
 const LIVE=['nameds','lightds','ctrlsub'];   // these say how things are as well, and are read as they stand when the bubble opens
 const FXINFO={solid:'One steady colour.',breathe:'Fades up and down, slowly.',fill:'Fills along the bar with the print\u2019s progress. For Cooling it drains as the bed cools.',marquee:'Fills with the progress, with a brighter band running through the filled part.',flash:'On and off.',chase:'A short tail of light runs along the bar, again and again.',rainbow:'Every colour at once, moving along. It does not use your colours.',
@@ -2209,7 +2249,7 @@ const FXINFO={solid:'One steady colour.',breathe:'Fades up and down, slowly.',fi
   heartbeat:'Two beats, a rest, and again.',strobe:'Short, sharp flashes.',candle:'A warm, uneven flicker.',ripple:'Rings run out from the middle.',stack:'Fills one LED after another, then empties again. It does not follow the print.',fade:'The whole bar goes slowly from one colour to the other and back.',plasma:'Both colours swirl into each other.',lava:'Slow, soft blobs of the first colour drift through the second.',juggle:'Three dots weave past one another.',bounce:'Three balls bounce off the start of the bar.',dissolve:'LEDs change to the other colour one by one, at random, and back.',fireworks:'Bursts here and there that spread a little and fade.',lightning:'A dim sky, and now and then a stretch of it lights up.',highlight:'The first colour all along; LEDs here and there rise into the second.',drip:'A drop gathers at the far end, falls and splashes.',
   christmas:'Red and green bands with white twinkles. It does not use your colours.',halloween:'Orange and purple, flickering. It does not use your colours.',newyear:'A low gold glow with bright bursts. It does not use your colours.'};
 const LOOKINFO={'Colour':'The main colour of this state. With Fill it is the part that is done.','Second colour':'The other colour, for effects that use two. With Fill it is the part still to come, kept dim.','Speed':'How fast the effect moves.','Brightness':'How bright the bar is in this state. The bar\u2019s own goes with the slider at the top of the page.','Show it for':'How long this state shows before the bar moves on by itself.'};
-let tipBtn=null;
+let tipBtn=null,infoN=0;
 function tipShut(){if(!tipBtn)return;tipBtn.setAttribute('aria-expanded','false');tipBtn.removeAttribute('aria-describedby');tipBtn=null;$('tip').hidden=true;}
 function tipOpen(b,text){tipShut();const T=$('tip');T.textContent=text;T.hidden=false;T.classList.remove('up');tipBtn=b;b.setAttribute('aria-expanded','true');b.setAttribute('aria-describedby','tip');
   const r=b.getBoundingClientRect(),w=T.offsetWidth,h=T.offsetHeight,W=document.documentElement.clientWidth,low=phone.matches?80:12,mid=r.left+r.width/2,x=Math.max(12,Math.min(W-w-12,mid-26)),up=r.bottom+10+h>innerHeight-low&&r.top-10-h>60;
@@ -2222,7 +2262,9 @@ function infoAdd(at,text){const b=document.createElement('button');b.type='butto
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><path d="M12 7.6h.01" stroke-width="2.4"/></svg>';
   b.onclick=e=>{e.preventDefault();e.stopPropagation();if(tipBtn===b)tipShut();else tipOpen(b,typeof text==='function'?text():text);};
   if(at.id){const s=document.createElement('span');s.id=at.id;at.removeAttribute('id');s.append(...at.childNodes);at.append(s);}   // a name that changes is written over whole: the i stays out of its way
-  at.append(b);}
+  at.append(b);
+  /* A label without a "for" names, and clicks, the first button or field in it: that is now the i, so it is told which it is for. */
+  const l=at.closest('label'),c=l&&!l.htmlFor&&l.querySelector('input,select,textarea');if(c){if(!c.id)c.id='lb'+(++infoN);l.htmlFor=c.id;}}
 /* The rows of the page as they come. */
 for(const nm of document.querySelectorAll('main>details.card .srow2>.nm')){if(nm.closest('[data-plain]'))continue;
   const row=nm.parentElement,b=nm.querySelector('b'),ds=nm.querySelector('.ds'),ctl=[row,...row.querySelectorAll('[id]')].map(e=>e.id).find(id=>INFO[id]);
@@ -2237,18 +2279,23 @@ function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>
   for(const nm of row.querySelectorAll('.krow .nm')){const ds=nm.querySelector('.ds');ds.classList.add('tipped');infoAdd(nm.querySelector('b'),ds.textContent);}
   const h=row.querySelector('.kinds .lkhead');if(h){h.querySelector('span').classList.add('tipped');infoAdd(h.querySelector('b'),h.querySelector('span').textContent);}}
 /* Simple or advanced. Simple leaves out what carries "adv"; these say when one of them is shown all the same, because it is in use, is not as it comes, or needs a look. Each browser keeps its own choice, as it does the theme. */
-const KEEPS={mspeedrow:s=>s.config.music.speed!==50,mtrow3:s=>(s.config.musicPart||'auto')!=='auto',tuprow:s=>!!s.config.schedule.timeUp,orderrow:s=>ledPlug||s.config.order!=='GRB'&&s.board!=='rgb',ledrow:s=>ledPlug||!!s.config.ledOverride,segbox:s=>!!(s.config.segments||[]).length,
-  followrow:s=>s.config.followPrinter===false,klportrow:s=>s.printer.type==='klipper'&&!!s.printer.port&&s.printer.port!==7125,pauserow:s=>!!s.config.pauseError,doorrow:s=>!!s.config.doorEndsFinish,
+const KEEPS={mspeedrow:s=>s.config.music.speed!==50,mtrow3:s=>(s.config.musicPart||'auto')!=='auto',tuprow:s=>!!s.config.schedule.timeUp,orderrow:s=>ledPlug||s.config.order!==(s.board==='rgb'?'RGB':'GRB'),ledrow:s=>ledPlug||!!s.config.ledOverride,segbox:s=>!!(s.config.segments||[]).length,
+  followrow:s=>s.config.followPrinter===false,pauserow:s=>!!s.config.pauseError,doorrow:s=>!!s.config.doorEndsFinish,
   mirbox:s=>!!(s.group&&s.group.mirror),grsharebox:()=>!$('grleavebox').hidden,ctrlbox:s=>s.config.controllers===false,haprow:s=>!!s.homeAssistant.prefix&&s.homeAssistant.prefix!=='homeassistant',
   hostbox:()=>!$('clashrow').hidden,fixbox:()=>$('fixon').checked,apbox:s=>!!s.ap.always,pwbox:()=>!$('pwoff').hidden,boardbox:s=>!s.board,slotrow:s=>!!(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours)};
 const isAdv=()=>document.documentElement.dataset.view==='adv',leftOut=card=>[...card.querySelectorAll('.adv:not(.keep)')].filter(e=>!e.closest('[hidden]'));
 function viewPaint(){for(const b of $('viewseg').children)b.setAttribute('aria-checked',(b.dataset.view==='adv')===isAdv());}
-function viewKeep(s){for(const id in KEEPS)$(id).classList.toggle('keep',!!KEEPS[id](s));for(const b of document.querySelectorAll('.advmore'))b.hidden=!leftOut(b.parentElement).length;}
-function setView(adv){if(adv)document.documentElement.dataset.view='adv';else delete document.documentElement.dataset.view;try{if(adv)localStorage.setItem('view','adv');else localStorage.removeItem('view');}catch(e){}viewPaint();}
+/* Once shown it stays until the view is changed: a row must not go away while it is being set back to what it was. */
+function viewKeep(s){for(const id in KEEPS)if(KEEPS[id](s))$(id).classList.add('keep');for(const b of document.querySelectorAll('.advmore'))b.hidden=!leftOut(b.parentElement).length;}
+function setView(adv){if(adv)document.documentElement.dataset.view='adv';else delete document.documentElement.dataset.view;try{if(adv)localStorage.setItem('view','adv');else localStorage.removeItem('view');}catch(e){}for(const id in KEEPS)$(id).classList.remove('keep');viewPaint();if(last)viewKeep(last);}
 for(const b of $('viewseg').children)b.onclick=()=>setView(b.dataset.view==='adv');
 /* At the foot of a section that has more: the way to it, without going back up. */
-for(const d of document.querySelectorAll('main>details.card'))if(d.querySelector('.adv')){const b=document.createElement('button');b.type='button';b.className='advmore';b.textContent='Show advanced settings';b.hidden=true;b.onclick=()=>{const first=leftOut(d)[0];setView(true);if(first)first.scrollIntoView({behavior:'smooth',block:'center'});};d.appendChild(b);}
+for(const d of document.querySelectorAll('main>details.card'))if(d.querySelector('.adv')){const b=document.createElement('button');b.type='button';b.className='advmore';b.textContent='Show advanced settings';b.hidden=true;b.onclick=()=>{const first=leftOut(d)[0];setView(true);if(!first)return;first.scrollIntoView({behavior:'smooth',block:'center'});const c=first.matches('button')?first:first.querySelector('input:not([type=file]),select,button:not(.ib)');if(c)c.focus({preventScroll:true});};d.appendChild(b);}
 viewPaint();
+/* In a group of round choices the arrow keys go from one to the next, and Tab goes to the one that is chosen. */
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[role=radiogroup] [role=radio]'),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!b||!d)return;e.preventDefault();const all=[...b.closest('[role=radiogroup]').querySelectorAll('[role=radio]')],n=all[(all.indexOf(b)+d+all.length)%all.length];n.focus();n.click();});
+new MutationObserver(m=>{for(const x of m)x.target.tabIndex=x.target.getAttribute('aria-checked')==='true'?0:-1;}).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['aria-checked']});
+for(const g of document.querySelectorAll('main [role=radiogroup]'))for(const b of g.querySelectorAll('[role=radio]'))b.tabIndex=b.getAttribute('aria-checked')==='true'||!g.querySelector('[aria-checked=true]')?0:-1;
 /* Which sections are open, remembered by this browser. */
 document.querySelectorAll('details.card').forEach(d=>{
   try{const was=localStorage.getItem(d.id);if(was!==null)d.open=was==='1';}catch(e){}
@@ -2297,7 +2344,7 @@ function ddPick(i){const s=DD.sel,o=DD.list[i];if(!o||o.disabled)return;ddClose(
 function ddDraw(){const q=DD.q.trim().toLowerCase(),L=DD.el.querySelector('.ddl');
   DD.list=[...DD.sel.options].filter(o=>!o.hidden&&!(o.disabled&&!o.value)&&(!q||o.text.toLowerCase().includes(q)));
   DD.hi=Math.min(DD.hi,DD.list.length-1);
-  L.innerHTML=DD.list.length?DD.list.map((o,i)=>'<div class="ddo'+(i===DD.hi?' hi':'')+'" role="option" id="ddo'+i+'" data-i="'+i+'" aria-selected="'+o.selected+'"'+(o.disabled?' aria-disabled="true"':'')+'><span>'+esc(o.text)+'</span>'+(o.selected?DDTICK:'')+'</div>').join(''):'<div class="ddn">No matches</div>';}
+  L.innerHTML=DD.list.length?DD.list.map((o,i)=>(o.parentElement.label&&(!i||DD.list[i-1].parentElement!==o.parentElement)?'<div class="ddg" role="presentation">'+esc(o.parentElement.label)+'</div>':'')+'<div class="ddo'+(i===DD.hi?' hi':'')+'" role="option" id="ddo'+i+'" data-i="'+i+'" aria-selected="'+o.selected+'"'+(o.disabled?' aria-disabled="true"':'')+'><span>'+esc(o.text)+'</span>'+(o.selected?DDTICK:'')+'</div>').join(''):'<div class="ddn">No matches</div>';}
 /* Marks one row and keeps it in view inside the list, never by scrolling the page. */
 function ddHi(i,centre){const L=DD.el.querySelector('.ddl');L.querySelectorAll('.hi').forEach(x=>x.classList.remove('hi'));DD.hi=i;const r=L.querySelector('[data-i="'+i+'"]');
   const f=DD.el.querySelector('input');if(f)f.setAttribute('aria-activedescendant',r?r.id:'');if(!r)return;r.classList.add('hi');
@@ -2385,7 +2432,7 @@ async function frameTick(){
 async function frameGet(){
   /* Given up on after two seconds: a bar that restarts mid-request never answers it, and the picture would stay still until the browser gave up, which can be minutes. */
   const stop=new AbortController(),giveUp=setTimeout(()=>stop.abort(),2000);
-  try{const hex=await fetch('/api/frame',{signal:stop.signal}).then(r=>r.text());if(hex.length===150){WALL(hex);if(SU.open)SUSTRIP(hex);SEGMAP(hex);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
+  try{const all=await fetch('/api/frame'+(segLive()?'?segments=1':''),{signal:stop.signal}).then(r=>r.text()),hex=all.slice(0,150);if(hex.length===150){WALL(hex);if(SU.open)SUSTRIP(hex);SEGMAP(all);[...bar.children].forEach((el,i)=>{const c='#'+hex.substr(i*6,6),off=c==='#000000';el.style.backgroundColor=off?'':c;el.style.color=off?'transparent':c;PIN[i].style.backgroundColor=el.style.backgroundColor;PIN[i].style.color=el.style.color;});}}catch(e){}
   clearTimeout(giveUp);
 }
 frameTick();

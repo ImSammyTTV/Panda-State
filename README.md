@@ -99,12 +99,14 @@ Number of LEDs*. It is there on every board but the RGB Controller. A long
 strip needs its own power: the original Panda Status takes 5V strips and gives them
 about 1.5A at most.
 
-**A strip in parts?** *LED options → Segments* splits it: the same bar up both sides of a
-printer, a bar that goes round a corner, or a stretch in a steady colour of its own.
+**A strip in parts?** *LED options → Segments* splits it, and each part has an effect or a
+music style of its own, or the bar: the same one up both sides of a printer, or one that
+goes round a corner.
 
 **Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
 addressable LEDs: WS2812, WS2813, WS2815, WS2811, SK6812, WS2814 or COB, at 5V, 12V
-or 24V, with or without white LEDs (which stay off for now).
+or 24V, with or without white LEDs (which stay off for now). For a 5V WS2811 or COB strip,
+choose WS2812.
 
 1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
    **A board that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
@@ -176,8 +178,8 @@ The bar's lights come first, live, with its brightness and what it follows under
 - **Music mode**: eight styles, from a meter to ripples and sparkles, in your own
   colours, all the time or only between prints. Linked bars share the sound out:
   each follows its own part, from the bass on the first to the highs on the last.
-- **Segments**: a strip split into up to eight parts, each with the whole bar, the bar
-  carried on, the state's colour or a colour of your own.
+- **Segments**: a strip split into up to eight parts, each with the bar, an effect or a
+  music style of its own.
 - **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
   printer's chamber light is off, if you turn that on.
 - **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning

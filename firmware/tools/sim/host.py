@@ -81,7 +81,7 @@ source = (STAND_IN
 open("host.cpp", "w", encoding="utf-8").write(source)
 subprocess.check_call([os.environ.get("CXX", "g++"), "-std=gnu++17", "-Wall", "-Wextra", "-Wno-unused-function", "-fsanitize=address,undefined", "-g", "-o", "host", "host.cpp"])
 kinds = re.findall(r'^  \{"(\w+)", "[^"]+", "[RGB]{3}", WHITE_\w+\},$', part("static const StripKind STRIPS[", "};"), re.M)
-assert kinds, "the kinds of strip are not where they were"
+assert kinds and len(kinds) == part("static const StripKind STRIPS[", "};").count('\n  {"'), "the kinds of strip are not written as they were"
 for at, board in list(enumerate(("p2", "status", "lux", "rgb", "popstatus", "aura", "auramini", "creator"), 1)) + [(9, "own-" + k) for k in kinds + ["power"]]:
     out = subprocess.run([os.path.join(".", "host"), str(at), *(["ws2812", "10"] if board == "own-power" else [board[4:] or "-"])], check=True, capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0")).stdout
     open("one-" + board + ".lights", "w").write(out)

@@ -59,16 +59,18 @@ def expected(board, old):
         show("strip of 40", 40, own_now=40); show("strip of 40, reversed", 40, rv=1, own_now=40); show("strip of 8", 8, own_now=8); show("strip back to its own length", own)
     if not old:
         show("set to 40 LEDs", 40); show("set to 12 LEDs", 12); show("set to 8 LEDs", 8); show("set to 8 LEDs, reversed", 8, rv=1); show("back to its own number", own)
-        cut = lambda size, total, first=0: [P[i if total == 25 else min(24, i * 25 // total)] for i in range(first, first + size)]
+        Q = [[(30 + i + d, 70 + i + d, 110 + i + d) for i in range(25)] for d in (0, 1)]   # what the first two segments have for a picture of their own
+        cut = lambda size, total, first=0, P=P: [P[i if total == 25 else min(24, i * 25 // total)] for i in range(first, first + size)]
         def parts(case, lit, rv=0):   # lit: the colours along the strip, worked out by hand for each case
             n = sent(own, own); row = [bytes(([0] if white == "first" else []) + wire(usual, c) + ([0] if white == "last" else [])) for c in (lit[::-1] if rv else lit)]
             assert len(row) == own
             wires[case] = [call(on, n, b"".join(row).hex() + "00" * (n - own) * size)] + ([call(1, 9, strip(9, usual, rv, white))] if aura else [])
-        dark, mine, state = (0, 0, 0), (16, 32, 48), (7, 8, 9)
+        dark, state = (0, 0, 0), (7, 8, 9)
         parts("two bars, the second reversed", cut(5, 5) + cut(own - 5, own - 5)[::-1])
         corner = cut(5, own - 3) + [dark] * 3 + cut(own - 8, own - 3, 5)
         parts("round a corner", corner); parts("round a corner, reversed", corner, 1)
-        parts("a colour, the state, two bars", [mine] * 4 + [state] * 6 + cut(2, 2)[::-1] + cut(own - 12, own - 12))
+        parts("a bar, then music reversed", cut(6, 6) + cut(own - 6, own - 6, P=Q[1])[::-1])
+        parts("an effect, the state, two bars", cut(4, 4, P=Q[0]) + [state] * 6 + cut(2, 2)[::-1] + cut(own - 12, own - 12))
         parts("a segment past the end", cut(own, own)); show("one bar again", own)
     n = sent(own, own)
     wires["dark"] = [call(on, n, "00" * n * size)] + ([call(1, 9, "00" * 27)] if aura else [])
@@ -84,11 +86,11 @@ def read(name):
         elif cur is None: start.append(l)
         else: cases[cur].append(l)
     return lines[:begin], start, cases
-ok = True
+ok = True; missing = []
 for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb", "rgb"), ("popstatus", None), ("aura", None), ("auramini", None), ("creator", None), *((k, None) for k in OWNS)):
     for build in (["old-" + env] if env else []) + ["one-" + board]:
         exp = expected(board, build.startswith("old-"))
-        if not os.path.exists(where(build)): print("%-12s (no capture yet)" % build); continue
+        if not os.path.exists(where(build)): print("%-12s (no capture)" % build); missing.append(build); continue
         before, start, cases = read(build)
         bad = [c for c in exp if cases.get(c) != exp[c]] + [c for c in cases if c not in exp]
         powered = board != "own-power" or start[:2] == ["pin 10 mode=3", "pin 10 write=1"]   # before anything else
@@ -108,5 +110,8 @@ if os.path.exists("one-unknown.lights"):
     lines = [l for l in open("one-unknown.lights").read().split("\n") if l.startswith("SIM ") and not l.startswith("SIM case") and not l.startswith("SIM board:") and l not in ("SIM outBegin", "SIM done")]
     ok &= not lines
     print("board unknown: driver calls made: %s" % (lines or "none at all"))
-print("ALL GOOD" if ok else "SOMETHING IS WRONG")
+extra = [f[4:-7] for f in os.listdir(".") if f.startswith("one-own-") and f[4:-7] not in OWNS]   # a kind of strip nobody has worked out the pictures of
+if extra: print("no pictures worked out for: %s" % ", ".join(extra)); ok = False
+if missing and "--some" not in sys.argv: ok = False   # --some: the emulator run, which has only the boards it was asked for
+print("ALL GOOD" if ok else "SOMETHING IS WRONG, OR NOT ALL WAS CHECKED")
 sys.exit(0 if ok else 1)
