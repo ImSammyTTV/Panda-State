@@ -72,6 +72,9 @@
 #include <miniz.h>
 #endif
 #include "roots_bundle.h"
+#ifdef SIM_NET
+#include "simnet.h"   // tools/sim: a network for the emulated ESP32, in test builds only
+#endif
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
@@ -4134,7 +4137,7 @@ static void handleStatus() {
     a["mask"] = WiFi.subnetMask().toString();
     a["dns"] = WiFi.dnsIP().toString();
     if (fixedIp) { a["ip"] = IPAddress(fixedIp).toString(); a["fixedGateway"] = IPAddress(fixedGw).toString(); a["fixedMask"] = IPAddress(fixedMask).toString(); a["fixedDns"] = IPAddress(fixedDns ? fixedDns : fixedGw).toString(); }
-    if (tryIp) { a["trying"] = IPAddress(tryIp).toString(); a["tryLeft"] = (FIXED_TRY_MS - min(FIXED_TRY_MS, millis() - fixedTryAt)) / 1000; }
+    if (tryIp) { a["trying"] = IPAddress(tryIp).toString(); a["tryLeft"] = (FIXED_TRY_MS - min<uint32_t>(FIXED_TRY_MS, millis() - fixedTryAt)) / 1000; }
     if (fixedTryResult) a["result"] = fixedTryResult == 1 ? "kept" : "undone";
     if (fixedGaveUp) a["gaveUp"] = true;
   }
@@ -7823,6 +7826,13 @@ static void simShow(const char *what) {
   Serial.printf("SIM case: %s\n", what);
   outShow();
 }
+/* An owner's own board: its pin, kind of strip and power pin (255 for none), where mkflash.py's SIM_OWN puts them, in the area
+   for core dumps. Saved as handleBoard would, so what the start then finds has been through the settings store. */
+static void simOwn() {
+  const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr);
+  uint8_t own[3];
+  if (part && esp_partition_read(part, 0, own, sizeof own) == ESP_OK && own[0] != 255) { boardSave(BD_OWN, HOW_OWNER); ownSave(own[0], own[1], own[2]); }
+}
 static void simLights() {
   Serial.printf("SIM board: %s, %s\n", boardName(), boardHowText());
   /* Every LED and every colour its own value, so a swapped colour, a reversed strip or a LED out of place shows. */
@@ -7889,6 +7899,9 @@ void setup() {
      not shown the guide; one fresh from the stock firmware is. */
   if (!prefs.isKey("setupdone"))
     prefs.putBool("setupdone", prefs.isKey("cfgb") || prefs.isKey("cfg") || prefs.isKey("okbuild") || prefs.isKey("pset"));
+#ifdef SIM_LIGHTS
+  simOwn();
+#endif
   boardBegin();
   for (int i = 0; i < ST_COUNT; i++) lookDefaults[i] = looks[i];
   for (int i = 0; i < EK_COUNT; i++) kindDefaults[i] = kinds[i];
@@ -7919,6 +7932,9 @@ void setup() {
       if (!blameMic || prefs.getString("micblame", "") != BUILD_ID) failTrial();
     }
   }
+#ifdef SIM_NET
+  simNetBegin();
+#endif
   startWifi();
   if (onTrial && !wifiSsid.length()) trialAllow = TRIAL_SETUP_MS;
   if (onTrial) logLine("On trial: %s", wifiSsid.length() ? "has 2 minutes to join Wi-Fi" : "no Wi-Fi details, setup hotspot up for 10 minutes");
@@ -8013,6 +8029,9 @@ void setup() {
     server.send(200, "text/plain", hex);
   });
   server.on("/api/log", HTTP_GET, handleLog);
+#ifdef SIM_NET
+  server.on("/api/simcrash", HTTP_POST, simCrash); server.on("/api/simtls", HTTP_GET, []() { server.send(200, "text/plain", simTls()); });
+#endif
 #ifdef BOARD_TEST
   /* Only in a build made with -DBOARD_TEST, never in a release: forgets which board this is, so the next start works it out afresh. */
   server.on("/api/boardtest", HTTP_POST, []() {

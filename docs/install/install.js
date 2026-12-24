@@ -1,22 +1,27 @@
 /* Copyright (C) 2026 ImSammy (imsammy.com). Free software under the GNU General Public License version 3
    (SPDX-License-Identifier: GPL-3.0-only); see LICENSE. */
-/* Puts Panda State on a blank ESP32-C3 board over USB, from Chrome or Edge on a computer.
+/* Puts Panda State on a blank ESP32 or ESP32-C3 board over USB, from Chrome or Edge on a computer.
 
-   The firmware is the release's own panda-state-<version>.bin, the same file every bar takes, checked against the release's
-   SHA256SUMS.txt. A bar already has what that file does not hold: the program that starts the chip, the table of where things
+   The firmware is the release's own file for the board's chip, the same one a board updates itself with, checked against the
+   release's SHA256SUMS.txt. A bar already has what that file does not hold: the program that starts the chip, the table of where things
    are kept, and the note of which slot to start. A blank board gets those three from beside this page.
 
    The talking to the chip is Espressif's own esptool-js, one pinned version, refused if it is not byte for byte that one. */
 
 const RELEASES = 'https://raw.githubusercontent.com/ImSammyTTV/Panda-State/main/releases/';
 const TOOL = {url: 'https://cdn.jsdelivr.net/npm/esptool-js@0.7.1/bundle.js', integrity: 'sha256-1qSwt8m3R6c3DPqXYWSpYvVjMtX6p8O0XNuVoqix1FY='};
-const PARTS = [
-  {name: 'bootloader.bin', at: 0x0, integrity: 'sha256-QcPlfplC3pj93/GooKLnK8crJcNuNU57gTDRFmYtZFE='},
+const PLACES = [
   {name: 'partitions.bin', at: 0x8000, integrity: 'sha256-2/2meDh21x+j0yq9qn8ka6Nn6lmaWIHTU/vo4z98JOI='},
   {name: 'boot_app0.bin', at: 0xC000, integrity: 'sha256-+UxdeGp6j6sGrF0Q4zvzdxGmaXY23AN1WeoZzEEKF/A='},
 ];
 const APP_AT = 0x10000, TABLE_AT = 0x8000;
-const NEEDS = '1.6.0';   // the first release that knows a board of one's own
+/* The chips there is a Panda State for: what its file is called, the first release that has it, and the program that starts the
+   chip, which an ESP32 looks for 4 KB in. The rest is the same on both. */
+const CHIPS = {
+  'ESP32-C3': {file: 'panda-state-', needs: '1.6.0', start: {name: 'bootloader.bin', at: 0x0, integrity: 'sha256-QcPlfplC3pj93/GooKLnK8crJcNuNU57gTDRFmYtZFE='}},
+  'ESP32': {file: 'panda-esp32-', needs: '1.7.0', start: {name: 'bootloader-esp32.bin', at: 0x1000, integrity: 'sha256-PSNKdHH2ewE2htq9Te58H6kVyZKEY2FqlLySl6zxq/g='}},
+};
+let chip = 'ESP32-C3';
 /* The makers of the USB chips on these boards: Espressif, WCH, Silicon Labs, FTDI, Prolific. Anything else in the list is not a board. */
 const USB = [0x303a, 0x1a86, 0x10c4, 0x0403, 0x067b].map(usbVendorId => ({usbVendorId}));
 const AP = {name: 'PandaState-Setup', password: 'pandastate', page: 'http://192.168.4.1/'};
@@ -108,9 +113,9 @@ function start(note = '') {
   release();
   show({
     step: 1, leds: 'idle', title: 'Install Panda State',
-    sub: 'For a blank ESP32-C3 board with a light strip, or a bar that has been wiped.',
+    sub: 'For a blank ESP32 or ESP32-C3 board with a light strip, or a bar that has been wiped.',
     body: '<div class="list">'
-      + item(icon('chip'), 'An ESP32-C3 board', 'With at least 4 MB of flash')
+      + item(icon('chip'), 'An ESP32 or ESP32-C3 board', 'With at least 4 MB of flash')
       + item(icon('usb'), 'A USB cable that carries data', 'Some only charge')
       + item(canSerial ? icon('ok', 'good') : icon('no', 'bad'), 'Chrome or Edge on a computer', canSerial ? 'This browser works' : 'This browser cannot reach a USB board. Open this page in one of those.')
       + '</div>'
@@ -151,21 +156,22 @@ async function get(url, what, integrity) {
 /* Which release is the newest: the checksum list names its file. */
 async function findVersion() {
   const text = new TextDecoder().decode(await get(RELEASES + 'SHA256SUMS.txt', 'the release list'));
-  const m = /^([0-9a-f]{64}) [ *]panda-state-(\d+\.\d+\.\d+)\.bin\s*$/m.exec(text);
-  if (!m) throw new Trouble('The release list could not be read. Try again in a few minutes.');
-  if (m[2].localeCompare(NEEDS, 'en', {numeric: true}) < 0) throw new Trouble(`This page needs Panda State ${NEEDS}, which is not out yet. Try again in a few minutes.`);
+  const {file, needs} = CHIPS[chip], find = name => new RegExp(`^([0-9a-f]{64}) [ *]${name}(\\d+\\.\\d+\\.\\d+)\\.bin\\s*$`, 'm').exec(text), m = find(file);
+  if (!m && !find(CHIPS['ESP32-C3'].file)) throw new Trouble('The release list could not be read. Try again in a few minutes.');
+  if (!m || m[2].localeCompare(needs, 'en', {numeric: true}) < 0) throw new Trouble(`This board needs Panda State ${needs}, which is not out yet. Try again in a few minutes.`);
   [, sums, version] = m;
   $('ver').textContent = version;
   $('ver').hidden = false;
 }
 async function getFiles() {
   await findVersion();
+  const small = [CHIPS[chip].start, ...PLACES];
   const [app, ...parts] = await Promise.all([
-    get(`${RELEASES}panda-state-${version}.bin`, 'Panda State'),
-    ...PARTS.map(p => get('install/' + p.name, 'the start-up files', p.integrity)),
+    get(`${RELEASES}${CHIPS[chip].file}${version}.bin`, 'Panda State'),
+    ...small.map(p => get('install/' + p.name, 'the start-up files', p.integrity)),
   ]);
   if (hex(await crypto.subtle.digest('SHA-256', app)) !== sums) throw new Trouble('The download did not match the release\u2019s checksum, so it was not used. Try again in a few minutes.');
-  return [...PARTS.map((p, i) => ({data: parts[i], address: p.at})), {data: app, address: APP_AT}];
+  return [...small.map((p, i) => ({data: parts[i], address: p.at})), {data: app, address: APP_AT}];
 }
 let toolPromise = null;
 function getTool() {
@@ -294,10 +300,9 @@ async function connectNow() {
        that answers at all. */
     loader = new ESPLoader({transport, baudrate: 115200, romBaudrate: 115200, terminal});
     await loader.main();
-    if (loader.chip.CHIP_NAME !== 'ESP32-C3') {
-      const name = loader.chip.CHIP_NAME;
-      return failed('That is another chip', `This board has an ${name}. Panda State runs on the ESP32-C3.`);
-    }
+    const name = loader.chip.CHIP_NAME;
+    if (!Object.hasOwn(CHIPS, name)) return failed('That is another chip', `This board has an ${name}. Panda State runs on the ESP32 and the ESP32-C3.`);
+    chip = name;
     const flash = await loader.detectFlashSize() || '';   // "4MB", "512KB"
     size = /MB$/.test(flash) ? parseInt(flash, 10) : 0;
     if (size < 4) return failed('Not enough room', 'This board has less than 4 MB of flash, which is what Panda State needs.');
@@ -318,7 +323,7 @@ async function connectNow() {
   show({
     step: 2, leds: 'search', title: stock ? 'This is a Panda bar' : 'Found your board',
     sub: 'Everything on it will be erased.',
-    body: `<div class="box good">${icon('ok', 'good')}<span class="sn"><b>ESP32-C3</b><span>${size} MB of flash</span></span></div>`
+    body: `<div class="box good">${icon('ok', 'good')}<span class="sn"><b>${chip}</b><span>${size} MB of flash</span></span></div>`
       + '<div class="list">' + row('On it now', what ? what.name : 'Nothing') + row('To install', 'Panda State ' + version) + '</div>'
       + (stock ? `<div class="box warn">${icon('mind')}<span class="sn"><em>THINK FIRST</em><b>This erases the stock firmware for good</b><span>We can\u2019t give you a copy. <a href="${README}">Install from the bar\u2019s own page</a> instead, and it stays on the bar. Unplug it and plug it in again first: it is stopped while it is connected here.</span></span></div>`
         : panda ? `<div class="box warn">${icon('mind')}<span class="sn"><b>It already runs Panda State</b><span>To update it, use its own page: that keeps your settings. This clears them. Unplug it and plug it in again first: it is stopped while it is connected here.</span></span></div>` : ''),
@@ -383,7 +388,7 @@ function done() {
       + item(icon('1'), 'Unplug the board, then plug it in again', 'It starts in a few seconds')
       + item(icon('2'), 'Join its Wi-Fi', `Network <code>${AP.name}</code>, password <code>${AP.password}</code>`)
       + item(icon('3'), 'Open its page', `The set-up is at <a href="${AP.page}" target="_blank" rel="noopener">192.168.4.1</a>`)
-      + item(icon('4'), 'Choose the board', '<b>My own board</b>, then the pin your strip is on. For a wiped bar, choose the bar you have. The board restarts: if your device drops off its Wi-Fi, join it again (a Panda Status P2 is then called <code>PandaP2-Setup</code>).')
+      + item(icon('4'), ...chip === 'ESP32' ? ['Set up your strip', 'Its pin, its type and how many LEDs it has. On most ready-made controllers the data pin is <b>GPIO 16</b>. The board restarts: if your device drops off its Wi-Fi, join it again.'] : ['Choose the board', '<b>My own board</b>, then the pin your strip is on. For a wiped bar, choose the bar you have. The board restarts: if your device drops off its Wi-Fi, join it again (a Panda Status P2 is then called <code>PandaP2-Setup</code>).'])
       + '</div>',
     back: ['Install another', () => { start(); moved(); }],
     next: ['Open the set-up', () => window.open(AP.page, '_blank', 'noopener')],

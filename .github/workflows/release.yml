@@ -61,6 +61,15 @@ jobs:
             cmp -s "panda-state-$VERSION.bin" "panda-$board-custom-$VERSION.bin" || { echo "panda-$board-custom-$VERSION.bin is not a copy of the image"; exit 1; }
             grep -q "  panda-$board-custom-$VERSION.bin\$" SHA256SUMS.txt || { echo "No checksum listed for the $board copy"; exit 1; }
           done
+          # The classic ESP32 has a file of its own (1.7). It must be for that chip (byte 12 of an image's header: 0 there, 5 for the
+          # ESP32-C3), say so in its tag, and fit the 1.5 MB slots of ready-made strip controllers, less the add-on library's 64 KB.
+          E="panda-esp32-$VERSION.bin"
+          test -f "$E" || { echo "Missing $E"; exit 1; }
+          grep -q "  $E\$" SHA256SUMS.txt || { echo "No checksum listed for $E"; exit 1; }
+          grep -aq "PANDA-STATE-IMAGE:esp32;$VERSION " "$E" || { echo "$E is not the ESP32's image at $VERSION"; exit 1; }
+          [ "$(od -An -tu1 -j12 -N1 "$E" | tr -d ' ')" = 0 ] && [ "$(od -An -tu1 -j12 -N1 "panda-state-$VERSION.bin" | tr -d ' ')" = 5 ] || { echo "An image is for the wrong chip"; exit 1; }
+          if grep -aqE "SIM case|/api/boardtest|/api/crashtest|/api/simcrash" "$E"; then echo "$E is a test build"; exit 1; fi
+          [ "$(stat -c %s "$E")" -le $((0x180000 - 0x10000)) ] || { echo "$E is too big for a 1.5 MB slot"; exit 1; }
           sha256sum -c SHA256SUMS.txt
 
       - name: Publish
@@ -73,7 +82,7 @@ jobs:
           # The same note in every release: which file to take. It goes above the first heading, because a bar's own
           # What's new box shows the notes from that heading on, and someone reading there has no file to pick.
           printf '%s\n' "$NOTES" | awk '
-            function which() { print "**Which file?** Install the `panda-state` file. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.\n"; told = 1 }
+            function which() { print "**Which file?** Install the `panda-state` file. For a board with a classic ESP32, such as most ready-made strip controllers, it is the `panda-esp32` file. The `panda-<board>-custom` files are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.\n"; told = 1 }
             /^## / && !told { which() }
             { print }
             END { if (!told) { print ""; which() } }' > "$RUNNER_TEMP/notes.md"
@@ -82,6 +91,7 @@ jobs:
             --title "Panda State $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest \
+            "releases/panda-esp32-$VERSION.bin" \
             "releases/panda-state-$VERSION.bin" \
             $(for b in p2 status lux rgb; do printf 'releases/panda-%s-custom-%s.bin ' "$b" "$VERSION"; done) \
             releases/SHA256SUMS.txt

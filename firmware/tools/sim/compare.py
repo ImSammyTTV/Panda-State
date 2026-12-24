@@ -28,6 +28,7 @@ KINDS = {"ws2812": ("GRB", None), "ws2815": ("GRB", None), "ws2811": ("BRG", Non
 OWNS = ["own-" + k for k in KINDS] + ["own-power"]   # the last: the usual kind, and a power pin (10)
 for k in OWNS: OWN[k] = 25
 PIN = {"aura": 0, "auramini": 0, **{k: 3 for k in OWNS}}   # the rest on 5; host.py puts an own board's strip on 3
+POWER = os.environ.get("SIM_POWER", "10")   # the power pin of "own-power": 10 is one of the flash's on a classic ESP32
 SPARE = 6   # dark LEDs past a set length
 def expected(board, old):
     """The driver calls each case should make, as the capture prints them. old: a build of 0.7.32, without the spare dark LEDs and without the owner's own number."""
@@ -93,7 +94,7 @@ for board, env in (("p2", "panda"), ("status", "status"), ("lux", "lux"), ("rgb"
         if not os.path.exists(where(build)): print("%-12s (no capture)" % build); missing.append(build); continue
         before, start, cases = read(build)
         bad = [c for c in exp if cases.get(c) != exp[c]] + [c for c in cases if c not in exp]
-        powered = board != "own-power" or start[:2] == ["pin 10 mode=3", "pin 10 write=1"]   # before anything else
+        powered = board != "own-power" or start[:2] == ["pin %s mode=3" % POWER, "pin %s write=1" % POWER]   # before anything else
         if board == "own-power": start = start[2:]
         if board == "rgb": startok = start == START["rgb"]
         elif board in ("aura", "auramini"): startok = start == ["pin 1 mode=3", "pin 1 write=0", "strip pin=1 800kHz=1 bytes=27 " + "00" * 27, "pin 0 mode=3", "pin 0 write=0", "strip pin=0 800kHz=1 bytes=%d %s" % (OWN[board] * 3, "00" * OWN[board] * 3)]
@@ -110,7 +111,7 @@ if os.path.exists("one-unknown.lights"):
     lines = [l for l in open("one-unknown.lights").read().split("\n") if l.startswith("SIM ") and not l.startswith("SIM case") and not l.startswith("SIM board:") and l not in ("SIM outBegin", "SIM done")]
     ok &= not lines
     print("board unknown: driver calls made: %s" % (lines or "none at all"))
-extra = [f[4:-7] for f in os.listdir(".") if f.startswith("one-own-") and f[4:-7] not in OWNS]   # a kind of strip nobody has worked out the pictures of
+extra = [f[4:-7] for f in os.listdir(".") if f.startswith("one-own-") and f.endswith(".lights") and f[4:-7] not in OWNS]   # a kind of strip nobody has worked out the pictures of
 if extra: print("no pictures worked out for: %s" % ", ".join(extra)); ok = False
 if missing and "--some" not in sys.argv: ok = False   # --some: the emulator run, which has only the boards it was asked for
 print("ALL GOOD" if ok else "SOMETHING IS WRONG, OR NOT ALL WAS CHECKED")

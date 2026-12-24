@@ -16,7 +16,7 @@ Open replacement firmware for BIQU's Panda light boards: the **Panda Status
 P2**, the original **Panda Status**, the **Panda Lux RGB**, the **Panda RGB
 Controller**, the **PopStatus**, the **Panda Aura** and the **Creator Status**. It does what stock does, then adds a real cool-down, dozens of
 effects, add-ons, Home Assistant, Klipper, updates from GitHub and an open API. It
-also runs on [your own ESP32-C3 board](#boards) with a light strip.
+also runs on [your own ESP32 or ESP32-C3 board](#boards) with a light strip.
 
 <p align="center"><img src="docs/hero.webp" alt="The bar's page on a computer, following a print from preparing to ready, and on a phone, where the bar is in Music mode" width="100%"></p>
 
@@ -34,7 +34,7 @@ also runs on [your own ESP32-C3 board](#boards) with a light strip.
 
 > **Keep a copy of stock first.** Installing Panda State leaves the stock firmware in the bar's other slot, but the *next* Panda State update writes over it. Before that, save it with *Save a copy* in the first set-up or *Firmware → Dump stock firmware*. More under [Back to stock](#back-to-stock).
 
-1. Download the `panda-state` file from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every board. Ignore the `panda-<board>-custom` files next to it: they are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.
+1. Download the `panda-state` file from the [latest release](https://github.com/ImSammyTTV/Panda-State/releases/latest). It is the one file for every Panda board. Ignore the `panda-<board>-custom` files next to it: they are the same file under old names, only there so bars on 0.7.32 or earlier can update themselves.
 2. Open the bar's page at `http://<bar address>/` (the stock app or your router shows the address), find the firmware update section, and upload the file.
 3. The bar restarts into Panda State in a few seconds, still on your Wi-Fi and still paired, and its page walks you through the rest.
 
@@ -77,7 +77,7 @@ own name above keeps working.
 <summary><b>🔌 Boards</b></summary>
 <br>
 
-One file, the `panda-state` file, is built for all of them. The bar works out
+One file, the `panda-state` file, is built for all of BIQU's boards. The bar works out
 which board it is from the firmware it replaces, and remembers it.
 
 | Board | LEDs | Printers |
@@ -89,7 +89,7 @@ which board it is from the firmware it replaces, and remembers it.
 | **PopStatus** | 27, plus microphone and button | Snapmaker U1 |
 | **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | A1, A1 mini |
 | **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | Tested on the K2 Pro |
-| **Your own ESP32-C3 board** | A strip of any length, on a pin you choose | Bambu Lab, Klipper |
+| **Your own ESP32 or ESP32-C3 board** | A strip of any length, on a pin you choose | Bambu Lab, Klipper |
 
 **Lights stay off?** Set the board under *Firmware → Board model*. Nothing needs
 installing again.
@@ -103,22 +103,24 @@ about 1.5A at most.
 music style of its own, or the bar: the same one up both sides of a printer, or one that
 goes round a corner.
 
-**Your own board** needs an ESP32-C3 with at least 4 MB of flash, a strip of
+**Your own board** needs an ESP32-C3 or a classic ESP32 with at least 4 MB of flash, and a strip of
 addressable LEDs: WS2812, WS2813, WS2815, WS2811, SK6812, WS2814 or COB, at 5V, 12V
 or 24V, with or without white LEDs (which stay off for now). For a 5V WS2811 or COB strip,
 choose WS2812.
 
 1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
-   **A board that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
+   **A board that already runs WLED or similar** needs no cable: upload the file on its own update page, `panda-state` for an ESP32-C3 or `panda-esp32` for a classic ESP32. In WLED, tick *Ignore firmware validation* first if your version shows it.
 2. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
 3. Choose *My own board*, then the pin the strip's data wire goes to, the strip type and how many LEDs it has. If the board switches the strip's power through a relay, set that pin too.
 
-The strip can go on GPIO 0 to 8, 10, 20 or 21. Give the strip the voltage it is made
+On an ESP32-C3 the strip can go on GPIO 0 to 8, 10, 20 or 21. On a classic ESP32 it can go
+on GPIO 1 to 5, 12 to 19, 21 to 23, 25 to 27, 32 or 33. Most ready-made strip controllers
+have a classic ESP32 with the strip on GPIO 16; the guide of yours says. Give the strip the voltage it is made
 for, and its own power if it is long. On a bare board, a 12V or 24V supply goes to the
 strip only, with the grounds joined: more than 5V kills the board. Where one chip lights
 several LEDs (WS2811, WS2814, COB), count the sections between the cut marks. If the
 strip flickers on a bare board, its data wire needs a 5V level shifter. After that the
-board updates from its own page like any bar. Other chips (the classic ESP32, S2, S3 or ESP8266) do not work yet.
+board updates from its own page like any bar. Other chips (S2, S3 or ESP8266) do not work yet.
 
 **On a PopStatus,** if its stock updater turns the file down, it has less room
 than the other boards and stays on its stock firmware: please open an issue.

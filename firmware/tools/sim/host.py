@@ -76,7 +76,7 @@ source = (STAND_IN
           + part("static const uint8_t LED_PIN = 5;", "static Adafruit_NeoPixel strip2(")
           + STATE
           + part("static void wireOrder(", "static void renderProgress()", False)
-          + part("static void simShow(", "#endif", False).replace("for (;;) delay(1000);", "")
+          + part("static void simShow(", "/* An owner's own board: its pin", False) + part("static void simLights() {", "#endif", False).replace("for (;;) delay(1000);", "")
           + START)
 open("host.cpp", "w", encoding="utf-8").write(source)
 subprocess.check_call([os.environ.get("CXX", "g++"), "-std=gnu++17", "-Wall", "-Wextra", "-Wno-unused-function", "-fsanitize=address,undefined", "-g", "-o", "host", "host.cpp"])
