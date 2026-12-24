@@ -1,0 +1,1 @@
+c2d54e5d48f391073a1169854ad997be7faa89ea75ebd88ead30c5a69f28c1eb  panda-esp32-1.7.0.bin

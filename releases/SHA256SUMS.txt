@@ -1,5 +1,5 @@
-9418f269a4becb6ec58d5525d89fbcc6d74b38e0cb82d2fbeaa4a3158e238a8d  panda-state-1.6.0.bin
-9418f269a4becb6ec58d5525d89fbcc6d74b38e0cb82d2fbeaa4a3158e238a8d  panda-p2-custom-1.6.0.bin
-9418f269a4becb6ec58d5525d89fbcc6d74b38e0cb82d2fbeaa4a3158e238a8d  panda-status-custom-1.6.0.bin
-9418f269a4becb6ec58d5525d89fbcc6d74b38e0cb82d2fbeaa4a3158e238a8d  panda-lux-custom-1.6.0.bin
-9418f269a4becb6ec58d5525d89fbcc6d74b38e0cb82d2fbeaa4a3158e238a8d  panda-rgb-custom-1.6.0.bin
+243363585bc235f32b4e65558ae67c14c686ee4d1bfb71424315ab5fe3fe6a2a  panda-state-1.7.0.bin
+243363585bc235f32b4e65558ae67c14c686ee4d1bfb71424315ab5fe3fe6a2a  panda-p2-custom-1.7.0.bin
+243363585bc235f32b4e65558ae67c14c686ee4d1bfb71424315ab5fe3fe6a2a  panda-status-custom-1.7.0.bin
+243363585bc235f32b4e65558ae67c14c686ee4d1bfb71424315ab5fe3fe6a2a  panda-lux-custom-1.7.0.bin
+243363585bc235f32b4e65558ae67c14c686ee4d1bfb71424315ab5fe3fe6a2a  panda-rgb-custom-1.7.0.bin
