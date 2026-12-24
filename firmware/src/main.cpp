@@ -78,7 +78,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.0"
+#define FW_VERSION "1.7.1"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -340,6 +340,15 @@ static uint8_t segCount = 0;
 static uint8_t segState[3] = {0, 0, 0};
 static uint8_t segPicture[SEG_MAX][LED_COUNT][3];
 static float segLevel = 0;
+/* While a look is being tried, the button answers or an update goes in, and no segment shows the bar: the whole strip does until
+   that is over (1.7.1), or none of it would be seen anywhere. */
+static bool segAside = false;
+static bool segShowsBar() {   // one past the end of a strip made shorter has no LEDs, so it shows nothing
+  const int n = litLeds();
+  for (int k = 0, at = 0; k < segCount && at < n; at += segments[k++].leds) if (segments[k].show == SG_BAR || segments[k].show == SG_MORE) return true;
+  return false;
+}
+static bool segsOn() { return segCount && !segAside && ownLeds(); }
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
 /* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
@@ -736,7 +745,7 @@ static float previewProgress = 0;
 static uint32_t previewUntil = 0;
 static ErrKind previewKind = EK_NONE;   // a kind of error being tried, with the error state
 
-static uint8_t frame[LED_COUNT][3];  // what is on the LEDs now, as R,G,B, for the page's preview
+static uint8_t frame[LED_COUNT][3];  // the bar's picture now, as R,G,B; what is on the strip, with segments, is stripPicture
 
 /* ---------------------------------------------------------- Mirror -- */
 /* A bar can show another linked bar's lights, LED for LED, in place of its own. It asks that bar by UDP every two
@@ -3017,6 +3026,18 @@ static const uint8_t *segLed(const SegPlan &p, int k, int j) {
   const int i = over == LED_COUNT ? in : min(LED_COUNT - 1, in * LED_COUNT / over);
   return seg.show == SG_BAR || seg.show == SG_MORE ? frame[i] : segPicture[k][i];
 }
+/* What is on the strip now, at 25 places along it, for the page: the bar's picture, or the segments'. */
+static void stripPicture(uint8_t out[LED_COUNT][3]) {
+  if (!segsOn()) { memcpy(out, frame, sizeof frame); return; }
+  const int n = litLeds();
+  SegPlan p;
+  segPlan(p, n);
+  for (int i = 0, k = 0, from = 0; i < LED_COUNT; i++) {
+    const int at = (2 * i + 1) * n / (2 * LED_COUNT);
+    while (k < segCount - 1 && at >= from + p.size[k]) from += p.size[k++];
+    memcpy(out[i], segLed(p, k, at - from), 3);
+  }
+}
 static void outSegments(Adafruit_NeoPixel &s, int n) {
   SegPlan p;
   segPlan(p, n);
@@ -3029,7 +3050,7 @@ static void outSegments(Adafruit_NeoPixel &s, int n) {
 }
 static void outStrip(Adafruit_NeoPixel &s) {
   const int sent = s.numPixels(), n = &s == &strip ? min<int>(litLeds(), sent) : sent;
-  if (segCount && &s == &strip) outSegments(s, n);
+  if (segsOn() && &s == &strip) outSegments(s, n);
   else for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
@@ -3067,6 +3088,7 @@ static void outDark() {
   memset(segState, 0, sizeof segState);
   memset(segPicture, 0, sizeof segPicture);
   segLevel = 0;
+  segAside = false;
   outShow();
 }
 
@@ -3084,6 +3106,7 @@ static void renderProgress() {
   for (int c = 0; c < 3; c++) segState[c] = ((PROGRESS_COLOUR >> (16 - 8 * c)) & 255) * level;
   segLevel = level;
   memset(segPicture, 0, sizeof segPicture);   // the effects and the music wait: an update needs the time they take
+  segAside = !segShowsBar();
   outShow();
 }
 
@@ -3342,6 +3365,7 @@ static void render() {
     float fill = 0;
     if (segCount) { Source source; shown(fill, source); }
     drawSegments(fill / 100.0f * LED_COUNT, t, dt, false);
+    segAside = false;
     outShow();
     mirrorSend();
     return;
@@ -3417,6 +3441,7 @@ static void render() {
   segState[0] = out ? 0 : baseR * level; segState[1] = out ? 0 : baseG * level; segState[2] = out ? 0 : baseB * level;
   segLevel = out ? 0 : plainLevel(timeUp);
   drawSegments(fillTo, t, dt, music);
+  segAside = (notice || source == SRC_PREVIEW) && !segShowsBar();
   outShow();
   mirrorSend();
 }
@@ -4327,8 +4352,10 @@ static void handleStatus() {
   String hex;
   hex.reserve(LED_COUNT * 6);
   char two[7];
+  uint8_t now[LED_COUNT][3];
+  stripPicture(now);
   for (int i = 0; i < LED_COUNT; i++) {
-    snprintf(two, sizeof two, "%02x%02x%02x", frame[i][0], frame[i][1], frame[i][2]);
+    snprintf(two, sizeof two, "%02x%02x%02x", now[i][0], now[i][1], now[i][2]);
     hex += two;
   }
   doc["frame"] = hex;
@@ -8026,18 +8053,25 @@ void setup() {
   server.on("/api/reboot", HTTP_POST, handleReboot);
   server.on("/api/factory", HTTP_POST, handleFactory);
   server.on("/api/board", HTTP_POST, handleBoard);
-  /* Just the 25 colours, for the page's live picture: a few hundred bytes, so it can be asked five times a second where the full status is asked once. */
+  /* Just the 25 colours, what the strip shows, for the page's live picture: a few hundred bytes, so it can be asked five times a second where the full status is asked once. */
   server.on("/api/frame", HTTP_GET, []() {
     /* With ?segments, each segment's as well, at 25 places along it: what its LEDs show, whatever that is made from. */
     const int extra = server.hasArg("segments") && ownLeds() ? segCount : 0;
     static char hex[(1 + SEG_MAX) * LED_COUNT * 6 + 1];
+    uint8_t now[LED_COUNT][3];
+    stripPicture(now);
     SegPlan p;
-    segPlan(p, litLeds());
-    for (int k = 0, at = 0; k <= extra; k++) for (int i = 0; i < LED_COUNT; i++, at += 6) {
+    const int n = litLeds();
+    segPlan(p, n);
+    for (int k = 0, at = 0, from = 0; k <= extra; k++) {
       static const uint8_t DARK[3] = {0, 0, 0};
       const int size = k ? p.size[k - 1] : 0;
-      const uint8_t *c = !k ? frame[i] : size ? segLed(p, k - 1, (2 * i + 1) * size / (2 * LED_COUNT)) : DARK;
-      snprintf(hex + at, 7, "%02x%02x%02x", c[0], c[1], c[2]);
+      for (int i = 0; i < LED_COUNT; i++, at += 6) {
+        const int j = (2 * i + 1) * size / (2 * LED_COUNT);
+        const uint8_t *c = !k ? now[i] : !size ? DARK : segsOn() ? segLed(p, k - 1, j) : frame[min(LED_COUNT - 1, (from + j) * LED_COUNT / n)];
+        snprintf(hex + at, 7, "%02x%02x%02x", c[0], c[1], c[2]);
+      }
+      from += size;
     }
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "text/plain", hex);

@@ -243,7 +243,7 @@ details.card>summary:hover .chev{background:rgba(var(--ink),.06)}
 @media(max-width:560px){
 main{padding:22px 16px 110px}
 .cap .ipsep,.cap .ip,.cap .sigw{display:none}
-.head{flex-wrap:nowrap}#fw{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cap>span{padding:0 9px}
+.head{flex-wrap:nowrap}#fw{white-space:nowrap}.cap>span{padding:0 9px}
 .kick{margin-top:34px}
 .hero .big,.kick+.hero .big{font-size:56px}#pct{font-size:26px}
 #now .bar{margin-top:22px;padding:14px;gap:4px;border-radius:22px}#now .bar i{height:36px;border-radius:4px}
@@ -464,7 +464,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 /* The page's own glow, moved in here while the guide is open, so it follows the bar as it does on the Bar tab. */
 body .su .glow{display:block;position:fixed}
 body.insu{overflow:hidden}
-.sutop{position:relative;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}.sutop>b{font-size:16px;font-weight:650}.sutop .sufirst{margin-left:auto;font-size:13px;color:var(--t2)}
+.sutop{position:relative;max-width:820px;margin:0 auto;display:flex;align-items:center;gap:10px}.sutop .sufirst{margin-left:auto;font-size:13px;color:var(--t2)}
 .sucard{position:relative;max-width:560px;margin:30px auto 0;padding:30px;border-radius:28px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}
 .suprog{display:flex;gap:6px}.suprog i{flex:1;height:4px;border-radius:2px;background:var(--line)}.suprog i.on{background:var(--ct)}
 .sustep{font-size:12px;font-weight:600;color:var(--t2)}
@@ -511,7 +511,7 @@ body.insu{overflow:hidden}
 .suchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.su .suchips button{height:36px;padding:0 10px;justify-content:center;border-radius:999px;border:1px solid var(--line);background:none;color:var(--t2);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px}.su .suchips button i{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(var(--ink),.16)}.su .suchips button:hover{color:var(--text);border-color:var(--t3)}.su .suchips button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
 .suopts.one{grid-template-columns:minmax(0,1fr)}.suopts.one .suopt{padding:10px 16px}.sutimes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--t2)}.su .sutimes .tbox::after{right:8px}.su .sutimes .tbox{height:32px;width:auto;padding:0 28px 0 9px;border-radius:10px;font-size:13px}
 .subri{display:flex;align-items:center;gap:12px;font-size:14px}.subri>span{color:var(--t2)}.subri input{flex:1;min-width:0}.subri b{width:42px;text-align:right}
-@media(max-width:560px){.sutop .sufirst{display:none}.sutop .chip{margin-right:auto}.sutop>b{white-space:nowrap}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
+@media(max-width:560px){.sutop .sufirst{display:none}.su{padding:16px 0 0}.sutop{padding:0 20px}.sucard{margin:14px 0 0;min-height:calc(100% - 50px);padding:24px 20px 32px;border-radius:24px 24px 0 0;box-shadow:none}.sucard h1{font-size:28px}.sugo{min-width:0;flex:1}}
 @media(max-width:560px){.setrows .inb>input[type=text],.setrows .inb>input[type=password]{width:auto;min-width:0;max-width:none;flex:1}}
 .barrow .add{flex:none;height:32px;padding:0 14px;border-radius:9px;font-weight:600}
 @media(max-width:560px){.grrow{flex-wrap:wrap}.grrow .nm{flex-basis:calc(100% - 90px)}}
@@ -592,8 +592,17 @@ body.insu{overflow:hidden}
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
 .setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows .tbox{flex:none;width:132px}
 .setrows .unit{flex:none;display:flex;align-items:center;gap:8px;color:var(--t2)}.setrows .unit input{flex:none;width:72px;text-align:right}
-/* The version has its tile (Firmware), so the header leaves it out rather than say it twice. */
-#fw{display:none}
+/* The mark, the name and the version in the corner, as on the install page. Where there is no room for all three beside the bar's
+   own name, the version gives way: it falls to a second line that is not shown. */
+.brand{flex:0 1000 auto;min-width:min-content;display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:20px 11px;height:34px;overflow:hidden}.brand .bn{display:flex;align-items:center;column-gap:inherit;white-space:nowrap}.brand .lg{flex:none;width:34px;height:34px}.head .brand b,.sutop .brand b{font-size:17px;font-weight:650;letter-spacing:-.01em}
+.brand .chip{line-height:18px;padding:2px 9px}.brand .chip:empty{display:none}
+@media(max-width:560px){.brand{height:30px;column-gap:9px}.brand .lg{width:30px;height:30px}.head .brand b,.sutop .brand b{font-size:16px}.sutop .brand{margin-right:auto}
+}
+/* An update waiting gets a row of its own where it would squeeze the bar's name out. */
+@media(max-width:760px){.head{position:relative}.head:has(.newv:not([hidden])){margin-bottom:66px}.head .newv{position:absolute;left:0;right:0;top:calc(100% + 12px);height:38px;margin:0;font-size:14px}}
+@media(max-width:400px){.head{gap:8px}.head .brand{height:28px;column-gap:8px}.head .brand .lg{width:28px;height:28px}.head .brand b{font-size:15px}.cap>span{padding:0 7px}.barbtn{padding:0 8px;gap:6px}.cap .thm{width:28px;margin:0 2px 0 1px}}
+@media(max-width:380px){.head .brand{height:26px;column-gap:7px}.head .brand .lg{width:26px;height:26px}.head .brand b{font-size:14px}.cap>span{padding:0 5px}.barbtn{padding:0 5px 0 7px}}
+@media(max-width:340px){.head .brand b{display:none}}
 #schrows.off .dep,#coolrows.off .dep{opacity:.45}#fixrows.off .dep{display:none}
 .setrows input[type=text],.setrows input[type=password]{flex:none;width:280px;max-width:55%}.setrows .short input{width:110px}
 .setrows .unit{max-width:none}.setrows .unit input{width:72px}.setrows .unit.wide input{width:190px;text-align:left}.setrows .inb select{width:220px;max-width:none}.setrows .inb{flex:none;display:flex;align-items:center;gap:8px;max-width:62%}.setrows .inb input{max-width:none;min-width:0}
@@ -610,7 +619,7 @@ body.insu{overflow:hidden}
 main{transition:opacity .25s}body.wait main{opacity:0}
 </style>
 <script>/* Set before the body draws, so a pinned theme never flashes the other one first. */try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(localStorage.getItem('view')==='adv')document.documentElement.dataset.view='adv';}catch(e){}</script>
-</head><body data-tab="bar" class="wait"><div class="su" id="su" hidden><div class="sutop"><b>Panda State</b><span class="chip" id="suver"></span><span class="sufirst">First set-up</span><button class="sulink" id="suskip">Skip set-up</button></div>
+</head><body data-tab="bar" class="wait"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0b0e14"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/><rect x="6" y="23" width="52" height="18" rx="9" fill="#171c26" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><rect x="9" y="28" width="7.6" height="8" rx="2.5" fill="#ff6a00"/><rect x="18.6" y="28" width="7.6" height="8" rx="2.5" fill="#ffd60a"/><rect x="28.2" y="28" width="7.6" height="8" rx="2.5" fill="#34c759"/><rect x="37.8" y="28" width="7.6" height="8" rx="2.5" fill="#00a8ff"/><rect x="47.4" y="28" width="7.6" height="8" rx="2.5" fill="#bf5af2"/></symbol></svg><div class="su" id="su" hidden><div class="sutop"><span class="brand"><span class="bn"><svg class="lg" viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><b>Panda State</b></span><span class="chip" id="suver"></span></span><span class="sufirst">First set-up</span><button class="sulink" id="suskip">Skip set-up</button></div>
 <section class="sucard" role="dialog" aria-modal="true" aria-labelledby="sut"><div class="suprog" id="suprog" aria-hidden="true"></div><span class="sustep" id="sustep"></span>
 <h1 id="sut"></h1><p class="susub" id="susub"></p><div id="subody" style="display:flex;flex-direction:column;gap:12px"></div><p class="sunote" id="sunote"></p>
 <div class="msg" id="sumsg"></div><div class="sufoot"><button class="sulink" id="suprev">Back</button><button class="sulink" id="suback"></button><button class="go sugo" id="sunext"></button></div></section></div>
@@ -618,7 +627,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <div class="ptitle"><button class="back" id="back" hidden>Settings</button><h1 id="pt"></h1><div class="sub" id="pts"></div></div>
 
 <section class="card" id="now">
-  <div class="head"><b>Panda State</b><span class="chip" id="fw"></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span class="barm" id="barm"><button class="barbtn" id="barbtn" aria-haspopup="true" aria-expanded="false"><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span><svg class="caret" id="barcaret" hidden viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button><div class="barpop" id="barpop" hidden role="menu" aria-label="Other bars"></div></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep" id="sigsep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
+  <div class="head"><span class="brand"><span class="bn"><svg class="lg" viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><b>Panda State</b></span><span class="chip" id="fw"></span></span><button class="chip newv" id="newv" hidden title="Go to Firmware to install it"></button><span class="cap"><span class="barm" id="barm"><button class="barbtn" id="barbtn" aria-haspopup="true" aria-expanded="false"><i class="capdot" id="dot"></i><span class="cb" id="capboard"></span><svg class="caret" id="barcaret" hidden viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button><div class="barpop" id="barpop" hidden role="menu" aria-label="Other bars"></div></span><i class="sep ipsep"></i><span class="ip" id="net"></span><i class="sep" id="sigsep"></i><span id="sigbox"><span class="sig" id="sig"><i></i><i></i><i></i><i></i></span><span class="sigw" id="sigword"></span></span><i class="sep"></i><button class="thm" id="thm"></button></span></div>
   <div class="kick">On the bar now</div>
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
@@ -1887,9 +1896,9 @@ $('ctrlon').onchange=async()=>{busy=Date.now();const r=await post('/api/config',
 $('haon').onchange=()=>{haOn=$('haon').checked;saveHa();};
 $('hasave').onclick=saveHa;
 /* How many LEDs, on every bar with a strip. A strip that is plugged in has no number of its own, so there the number is its length; the others come with one, and the owner's own is kept beside it (0: none). */
-/* The most the chip has memory for, and how often the strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see. */
+/* The most the chip has memory for, and how often the strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see, and only of a strip long enough to be the reason (segments with effects of their own take time too). */
 const ledMax=()=>last&&last.strip&&last.strip.max||8000;
-const ledPace=(n,s)=>{const f=Math.round(1000/(s.strip&&s.strip.every||25));return f<30?' Like this it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
+const ledPace=(n,s)=>{const f=Math.round(1000/(s.strip&&s.strip.every||25));return f<30&&n>=500?' Like this it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
 let ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
 function paintLeds(s){
   const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux'||s.board==='custom';
