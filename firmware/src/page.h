@@ -586,7 +586,7 @@ body.insu{overflow:hidden}
 :root:not([data-view=adv]) .adv:not(.keep){display:none!important}:root[data-view=adv] .advmore{display:none}
 .viewrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 4px 0}.viewrow b{font-size:20px;font-weight:650;letter-spacing:-.01em}.viewrow .seg{background:var(--card)}
 .advmore{display:block;margin:16px 0 0;height:34px;padding:0 14px;border-radius:12px;background:none;border:1px solid var(--line);color:var(--t2);font-size:13px;font-weight:600}.advmore[hidden]{display:none}main>details.card>.msg:empty{display:none}.advmore:hover{color:var(--text)}
-:root:not([data-view=adv]) #grleavebox{border-top:0}
+:root:not([data-view=adv]) #grleavebox{border-top:0}:root:not([data-view=adv]) #grsharebox:has(>#grleavebox[hidden]){display:none}
 @media(max-width:560px){.setrows .seg{flex:1 1 100%}.setrows .seg button{flex:1;padding:0 6px;height:38px}body:not([data-tab=settings]) .viewrow,body.insub .viewrow{display:none}.viewrow{padding:14px 0 0}.viewrow b{display:none}.viewrow .seg{flex:1}.viewrow .seg button{flex:1;height:42px;font-size:15px}.advmore{width:100%;height:44px;font-size:14px}}
 /* Settings laid out one to a row: the name and what it does on the left, its control on the right. */
 .setrows .srow2:not(label){cursor:default}.setrows select{flex:none;width:auto;min-width:120px;max-width:55%}.setrows .tbox{flex:none;width:132px}
@@ -942,7 +942,7 @@ $('pintop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 
 /* What each state is for, said where it is set. */
 const NOTES={idle:'Shown when the printer has nothing to do.',preparing:'Heating, levelling and calibrating before the first layer.',printing:'Shown while a print is running. The fill follows the print\u2019s progress.',paused:'Shown while a print is paused.',finished:'Shown when a print ends, before the bed cools.',cooling:'After a print, while the bed cools. A fill drains as it does.',ready:'The print is done and cool, ready to take off. Idle takes over after two hours.',error:'Shown when the printer stops for a problem.',offline:'Shown when the bar cannot reach the printer.'};
-const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1),lowFirst=t=>t.replace(/^[A-Z](?=[a-z ])/,c=>c.toLowerCase());   // not the L of LED
 const fxName=(fx,name)=>fx==='newyear'?'New Year':fx==='marquee'?(name==='cooling'?'Drains, with a moving band':'Fill with a moving band'):fx==='fill'?(name==='cooling'?'Drains as the bed cools':'Fill with progress'):cap(fx);
 /* Ready-made looks: a colour for every state. Apply sends only the colours, so each state keeps its effect and speed. */
 const LOOKS={Classic:{idle:'#DCE3EE',preparing:'#C77DFF',printing:'#3BA3FF',paused:'#FFC83D',finished:'#35D07F',cooling:'#4FD8E8',ready:'#35D07F',error:'#FF5A5A',offline:'#3A4150'},
@@ -1909,7 +1909,7 @@ const FXNOCOL=['rainbow','fire','christmas','halloween','newyear'],FXONECOL=['so
 const segNew=g=>({leds:1,show:'bar',reversed:false,effect:'rainbow',colour:'#3BA3FF',colour2:'',speed:50,style:'meter',...g});
 let SEGS=[],segN=0,segAt=0,segTm=0,segChips=false,lastHex='';
 /* What is sent, and what the bar's own list is held against: only what counts for what is shown. */
-const segOut=L=>L.map((g,k)=>({...(k<L.length-1?{leds:g.leds}:{}),show:g.show,reversed:g.reversed,...(g.show==='effect'?{effect:g.effect,colour:g.colour,...(g.colour2?{colour2:g.colour2}:{}),speed:g.speed}:g.show==='music'?{style:g.style}:{})}));
+const segOut=L=>L.map((g,k)=>({...(k<L.length-1?{leds:g.leds}:{}),show:g.show,reversed:g.reversed,...(g.show==='effect'?{effect:g.effect,colour:g.colour,...(g.colour2&&!FXNOCOL.includes(g.effect)&&!FXONECOL.includes(g.effect)?{colour2:g.colour2}:{}),speed:g.speed}:g.show==='music'?{style:g.style}:{})}));
 const segIn=L=>L.map(g=>segNew({...g,leds:g.leds||1,show:SEGSHOW[g.show]||g.show==='effect'||g.show==='music'?g.show:'bar',colour:(g.colour||'#3BA3FF').toUpperCase(),colour2:(g.colour2||'').toUpperCase()}));
 function segSizes(){let at=0;return SEGS.map((g,k)=>{const z=k===SEGS.length-1?segN-at:Math.min(g.leds,segN-at),r={from:at,n:z};at+=z;return r;});}
 const segSecond=g=>g.colour2||'#'+partner(hex3(g.colour)).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('').toUpperCase();
@@ -1935,8 +1935,8 @@ function segMore(g,k){
   const none=FXNOCOL.includes(g.effect),one=FXONECOL.includes(g.effect),still=FXSTILL.includes(g.effect);if(none&&still)return '';
   return '<div class="sego">'+(none?'':segSwatch(g.colour,'Colour',1)+(one?'':segSwatch(segSecond(g),'Second colour',2)))
     +(still?'':'<label class="segsp"><span>Speed</span><input type="range" min="1" max="100" value="'+g.speed+'" aria-label="Speed of segment '+(k+1)+'"><b>'+g.speed+'</b></label>')+'</div>';}
-const segWhat=k=>{const g=SEGS[k]||{};if(g.show==='music'){const i=document.querySelector('input[name=mstyle][value='+g.style+']'),d=i&&i.closest('.srow2').querySelector('.ds');return 'Music, '+g.style+': '+(d?d.textContent.charAt(0).toLowerCase()+d.textContent.slice(1)+'.':'');}
-  return g.show==='effect'?cap(fxName(g.effect,''))+': '+(FXINFO[g.effect]||'').replace(/^[A-Z]/,c=>c.toLowerCase()):({bar:'The full picture of the bar, on this part.',more:'The bar goes on here from where the part before left it, so it can go round a corner.',state:'A steady light in the colour of what is showing.',off:'No light on this part.'})[g.show]||'';};
+const segWhat=k=>{const g=SEGS[k]||{};if(g.show==='music'){const i=document.querySelector('input[name=mstyle][value='+g.style+']'),d=i&&i.closest('.srow2').querySelector('.ds');return 'Music, '+g.style+': '+(d?lowFirst(d.textContent)+'.':'');}
+  return g.show==='effect'?cap(fxName(g.effect,''))+': '+lowFirst(FXINFO[g.effect]||''):({bar:'The full picture of the bar, on this part.',more:'The bar goes on here from where the part before left it, so it can go round a corner.',state:'A steady light in the colour of what is showing.',off:'No light on this part.'})[g.show]||'';};
 function segDraw(){
   const end=SEGS.length-1;tipShut();
   $('seglist').innerHTML=SEGS.map((g,k)=>'<div class="srow2 segr" data-k="'+k+'"><span class="segn" aria-hidden="true">'+(k+1)+'</span><span class="nm"><b><span class="segb"></span></b></span>'
@@ -1945,7 +1945,7 @@ function segDraw(){
     +'<span class="segt">'+(g.show==='state'||g.show==='off'?'':'<button type="button" class="segv" aria-pressed="'+g.reversed+'" aria-label="Run segment '+(k+1)+' the other way" title="Run the other way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h14M14.5 5 18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19"/></svg></button>')+'</span>'
     +'<button type="button" class="segx" aria-label="Remove segment '+(k+1)+'" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>'+segMore(g,k)+'</div>').join('');
   $('segaddb').textContent=SEGS.length?SEGS.length+(SEGS.length===1?' segment':' segments'):'The whole strip is one bar';
-  $('segaddds').textContent=SEGS.length>=SEGMAX?'That is as many as there can be.':SEGS.length?'Drag the lines above to move where they meet. A new one takes half of the last.':'Split it to give each part an effect or music of its own, or to show the bar twice.';
+  $('segaddds').textContent=SEGS.length>=SEGMAX?'That is as many as there can be.':SEGS.length?'Drag the lines above to move where they meet. A new one takes half of the last.':'Split it to give each part something of its own, or to show the bar twice.';
   $('segadd').textContent=SEGS.length?'Add one':'Split the strip';$('segadd').disabled=SEGS.length>=SEGMAX;
   segText();
   for(const r of $('seglist').children){const k=+r.dataset.k,i=r.querySelector('.ledstep input');
@@ -2010,8 +2010,8 @@ function briPaint(){const v=+$('bri').value;$('briv').textContent=v+'%';$('briro
 $('bri').oninput=()=>{busy=Date.now();briPaint();};
 /* By finger the row works itself (the field under it is out of the way then, see #bri): an iPhone moves a slider only by its knob, and this one has none to take hold of. Up or down still scrolls the page. */
 {const row=$('brirow'),i=$('bri');let from=null,on=false;const to=e=>{const r=row.getBoundingClientRect();i.value=Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*100);i.oninput();};
-row.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.target===i||e.target.closest('.ib'))return;from={x:e.clientX,y:e.clientY};on=false;});
-row.addEventListener('pointermove',e=>{if(!from)return;const x=Math.abs(e.clientX-from.x),y=Math.abs(e.clientY-from.y);if(!on&&x>5&&x>y){on=true;try{row.setPointerCapture(e.pointerId);}catch(x){}}if(on)to(e);});
+row.addEventListener('pointerdown',e=>{if(e.button||e.target===i||e.target.closest('.ib'))return;from={x:e.clientX,y:e.clientY};on=false;});
+row.addEventListener('pointermove',e=>{if(!from)return;if(!e.buttons){from=null;return;}const x=Math.abs(e.clientX-from.x),y=Math.abs(e.clientY-from.y);if(!on&&x>5&&x>y){on=true;try{row.setPointerCapture(e.pointerId);}catch(x){}}if(on)to(e);});
 row.addEventListener('pointerup',e=>{if(!from)return;if(on||Math.abs(e.clientY-from.y)<6){to(e);i.onchange();}from=null;});
 row.addEventListener('pointercancel',()=>{if(on)i.onchange();from=null;});}
 $('bri').onchange=()=>{busy=Date.now();post('/api/config',{brightness:+$('bri').value});};
@@ -2231,7 +2231,7 @@ const INFO={bri:'How bright the bar is, whatever it shows. A state can have a br
   adwhen:'When the add-on has the bar.\nNot busy: a print still shows its progress.\nAlways: the add-on covers that too.',turnevery:'With more than one add-on picked, how long each one shows before the next.',
   schfrom:'When the bar goes dark each day. Set it later than the time it comes back on, and it runs past midnight.',schto:'When the bar lights up again.',schlvl:'How bright the bar is in that time. 0 is fully dark.',
   zone:'Where the bar is, so that its clock is right, summer time included. The schedule and automatic updates go by it.',
-  k2sel:'The bar comes in three lengths, one for each K2. This sets how many LEDs it lights.',segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nMusic: dances to the sound, whatever the rest is doing.\nEffects: any effect, in colours of its own.\nDark: off.',
+  k2sel:'The bar comes in three lengths, one for each K2. This sets how many LEDs it lights.',segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nMusic: dances to the sound, whatever the rest is doing. It needs a microphone, on this bar or a linked one.\nEffects: any effect, in colours of its own.\nDark: off.',
   prtype:'What kind of printer the bar follows. A Bambu Lab printer is paired with its access code. The others are followed through Moonraker.',prip:'The printer\u2019s own address on your network. Its screen shows it in the network settings.',
   prsn:'How the bar knows it has the right printer, even at a new address. It fills itself in when the bar hears the printer.',prcode:'The code on the printer\u2019s screen under LAN Only or Network. It lets the bar listen to the printer. Needed only to pair; the bar keeps it.',
   klhost:'The address you open the printer\u2019s own page at, without http://. A name like mainsail.local works too.',klport:'Where Moonraker answers at that address. 7125, unless you changed it.',klkey:'A password for programs. Only if your Moonraker asks for one; most do not.',
@@ -2275,7 +2275,7 @@ for(const nm of document.querySelectorAll('main>details.card .srow2>.nm')){if(nm
 for(const h of document.querySelectorAll('main>details.card .lkhead:not([data-plain])')){const s=h.querySelector(':scope>span:not([id])');if(s){s.classList.add('tipped');infoAdd(h.querySelector('b'),INFO[(h.parentElement||{}).id]||s.textContent);}}
 for(const id of ['adwhen','turnevery','bri'])infoAdd(document.querySelector('label[for='+id+']'),INFO[id]);
 /* A state's own options, made afresh with its row. */
-function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>span')){const n=e.querySelector('.c2l')?'Second colour':e.textContent.trim();if(n==='Effect')infoAdd(e,()=>cap(fx.value==='newyear'?'New Year':fx.value)+': '+(FXINFO[fx.value]||'an effect this page does not know yet.').replace(/^[A-Z]/,c=>c.toLowerCase()));else if(LOOKINFO[n])infoAdd(e,LOOKINFO[n]);}
+function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>span')){const n=e.querySelector('.c2l')?'Second colour':e.textContent.trim();if(n==='Effect')infoAdd(e,()=>cap(fx.value==='newyear'?'New Year':fx.value)+': '+lowFirst(FXINFO[fx.value]||'an effect this page does not know yet.'));else if(LOOKINFO[n])infoAdd(e,LOOKINFO[n]);}
   for(const nm of row.querySelectorAll('.krow .nm')){const ds=nm.querySelector('.ds');ds.classList.add('tipped');infoAdd(nm.querySelector('b'),ds.textContent);}
   const h=row.querySelector('.kinds .lkhead');if(h){h.querySelector('span').classList.add('tipped');infoAdd(h.querySelector('b'),h.querySelector('span').textContent);}}
 /* Simple or advanced. Simple leaves out what carries "adv"; these say when one of them is shown all the same, because it is in use, is not as it comes, or needs a look. Each browser keeps its own choice, as it does the theme. */
@@ -2290,10 +2290,10 @@ function viewKeep(s){for(const id in KEEPS)if(KEEPS[id](s))$(id).classList.add('
 function setView(adv){if(adv)document.documentElement.dataset.view='adv';else delete document.documentElement.dataset.view;try{if(adv)localStorage.setItem('view','adv');else localStorage.removeItem('view');}catch(e){}for(const id in KEEPS)$(id).classList.remove('keep');viewPaint();if(last)viewKeep(last);}
 for(const b of $('viewseg').children)b.onclick=()=>setView(b.dataset.view==='adv');
 /* At the foot of a section that has more: the way to it, without going back up. */
-for(const d of document.querySelectorAll('main>details.card'))if(d.querySelector('.adv')){const b=document.createElement('button');b.type='button';b.className='advmore';b.textContent='Show advanced settings';b.hidden=true;b.onclick=()=>{const first=leftOut(d)[0];setView(true);if(!first)return;first.scrollIntoView({behavior:'smooth',block:'center'});const c=first.matches('button')?first:first.querySelector('input:not([type=file]),select,button:not(.ib)');if(c)c.focus({preventScroll:true});};d.appendChild(b);}
+for(const d of document.querySelectorAll('main>details.card'))if(d.querySelector('.adv')){const b=document.createElement('button');b.type='button';b.className='advmore';b.textContent='Show advanced settings';b.hidden=true;b.onclick=()=>{const out=leftOut(d);setView(true);if(!out.length)return;out[0].scrollIntoView({behavior:'smooth',block:'center'});const c=out.flatMap(e=>e.matches('button')?[e]:[...e.querySelectorAll('input:not([type=file]),select,button:not(.ib)')]).find(e=>e.offsetParent&&!e.disabled);if(c)c.focus({preventScroll:true});};d.appendChild(b);}
 viewPaint();
 /* In a group of round choices the arrow keys go from one to the next, and Tab goes to the one that is chosen. */
-document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[role=radiogroup] [role=radio]'),d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!b||!d)return;e.preventDefault();const all=[...b.closest('[role=radiogroup]').querySelectorAll('[role=radio]')],n=all[(all.indexOf(b)+d+all.length)%all.length];n.focus();n.click();});
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[role=radiogroup] [role=radio]'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!b||!d||e.altKey||e.ctrlKey||e.metaKey)return;e.preventDefault();const all=[...b.closest('[role=radiogroup]').querySelectorAll('[role=radio]')],n=all[(all.indexOf(b)+d+all.length)%all.length];n.focus();n.click();});
 new MutationObserver(m=>{for(const x of m)x.target.tabIndex=x.target.getAttribute('aria-checked')==='true'?0:-1;}).observe(document.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['aria-checked']});
 for(const g of document.querySelectorAll('main [role=radiogroup]'))for(const b of g.querySelectorAll('[role=radio]'))b.tabIndex=b.getAttribute('aria-checked')==='true'||!g.querySelector('[aria-checked=true]')?0:-1;
 /* Which sections are open, remembered by this browser. */

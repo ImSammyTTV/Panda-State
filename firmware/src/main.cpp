@@ -739,6 +739,7 @@ static const char *barId();
 static char mirrorId[14] = "";            // the linked bar this one shows, "" for its own lights
 static uint8_t mirrorFrame[LED_COUNT][3];
 static uint32_t mirrorAt = 0;             // when the last frame came, 0 for none yet
+static uint8_t mirrorLevel = 0;           // how bright that bar is, 0-100, and 1 more; 0 from one before 1.7, which does not say
 struct MirrorWant { uint32_t ip; uint16_t port; uint32_t until; };
 static MirrorWant mirrorWants[4];         // the bars showing this one's lights, and until when
 static int mirrorSock = -1;
@@ -750,7 +751,7 @@ static void mirrorSend() {
   bool any = false;
   for (auto &w : mirrorWants) {
     if (!w.until || (int32_t)(w.until - millis()) <= 0) { w.until = 0; continue; }
-    if (!any) { memcpy(pkt, "PSM1F", 5); strncpy((char *)pkt + 5, barId(), 13); memcpy(pkt + 19, frame, sizeof frame); any = true; }
+    if (!any) { memcpy(pkt, "PSM1F", 5); strncpy((char *)pkt + 5, barId(), 13); memcpy(pkt + 19, frame, sizeof frame); pkt[18] = 1 + lroundf(segLevel * 100); any = true; }   // the last byte of the id's field, always nought before 1.7: how bright the bar is, 1 for off
     sockaddr_in to = {};
     to.sin_family = AF_INET; to.sin_port = htons(w.port); to.sin_addr.s_addr = w.ip;
     sendto(mirrorSock, pkt, sizeof pkt, MSG_DONTWAIT, (sockaddr *)&to, sizeof to);
@@ -1094,11 +1095,11 @@ static const char *applyConfig(JsonVariantConst doc) {
    belong with it: a "cfgb" without it was written by an older build, and is
    the whole of the settings. */
 static bool cfgSaveOk = true;
-static String cfgSaved, cfgSavedStates, cfgSavedKinds;  // what the store holds, so an unchanged piece writes nothing
+static String cfgSaved, cfgSavedStates, cfgSavedKinds, cfgSavedSegments;  // what the store holds, so an unchanged piece writes nothing
 
 /* Puts one piece in the store, if it changed. An empty piece takes its key away. */
 static bool savePiece(const char *key, const String &text, String &saved) {
-  if (text == saved && cfgSaveOk) return true;
+  if (text == saved) return true;   // saved is only ever what the store took
   if (!text.length()) {
     if (prefs.isKey(key)) prefs.remove(key);
     saved = "";
@@ -1156,16 +1157,18 @@ static void saveConfigNow() {
   if (!doc["stripLength"].isNull() && stripLength > 300) { doc["longStrip"] = stripLength; doc["stripLength"] = 300; }
   if (ledOverride > 300) { doc["longOverride"] = ledOverride; doc["ledOverride"] = 300; }
   pruneLooks(doc);
-  String states, kinds, text;
+  String states, kinds, parts, text;
   if (doc["states"].size()) serializeJson(doc["states"], states);
   if (doc["errorKinds"].size()) serializeJson(doc["errorKinds"], kinds);
+  if (doc["segments"].size()) serializeJson(doc["segments"], parts);
   doc.remove("states");
   doc.remove("errorKinds");
+  doc.remove("segments");
   doc["pieces"] = 1;
   serializeJson(doc, text);
   /* The looks and kinds first: until the rest is rewritten with "pieces" in it, a restart still reads the old whole copy. */
   bool ok = savePiece("cfgs", states, cfgSavedStates) && savePiece("cfge", kinds, cfgSavedKinds);
-  if (ok && !(text == cfgSaved && cfgSaveOk)) {
+  if (ok && text != cfgSaved) {
     ok = prefs.putBytes("cfgb", text.c_str(), text.length()) == text.length();
     if (!ok && prefs.isKey("cfg")) {
       // Not enough room while the old string still sits there: drop it and try again, and put it back if that fails too.
@@ -1179,6 +1182,9 @@ static void saveConfigNow() {
       cfgSaved = text;
     }
   }
+  /* The segments (1.7) can be as long as all the rest: last, so where they do not fit it is they that are missing, and apart, so
+     a change of brightness does not need room for them. */
+  ok = savePiece("cfgp", parts, cfgSavedSegments) && ok;
   cfgSaveOk = ok;
 }
 static void saveConfig() {
@@ -1210,11 +1216,13 @@ static void loadConfig() {
     JsonDocument part;
     if (cfgSavedStates.length() && !deserializeJson(part, cfgSavedStates)) doc["states"] = part.as<JsonVariantConst>();
     if (cfgSavedKinds.length() && !deserializeJson(part, cfgSavedKinds)) doc["errorKinds"] = part.as<JsonVariantConst>();
+    cfgSavedSegments = readBlob("cfgp");
+    if (cfgSavedSegments.length() && !deserializeJson(part, cfgSavedSegments)) doc["segments"] = part.as<JsonVariantConst>();
     doc.remove("pieces");
   } else {
     /* Different from anything a save makes now, so the first save writes every piece. */
     cfgSaved = text;
-    cfgSavedStates = cfgSavedKinds = "\x01";
+    cfgSavedStates = cfgSavedKinds = cfgSavedSegments = "\x01";
   }
   /* A field at a time, and a look at a time, so one this build does not know (stored by a newer one, before going back to this) costs only itself, not every field after it. */
   for (JsonPairConst field : doc.as<JsonObjectConst>()) {
@@ -3310,15 +3318,16 @@ static void render() {
   if (mirrorLive() && !(noticeUntil && millis() < noticeUntil)) {
     memcpy(frame, mirrorFrame, sizeof frame);
     /* Only the other bar's picture comes across, so its brightest LED stands for its colour, followed slowly: in a picture of many
-       colours another LED is the brightest each moment. Dark for a moment is part of a flash or a breath; for 5 s, it is off. */
+       colours another LED is the brightest each moment. A black picture is not a bar that is off (a print at 0%, music in a quiet
+       room): it says which. One before 1.7 does not, and there 5 s of black is taken for off. */
     static uint32_t litAt = 0;
     static float hue[3];
     int most = 0, best = 0;
     for (int i = 0; i < LED_COUNT; i++) { const int sum = frame[i][0] + frame[i][1] + frame[i][2]; if (sum > most) { most = sum; best = i; } }
     if (most) { litAt = millis() | 1; for (int c = 0; c < 3; c++) hue[c] += (frame[best][c] - hue[c]) * min(1.0f, dt * 2); }
-    const bool on = litAt && millis() - litAt < 5000;
+    const bool on = mirrorLevel ? mirrorLevel > 1 : litAt && millis() - litAt < 5000;
     for (int c = 0; c < 3; c++) segState[c] = on ? hue[c] : 0;
-    segLevel = on ? plainLevel(false) : 0;
+    segLevel = !on ? 0 : mirrorLevel ? (mirrorLevel - 1) / 100.0f : plainLevel(false);
     float fill = 0;
     if (segCount) { Source source; shown(fill, source); }
     drawSegments(fill / 100.0f * LED_COUNT, t, dt, false);
@@ -4789,6 +4798,7 @@ static void mirrorLoop() {
     } else if (got == 5 + 14 + (int)sizeof frame && !memcmp(buf, "PSM1F", 5)) {
       if (!mirrorId[0] || strcmp(who, mirrorId)) continue;
       memcpy(mirrorFrame, buf + 19, sizeof frame);
+      mirrorLevel = buf[18];
       mirrorAt = millis() | 1;
     }
   }
