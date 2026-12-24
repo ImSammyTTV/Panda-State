@@ -147,7 +147,7 @@ those bars. Or download the `panda-state` file and install it with
 
 The bar's lights come first, live, with its brightness and what it follows under them, then four tiles for the printer, Wi-Fi, firmware and Home Assistant. Every section below folds away, and a closed one still says how things are.
 
-**Simple or Advanced.** Simple shows what most people need, and anything you have switched on. Advanced shows every setting. The small *i* beside a setting says what it does.
+**Simple or Advanced.** Simple shows what most people need, and anything you have switched on. Advanced shows every setting. A small *i* explains the settings that need it.
 
 **What each state looks like.** Start from a ready-made look, then change any state: its colours, effect, speed, brightness and how long it is shown. Switch one off and the bar skips it. Once you scroll down, a slim copy of the bar stays at the top, so you see every change as you make it.
 

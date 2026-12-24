@@ -205,7 +205,7 @@ main{position:relative;padding:30px 20px 60px}
 #brirow{--v:0;position:relative;display:flex;align-items:center;gap:14px;height:58px;padding:0 18px 0 15px;border-radius:18px;background:rgba(var(--ink),.045);overflow:hidden;touch-action:pan-y}#brirow:focus-within:has(input:focus-visible){outline:2px solid var(--ct);outline-offset:2px}
 .brif{position:absolute;inset:0 auto 0 0;width:calc(100%*var(--v));background:linear-gradient(90deg,color-mix(in srgb,var(--ct) 9%,transparent),color-mix(in srgb,var(--ct) 30%,transparent));transition:background .4s}.brif::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--ct);opacity:.75;transition:width .15s,opacity .15s}#brirow:hover .brif::after{width:3px;opacity:1}
 #brirow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}@media(pointer:coarse){#brirow #bri{pointer-events:none}}#bri::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:62px}#bri::-moz-range-thumb{width:2px;height:62px;border:0}
-#brirow>svg{position:relative;width:20px;height:20px;flex:none;fill:none;stroke:var(--ct);stroke-width:1.9;stroke-linecap:round;pointer-events:none}#brirow label{position:relative;flex:1;font-size:15px;font-weight:600;color:var(--text);pointer-events:none}#brirow .ib{pointer-events:auto}#briv{position:relative;font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;pointer-events:none}
+#brirow>svg{position:relative;width:20px;height:20px;flex:none;fill:none;stroke:var(--ct);stroke-width:1.9;stroke-linecap:round;pointer-events:none}#brirow label{position:relative;flex:1;font-size:15px;font-weight:600;color:var(--text);pointer-events:none}#briv{position:relative;font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;pointer-events:none}
 /* What the bar follows: two halves, the one in use lit in the bar's own colour. */
 #moderow{display:grid;grid-template-columns:1fr 1fr;gap:6px}#moderow[hidden]{display:none}
 #moderow button{display:flex;align-items:center;gap:14px;min-width:0;height:auto;min-height:62px;padding:10px 14px;border-radius:18px;background:none;border:1px solid transparent;color:var(--t2);text-align:left}#moderow button:hover{background:rgba(var(--ink),.04)}
@@ -645,10 +645,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 
 <details class="card" id="fold-looks">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.6" r="5.4"/><circle cx="8.4" cy="14.8" r="5.4"/><circle cx="15.6" cy="14.8" r="5.4"/></svg></span><span class="tt"><h2>What each state looks like</h2><span class="sum" id="lookssum"></span></span><i class="chev"></i></summary>
-  <div class="lkhead"><b>Start from a ready-made look</b><span>Sets the colours of every state in one go. Anything you change after is yours.</span></div>
+  <div class="lkhead"><b>Start from a ready-made look</b></div>
   <div id="presets"></div>
   <div class="premsg" id="premsg" hidden><span id="premsgt"></span><button id="preundo">Undo</button></div>
-  <div class="lkhead"><b>Each state</b><span>Switch one off and the bar skips it.</span></div>
+  <div class="lkhead"><b>Each state</b></div>
   <div id="rows"></div>
   <div class="msg" id="cfgmsg"></div>
 </details>
@@ -656,21 +656,21 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <details class="card" id="fold-music">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span><span class="tt"><h2>Music</h2><span class="sum" id="musicsum"></span></span><i class="chev"></i></summary>
   <div class="klist prsw setrows">
-    <label class="srow2 mst"><span class="nm"><b>Meter</b><span class="ds">Fills with the sound, with a peak that settles back</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="meter" aria-label="Meter"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Pulse</b><span class="ds">The whole bar flashes on each hit and fades</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="pulse" aria-label="Pulse"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Wave</b><span class="ds">Each beat sends a band of light down a group of bars</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="wave" aria-label="Wave"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Centre</b><span class="ds">Grows out from the middle to both ends</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="centre" aria-label="Centre"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Flow</b><span class="ds">The sound runs along the bar like a scrolling graph</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="flow" aria-label="Flow"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Ripple</b><span class="ds">Each hit sends a ring out from the middle</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="ripple" aria-label="Ripple"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Sparkle</b><span class="ds">LEDs catch at random, more of them the louder it gets</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="sparkle" aria-label="Sparkle"><span class="mchk"></span></label>
-    <label class="srow2 mst"><span class="nm"><b>Glow</b><span class="ds">The whole bar brightens and dims softly with the sound</span></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="glow" aria-label="Glow"><span class="mchk"></span></label>
-    <div class="srow2 stack"><span class="nm"><b id="senslabel">Sensitivity</b><span class="ds">How little sound it takes to fill the bar. Auto follows how loud the room is.</span></span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button type="button" role="radio" data-v="low">Low</button><button type="button" role="radio" data-v="medium">Medium</button><button type="button" role="radio" data-v="high">High</button><button type="button" role="radio" data-v="auto">Auto</button></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
-    <div class="srow2 adv" id="mspeedrow"><span class="nm"><b>Speed</b><span class="ds">How fast the styles move and settle back.</span></span><span class="mspd"><input type="range" id="mspeed" min="1" max="100" aria-label="Music speed"><b id="mspeedv"></b></span></div>
+    <label class="srow2 mst"><span class="nm"><b>Meter</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="meter" aria-label="Meter"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Pulse</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="pulse" aria-label="Pulse"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Wave</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="wave" aria-label="Wave"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Centre</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="centre" aria-label="Centre"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Flow</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="flow" aria-label="Flow"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Ripple</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="ripple" aria-label="Ripple"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Sparkle</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="sparkle" aria-label="Sparkle"><span class="mchk"></span></label>
+    <label class="srow2 mst"><span class="nm"><b>Glow</b></span><span class="mps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><input type="radio" name="mstyle" value="glow" aria-label="Glow"><span class="mchk"></span></label>
+    <div class="srow2 stack"><span class="nm"><b id="senslabel">Sensitivity</b></span><span class="seg" id="sensseg" role="radiogroup" aria-labelledby="senslabel"><button type="button" role="radio" data-v="low">Low</button><button type="button" role="radio" data-v="medium">Medium</button><button type="button" role="radio" data-v="high">High</button><button type="button" role="radio" data-v="auto">Auto</button></span><select id="sens" hidden><option>low</option><option>medium</option><option>high</option><option>auto</option></select></div>
+    <div class="srow2 adv" id="mspeedrow"><span class="nm"><b>Speed</b></span><span class="mspd"><input type="range" id="mspeed" min="1" max="100" aria-label="Music speed"><b id="mspeedv"></b></span></div>
     <div class="srow2 stack"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option><option value="own">Your own colours</option></select></div>
-    <div class="srow2" id="mownrow"><span class="nm"><b>Your colours</b><span class="ds">A blend from the first to the second, along the bar, or across all the linked bars in name order.</span></span><span class="mown"><label class="mcf"><input type="color" id="mc1" aria-label="First music colour"><i></i><span class="hx"></span></label><label class="mcf"><input type="color" id="mc2" aria-label="Second music colour"><i></i><span class="hx"></span></label></span></div>
-    <div class="srow2 adv" id="mtrow3"><span class="nm"><b>This bar follows</b><span class="ds">Linked bars share the sound out between them, low to high in name order.</span></span><select id="mpart" aria-label="This bar follows"><option value="auto">Its share</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
+    <div class="srow2" id="mownrow"><span class="nm"><b>Your colours</b></span><span class="mown"><label class="mcf"><input type="color" id="mc1" aria-label="First music colour"><i></i><span class="hx"></span></label><label class="mcf"><input type="color" id="mc2" aria-label="Second music colour"><i></i><span class="hx"></span></label></span></div>
+    <div class="srow2 adv" id="mtrow3"><span class="nm"><b>This bar follows</b></span><select id="mpart" aria-label="This bar follows"><option value="auto">Its share</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
     <div class="srow2"><span class="nm"><b>Listening</b><span class="ds" id="mtsub"></span></span><span class="mlv"><span class="mlvt"><i id="mlvbar"></i></span><span id="mic"></span></span></div>
-    <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b><span class="ds">While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.</span></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
+    <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="musicmsg"></div>
 </details>
@@ -695,7 +695,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.2-10.2a2.1 2.1 0 0 0-4-4L4.5 15.5z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="tt"><h2>Name</h2><span class="sum" id="namesum"></span></span><i class="chev"></i></summary>
   <div class="sub">Your own name for this bar: at the top of its page, in the browser tab, in the list of bars and in Home Assistant. Spaces, capitals and emoji are all fine.</div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>Bar name</b><span class="ds" id="nameds">Up to 32 characters. Empty, and it goes by its name on the network.</span></span><span class="inb"><input aria-label="Bar name" id="barname" type="text" maxlength="64" autocomplete="off" spellcheck="false"><button class="go" id="namesave">Save</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Bar name</b></span><span class="inb"><input aria-label="Bar name" id="barname" type="text" maxlength="64" autocomplete="off" spellcheck="false"><button class="go" id="namesave">Save</button></span></div>
   </div>
   <div class="msg" id="namemsg"></div>
 </details>
@@ -703,13 +703,13 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <details class="card" id="fold-sched">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="tt"><h2>Schedule</h2><span class="sum" id="schedsum"></span></span><i class="chev"></i></summary>
   <div class="klist prsw setrows" id="schrows">
-    <label class="srow2"><span class="nm"><b>Go dark at night</b><span class="ds">The bar goes dark, or dims, between two times every day. An update's progress always shows.</span></span><span class="swt"><input type="checkbox" id="schon" role="switch"><i></i></span></label>
+    <label class="srow2"><span class="nm"><b>Go dark at night</b></span><span class="swt"><input type="checkbox" id="schon" role="switch"><i></i></span></label>
     <div class="srow2 dep"><span class="nm"><b>Dark from</b></span><input id="schfrom" type="time" aria-label="Dark from"></div>
     <div class="srow2 dep"><span class="nm"><b>Back on at</b></span><input id="schto" type="time" aria-label="Back on at"></div>
-    <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b><span class="ds">0 is fully dark.</span></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
+    <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
-    <div class="srow2 adv" id="tuprow"><span class="nm"><b>When Idle or Offline's time is up</b><span class="ds">Each look can have a time limit (under Looks). Idle and Offline then go dark, or dim to this. 0 is dark.</span></span><span class="unit"><input id="tuplvl" type="text" inputmode="numeric" aria-label="Brightness when Idle or Offline's time is up, in percent"><span>%</span></span></div>
-    <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
+    <div class="srow2 adv" id="tuprow"><span class="nm"><b>When Idle or Offline's time is up</b></span><span class="unit"><input id="tuplvl" type="text" inputmode="numeric" aria-label="Brightness when Idle or Offline's time is up, in percent"><span>%</span></span></div>
+    <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds tipped" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="schmsg"></div>
 </details>
@@ -718,16 +718,16 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
   <div class="sub">How the LEDs are wired. Change these only if something looks wrong.</div>
   <div class="klist prsw setrows">
-    <label class="srow2"><span class="nm"><b>Run the other way</b><span class="ds">For a bar fitted the other way round: progress fills from the other end.</span></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
-    <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b><span class="ds">So the bar never looks switched off part way through a fill or a chase.</span></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
-    <div class="srow2 stack adv" id="orderrow"><span class="nm"><b>Colour order</b><span class="ds">Which of red, green and blue the LEDs take first. Wrong, and every colour comes out as another.</span></span><select id="order" aria-label="Colour order"></select></div>
+    <label class="srow2"><span class="nm"><b>Run the other way</b></span><span class="swt"><input type="checkbox" id="rev" role="switch"><i></i></span></label>
+    <label class="srow2"><span class="nm"><b>Faint glow on unlit LEDs</b></span><span class="swt"><input type="checkbox" id="glow" role="switch"><i></i></span></label>
+    <div class="srow2 stack adv" id="orderrow"><span class="nm"><b>Colour order</b></span><select id="order" aria-label="Colour order"></select></div>
     <div class="srow2" id="k2row" hidden><span class="nm"><b>Printer it fits</b><span class="ds" id="k2ds">Sets how many LEDs the bar lights.</span></span><select id="k2sel" aria-label="Printer it fits"><option value="" disabled>Choose your K2</option><option value="24">K2 (24 LEDs)</option><option value="29">K2 Pro (29 LEDs)</option><option value="34">K2 Plus (34 LEDs)</option><option value="" hidden>Choose…</option><option value="own" hidden>Your own number</option></select></div>
     <div class="srow2 adv" id="ledrow" hidden><span class="nm"><b id="ledb">Number of LEDs</b><span class="ds" id="ledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" id="ledless" aria-label="One fewer">−</button><input id="ledn" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Number of LEDs"><button type="button" id="ledmore" aria-label="One more">+</button></span></div>
-    <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b><span class="ds">Channel 1 shows the first half and channel 2 the second. Off, both show all of it.</span></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
+    <label class="srow2" id="splitrow" hidden><span class="nm"><b>Split the bar</b></span><span class="swt"><input type="checkbox" id="split" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="ledmsg" role="status"></div>
   <div id="segbox" class="adv" hidden>
-    <div class="lkhead" style="margin-top:22px"><b>Segments</b><span>Let each part of the strip show something of its own.</span></div>
+    <div class="lkhead" style="margin-top:22px"><b>Segments</b></div>
     <div class="klist prsw setrows">
       <div class="segmap" id="segmap" aria-hidden="true" hidden></div>
       <div class="grp" id="seglist"></div>
@@ -749,22 +749,22 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="grp" id="bbrow">
     <div class="grp" id="prfound"></div>
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Printer address" id="prip" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>Serial number</b><span class="ds">Filled in when the bar hears the printer.</span></span><input aria-label="Serial number" id="prsn" type="text" autocomplete="off" spellcheck="false"></div>
-    <div class="srow2 stack"><span class="nm"><b>Access code</b><span class="ds">Needed only to pair; the bar keeps it.</span></span><span class="inb"><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"><button class="go" id="pair">Pair</button></span></div>
-    <label class="srow2 adv" id="followrow"><span class="nm"><b>Follow it to a new address</b><span class="ds">If your router gives the printer a new address, the bar finds it by its serial number and moves with it. Only once the old address has stopped answering.</span></span><span class="swt"><input type="checkbox" id="prfollow" role="switch"><i></i></span></label>
+    <div class="srow2 stack"><span class="nm"><b>Serial number</b></span><input aria-label="Serial number" id="prsn" type="text" placeholder="Fills itself in" autocomplete="off" spellcheck="false"></div>
+    <div class="srow2 stack"><span class="nm"><b>Access code</b></span><span class="inb"><input aria-label="Access code" id="prcode" type="password" placeholder="Needed only to pair" autocomplete="off"><button class="go" id="pair">Pair</button></span></div>
+    <label class="srow2 adv" id="followrow"><span class="nm"><b>Follow it to a new address</b></span><span class="swt"><input type="checkbox" id="prfollow" role="switch"><i></i></span></label>
     </div>
     <div class="grp" id="klrow" hidden>
     <div class="srow2 stack"><span class="nm"><b>Moonraker address</b></span><input aria-label="Moonraker address" id="klhost" type="text" placeholder="e.g. 192.168.1.60 or mainsail.local" autocomplete="off"></div>
     <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Port" id="klport" type="text" inputmode="numeric" placeholder="7125"></div>
-    <div class="srow2 stack"><span class="nm"><b>API key</b><span class="ds">Only if Moonraker asks for one.</span></span><span class="inb"><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></span></div>
+    <div class="srow2 stack"><span class="nm"><b>API key</b></span><span class="inb"><input aria-label="API key" id="klkey" type="password" placeholder="Only if Moonraker asks" autocomplete="off"></span></div>
     </div>
   </div>
-  <div class="lkhead"><b>After a print</b><span>How long Cooling lasts before the bar shows Ready.</span></div>
+  <div class="lkhead"><b>After a print</b></div>
   <div class="klist prsw setrows" id="coolrows">
-    <label class="srow2"><span class="nm"><b>Show Cooling after a print</b><span class="ds">Off, the bar goes straight to Finished when a print ends.</span></span><span class="swt"><input type="checkbox" id="coolon" role="switch"><i></i></span></label>
+    <label class="srow2"><span class="nm"><b>Show Cooling after a print</b></span><span class="swt"><input type="checkbox" id="coolon" role="switch"><i></i></span></label>
     <div class="srow2 dep"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
     <div class="srow2 dep"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
-    <label class="srow2 adv" id="pauserow"><span class="nm"><b>Error when the printer pauses for a problem</b><span class="ds">Bambu Lab only. A pause you press yourself stays Paused.</span></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2 adv" id="doorrow"><span class="nm"><b>Back to idle when the door opens</b><span class="ds">After a print, on printers with a door sensor.</span></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
+    <label class="srow2 adv" id="pauserow"><span class="nm"><b>Error when the printer pauses for a problem</b></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2 adv" id="doorrow"><span class="nm"><b>Back to idle when the door opens</b></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
   <div class="msg" id="prmsg"></div>
 </details>
 
@@ -773,29 +773,29 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="nm"><b id="grtitle"></b><span class="ds" id="grsub"></span></span></div>
   <div class="klist prsw" id="grmembers"></div>
   <div class="klist prsw setrows adv" id="mirbox" style="margin-top:10px" hidden><div class="srow2"><span class="nm"><b>Mirror another bar</b><span class="ds" id="mirhint"></span></span><select id="mirror" aria-label="Mirror another bar"></select></div></div>
-  <div class="lkhead" style="margin-top:22px"><b>Add a bar</b><span>It takes this bar's looks, then any change on one reaches them all.</span></div>
+  <div class="lkhead" style="margin-top:22px"><b id="addbar">Add a bar</b></div>
   <div class="netlist" id="barlist"><div class="netempty"><span class="nm"><b>Bars on this network</b><span class="ds">Bars running Panda State 1.0 or later.</span></span><button class="go" id="barscan">Find bars</button></div></div>
   <div class="klist prsw setrows adv">
-    <div class="srow2 stack"><span class="nm"><b>Or add it by its address</b><span class="ds">For a bar the search does not find.</span></span><span class="inb"><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="The other bar’s address"><button id="graddbtn">Add</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Or add it by its address</b></span><span class="inb"><input id="graddr" type="text" placeholder="e.g. 192.168.1.50" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="The other bar’s address"><button id="graddbtn">Add</button></span></div>
   </div>
   <div class="lkhead adv" style="margin-top:22px"><b>What linked bars share</b><span>An add-on a bar does not have yet shows there once it does.</span></div>
   <div class="klist prsw setrows grshare adv" id="grsharebox">
     <div class="srow2 adv" data-plain><span class="nm"><b>Shared</b><span class="ds">The looks and kinds of error, brightness, mode, the schedule and time zone, add-on choices and the cool-down</span></span></div>
     <div class="srow2 adv" data-plain><span class="nm"><b>Each bar's own</b><span class="ds">Wi-Fi, printer, board and LED strip, hotspot, Home Assistant and name</span></span></div>
-    <div class="srow2" id="grleavebox" hidden><span class="nm"><b>Unlink this bar</b><span class="ds">It keeps the looks it has now. The others stay linked.</span></span><button class="warnb" id="grleave">Unlink</button></div>
+    <div class="srow2" id="grleavebox" hidden><span class="nm"><b>Unlink this bar</b></span><button class="warnb" id="grleave">Unlink</button></div>
   </div>
   <div class="msg" id="grmsg"></div>
 </details>
 <details class="card" id="fold-ha">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><label class="swt"><input type="checkbox" id="haon" role="switch" aria-label="Home Assistant"><i></i></label></div>
-  <div class="klist prsw adv" id="ctrlbox"><label class="srow2"><span class="nm"><b>Let other apps set the state</b><span class="ds" id="ctrlsub">A dashboard or an automation sending the bar what to show. Off, the bar turns them away and follows the printer itself.</span></span><span class="swt"><input type="checkbox" id="ctrlon" role="switch"><i></i></span></label></div>
-  <div class="lkhead" style="margin-top:22px"><b>Broker</b><span>The MQTT broker your Home Assistant uses.</span></div>
+  <div class="klist prsw adv" id="ctrlbox"><label class="srow2"><span class="nm"><b>Let other apps set the state</b><span class="ds tipped" id="ctrlsub">A dashboard or an automation sending the bar what to show. Off, the bar turns them away and follows the printer itself.</span></span><span class="swt"><input type="checkbox" id="ctrlon" role="switch"><i></i></span></label></div>
+  <div class="lkhead" style="margin-top:22px"><b>MQTT broker</b></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Address</b></span><input aria-label="Broker address" id="hahost" type="text" placeholder="e.g. 192.168.1.10" autocomplete="off"></div>
     <div class="srow2 short"><span class="nm"><b>Port</b></span><input aria-label="Broker port" id="haport" type="text" inputmode="numeric" placeholder="1883"></div>
     <div class="srow2 stack"><span class="nm"><b>User name</b></span><input aria-label="Broker user name" id="hauser" type="text" placeholder="If the broker has one" autocomplete="off"></div>
-    <div class="srow2 stack adv" id="haprow"><span class="nm"><b>Discovery prefix</b><span class="ds">Change it only if Home Assistant uses another.</span></span><input aria-label="Discovery prefix" id="haprefix" type="text" placeholder="homeassistant"></div>
+    <div class="srow2 stack adv" id="haprow"><span class="nm"><b>Discovery prefix</b></span><input aria-label="Discovery prefix" id="haprefix" type="text" placeholder="homeassistant"></div>
     <div class="srow2 stack"><span class="nm"><b>Password</b></span><span class="inb"><input aria-label="Broker password" id="hapass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"><button class="go" id="hasave">Save</button></span></div>
   </div>
   <div class="adv">
@@ -812,10 +812,10 @@ main{transition:opacity .25s}body.wait main{opacity:0}
 <details class="card" id="fold-wifi">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>Wi-Fi</h2><span class="sum" id="wifisum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1.1"/></svg></span><span class="nm"><b id="wifititle"></b><span class="ds" id="wifisub"></span></span><button id="scan" hidden>Scan</button></div>
-  <div class="lkhead" style="margin-top:22px"><b>Join a network</b><span>Pick one from the list, or type a hidden one's name.</span></div>
+  <div class="lkhead" style="margin-top:22px"><b>Join a network</b></div>
   <div class="netlist" id="netlist"><div class="netempty"><span class="nm"><b>Networks around the bar</b><span class="ds">The bar looks for them when you ask. Its page may pause for a few seconds while it does.</span></span><button class="go" id="netscan">Scan</button></div></div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>Network name</b></span><input aria-label="Network name" id="ssid" type="text" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
+    <div class="srow2 stack"><span class="nm"><b>Network name</b></span><input aria-label="Network name" id="ssid" type="text" placeholder="2.4 GHz networks only" autocomplete="off" spellcheck="false" autocapitalize="off"></div>
     <div class="srow2 stack"><span class="nm"><b>Password</b></span><span class="inb"><input aria-label="Wi-Fi password" id="pass" type="password" autocomplete="off"><button class="go" id="wifi">Save and join</button></span></div>
   </div>
   <div class="msg" id="wifimsg"></div>
@@ -829,28 +829,28 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="adv" id="fixbox">
   <div class="lkhead" style="margin-top:22px"><b>Address</b><span id="fixhint">Off, the router gives the bar its address.</span></div>
   <div class="klist prsw setrows" id="fixrows">
-    <label class="srow2"><span class="nm"><b>Fixed address</b><span class="ds">The bar always uses the address below. It is tried first: if the page can't open the bar there, it goes back to the router's.</span></span><span class="swt"><input type="checkbox" id="fixon" role="switch"><i></i></span></label>
+    <label class="srow2"><span class="nm"><b>Fixed address</b></span><span class="swt"><input type="checkbox" id="fixon" role="switch"><i></i></span></label>
     <div class="srow2 dep"><span class="nm"><b>Address</b></span><input aria-label="Fixed address" id="fixip" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.50"></div>
-    <div class="srow2 dep"><span class="nm"><b>Router</b><span class="ds">Also called the gateway.</span></span><input aria-label="Router address" id="fixgw" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"></div>
+    <div class="srow2 dep"><span class="nm"><b>Router</b></span><input aria-label="Router address" id="fixgw" type="text" placeholder="Also called the gateway" inputmode="decimal" autocomplete="off" spellcheck="false"></div>
     <div class="srow2 dep"><span class="nm"><b>Mask</b></span><input aria-label="Subnet mask" id="fixmask" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="255.255.255.0"></div>
-    <div class="srow2 dep stack"><span class="nm"><b>Name server</b><span class="ds">Leave it empty to use the router.</span></span><span class="inb"><input aria-label="Name server" id="fixdns" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"><button class="go" id="fixuse">Use this address</button></span></div>
+    <div class="srow2 dep stack"><span class="nm"><b>Name server</b></span><span class="inb"><input aria-label="Name server" id="fixdns" type="text" placeholder="Empty uses the router" inputmode="decimal" autocomplete="off" spellcheck="false"><button class="go" id="fixuse">Use this address</button></span></div>
   </div>
   <div class="msg" id="fixmsg"></div>
   </div>
   <div class="adv" id="apbox">
-  <div class="lkhead" style="margin-top:26px"><b>The bar's own hotspot</b><span>For setting it up, or when Wi-Fi is down.</span></div>
+  <div class="lkhead" style="margin-top:26px"><b>The bar's own hotspot</b></div>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><span class="nm"><b id="aptitle"></b><span class="ds" id="apsub"></span></span></div>
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Turn it on</b></span><select aria-label="Hotspot" id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></div>
     <div class="srow2 stack"><span class="nm"><b>Name</b></span><input aria-label="Hotspot name" id="apssid" type="text" autocomplete="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>New password</b><span class="ds">Leave it empty to keep the one it has.</span></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"><button id="apsave">Save</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>New password</b></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"><button id="apsave">Save</button></span></div>
   </div>
   <div class="msg" id="apmsg"></div>
   </div>
   <div class="adv" id="pwbox">
   <div class="lkhead" style="margin-top:26px"><b>Page password</b><span id="pwhint">Off, anyone on your network can open this page.</span></div>
   <div class="klist prsw setrows">
-    <div class="srow2 stack"><span class="nm"><b>Password</b><span class="ds">Your browser asks for it, with any user name. Not asked on the bar's own hotspot, so that is the way back in if it is forgotten. Linked bars need the same one.</span></span><span class="inb"><input aria-label="Page password" id="pagepw" type="password" placeholder="4+ characters" autocomplete="new-password"><button id="pwsave">Save</button><button id="pwoff" hidden>Remove</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>Password</b></span><span class="inb"><input aria-label="Page password" id="pagepw" type="password" placeholder="4+ characters" autocomplete="new-password"><button id="pwsave">Save</button><button id="pwoff" hidden>Remove</button></span></div>
   </div>
   <div class="msg" id="pwmsg"></div>
   </div>
@@ -861,33 +861,33 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></svg></span><span class="nm"><b id="updtitle"></b><span class="ds" id="updsub"></span></span><button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button></div>
   <div class="prog" id="updprog" hidden><i></i></div>
   <div class="prstats fwst adv" id="slots"></div>
-  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b><span class="ds">Says so here when there is one.</span></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label><div class="srow2" id="updwin" hidden><span class="nm"><b>When</b><span class="ds">By the bar's clock. It can run past midnight.</span></span><span class="sutimes"><input type="time" id="updfrom" aria-label="Install from"> to <input type="time" id="updto" aria-label="Install until"></span></div></div>
-  <div class="lkhead" style="margin-top:22px"><b>Help make Panda State better</b><span>Off unless you turn it on.</span></div>
+  <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label><div class="srow2" id="updwin" hidden><span class="nm"><b>When</b></span><span class="sutimes"><input type="time" id="updfrom" aria-label="Install from"> to <input type="time" id="updto" aria-label="Install until"></span></div></div>
+  <div class="lkhead" style="margin-top:22px"><b>Help make Panda State better</b></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Share crash and usage reports</b><span class="ds" id="countds"><a href="#" id="countsee">See exactly what is sent</a></span></span><span class="swt"><input type="checkbox" id="counton" role="switch"><i></i></span></label></div>
   <div class="adv" id="boardbox">
   <div class="lkhead" style="margin-top:22px"><b>Board</b><span id="boardhint"></span></div>
   <div class="klist prsw setrows">
     <div class="srow2 stack"><span class="nm"><b>Board model</b></span><span class="inb"><select id="boardsel" aria-label="Board model"><option value="" disabled>Choose…</option><option value="p2">Panda Status P2</option><option value="status">Panda Status (original)</option><option value="lux">Panda Lux RGB</option><option value="rgb">Panda RGB Controller</option><option value="popstatus">PopStatus</option><option value="aura">Panda Aura A1</option><option value="auramini">Panda Aura A1 mini</option><option value="creator">Creator Status</option><option value="custom">My own board</option></select><button id="boardsave">Set</button></span></div>
     <div class="grp" id="ownrows" hidden>
-    <div class="srow2"><span class="nm"><b>Data pin</b><span class="ds">The pin the strip's data wire goes to.</span></span><select id="ownpin" aria-label="Data pin"></select></div>
+    <div class="srow2"><span class="nm"><b>Data pin</b></span><select id="ownpin" aria-label="Data pin"></select></div>
     <div class="srow2 stack"><span class="nm"><b>Strip type</b><span class="ds" id="owntip"></span></span><select id="ownstrip" aria-label="Strip type"></select></div>
     <div class="srow2" id="ownledrow"><span class="nm"><b id="ownledb">Number of LEDs</b><span class="ds" id="ownledds"></span></span><span class="ledstep" role="group" aria-label="Number of LEDs"><button type="button" data-step="-1" aria-label="One fewer">−</button><input id="ownleds" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Number of LEDs"><button type="button" data-step="1" aria-label="One more">+</button></span></div>
-    <div class="srow2"><span class="nm"><b>Power pin</b><span class="ds">For a controller that switches the strip's power itself: the pin its guide calls the relay. Most have none.</span></span><select id="ownpower" aria-label="Power pin"></select></div>
+    <div class="srow2"><span class="nm"><b>Power pin</b></span><select id="ownpower" aria-label="Power pin"></select></div>
     </div>
   </div>
   <div class="msg" id="boardmsg" role="status"></div>
   </div>
   <div class="adv" id="filebox">
-  <div class="lkhead" style="margin-top:22px"><b>Install a file</b><span>A Panda State .bin, or a copy of the stock firmware you dumped.</span></div>
+  <div class="lkhead" style="margin-top:22px"><b>Install a file</b></div>
   <div class="fzrow"><label class="fzone"><input id="bin" type="file" accept=".bin"><span class="fzic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></span><span class="nm"><b id="binname">Choose a .bin file</b><span class="ds" id="binsize">or drop it here</span></span></label><button id="up">Install file</button></div>
   </div>
-  <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b><span>None of these are needed day to day.</span></div>
+  <div class="lkhead" style="margin-top:22px"><b>If something is wrong</b></div>
   <div class="klist prsw fwact">
-    <div class="srow2 adv" id="slotrow"><span class="nm"><b>The firmware in the other slot</b><span class="ds">Restart into it, or save a copy of it to this device.</span></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
-    <div class="srow2"><span class="nm"><b>Report</b><span class="ds">What the bar is doing and what went wrong lately. No passwords, codes or serial numbers.</span></span><span class="btns"><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button></span></div>
-    <div class="srow2"><span class="nm"><b>First set-up</b><span class="ds">The guide through board, Wi-Fi, printer and lights, from the start.</span></span><span class="btns"><button id="suagain">Run it again</button></span></div>
-    <div class="srow2"><span class="nm"><b>Restart</b><span class="ds">Turns the bar off and on again. Nothing is lost.</span></span><span class="btns"><button id="reboot">Restart</button></span></div>
-    <div class="srow2"><span class="nm"><b>Reset settings</b><span class="ds">Clears looks, add-ons, pairing and Wi-Fi, then starts again.</span></span><span class="btns"><button class="warnb" id="factory">Reset settings</button></span></div>
+    <div class="srow2 adv" id="slotrow"><span class="nm"><b>The firmware in the other slot</b></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
+    <div class="srow2"><span class="nm"><b>Report</b></span><span class="btns"><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button></span></div>
+    <div class="srow2"><span class="nm"><b>First set-up</b></span><span class="btns"><button id="suagain">Run it again</button></span></div>
+    <div class="srow2"><span class="nm"><b>Restart</b></span><span class="btns"><button id="reboot">Restart</button></span></div>
+    <div class="srow2"><span class="nm"><b>Reset settings</b></span><span class="btns"><button class="warnb" id="factory">Reset settings</button></span></div>
   </div>
   <div class="msg" id="fwmsg"></div>
 </details>
@@ -978,13 +978,13 @@ function markPresets(){
 }
 /* One state's row. Only the control that changed is sent: a page left open would otherwise write its old colour and effect back over ones set since from somewhere else. */
 /* Kinds of error (1.0): a Bambu printer says what went wrong, and each kind can have its own colour and effect. Speed, brightness and timing stay Error's. */
-const KINDS=[['plate','A problem on the build plate','Spaghetti, something left on it, a bad first layer','<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'],
-  ['filament','Filament or the AMS','Ran out, tangled, or stuck in the AMS','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.5v6.5"/>'],
-  ['printer','The printer itself','A heater, fan or motor fault','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/>']];
+const KINDS=[['plate','A problem on the build plate','<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'],
+  ['filament','Filament or the AMS','<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.5v6.5"/>'],
+  ['printer','The printer itself','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/>']];
 function errorKinds(s,row,q,speed){
   const ek=s.config.errorKinds,wrap=document.createElement('div');wrap.className='kinds';
-  wrap.innerHTML='<div class="lkhead"><b>Kinds of error</b><span>Bambu printers say what went wrong. Give a kind its own look, or leave it on the one above.</span></div><div class="klist">'
-    +KINDS.map(([k,t,d,ic])=>'<div class="krow" data-k="'+k+'"><label class="swt"><input type="checkbox" role="switch" aria-label="Own look for '+t.toLowerCase()+'"><i></i></label><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24">'+ic+'</svg></span><span class="nm"><b>'+t+'</b><span class="ds">'+d+'</span></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><label class="kc" title="Colour"><input type="color" aria-label="'+t+' colour"><i></i></label><select class="kfx" aria-label="'+t+' effect">'+s.effects.map(e=>'<option value="'+e+'">'+fxName(e,'error')+'</option>').join('')+'</select><span class="kuse">Uses the error look above</span></div>').join('')
+  wrap.innerHTML='<div class="lkhead"><b>Kinds of error</b></div><div class="klist">'
+    +KINDS.map(([k,t,ic])=>'<div class="krow" data-k="'+k+'"><label class="swt"><input type="checkbox" role="switch" aria-label="Own look for '+t.toLowerCase()+'"><i></i></label><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24">'+ic+'</svg></span><span class="nm"><b>'+t+'</b></span><span class="sw live" aria-hidden="true">'+'<i></i>'.repeat(25)+'</span><label class="kc" title="Colour"><input type="color" aria-label="'+t+' colour"><i></i></label><select class="kfx" aria-label="'+t+' effect">'+s.effects.map(e=>'<option value="'+e+'">'+fxName(e,'error')+'</option>').join('')+'</select><span class="kuse">Uses the error look above</span></div>').join('')
     +'</div><div class="knote">Any other error uses the look above. Klipper only says when the printer itself has a fault.</div>';
   q('.sfoot').before(wrap);
   q('.sfoot .copy').insertAdjacentHTML('beforebegin','<select class="trykind" aria-label="Try a kind of error on the bar"><option value="" hidden>Try a kind</option>'+KINDS.map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>');
@@ -1889,7 +1889,7 @@ $('hasave').onclick=saveHa;
 /* The most the chip has memory for, and how often the strip is redrawn (the firmware's frameGap): said once it is under the usual 40 times a second by enough to see. */
 const ledMax=()=>last&&last.strip&&last.strip.max||8000;
 const ledPace=(n,s)=>{const f=Math.round(1000/(s.strip&&s.strip.every||25));return f<30?' Like this it redraws about '+f+(f===1?' time':' times')+' a second.':'';};
-let ledInfo='',ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
+let ledOwn=0,ledPlug=false,ledK2=false,ledTm=0,ledOut=0,ledAt=0;
 function paintLeds(s){
   const g=s.strip||{lit:0,own:0},k2=s.board==='creator',c=s.config;ledOwn=g.own;ledPlug=s.board==='status'||s.board==='lux'||s.board==='custom';
   $('ledrow').hidden=!g.own;$('k2row').hidden=!k2;
@@ -1897,8 +1897,8 @@ function paintLeds(s){
   if(!g.own||ledTm||ledOut||Date.now()-ledAt<700)return;   // a number being set here is not written over by the one before it
   if(document.activeElement!==$('ledn'))$('ledn').value=g.lit;
   const own=s.board==='custom'&&s.own&&STRIPS[s.own.strip];$('ledb').textContent=own&&own.chips?'Number of sections':'Number of LEDs';
-  $('ledds').textContent=ledInfo=(own?(own.chips||'However many your strip has.'):ledPlug?(s.board==='status'?'5V strips only. Past about 1.5A, a strip needs its own power.':'However many your strip has. A long one needs its own power.'):none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.'+(g.lit>g.own?' Extra LEDs may need their own power.':''):'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.')+ledPace(g.lit,s);
-  $('ledds').hidden=!(mine||ledPlug&&!k2||ledPace(g.lit,s));   // as it came, the i says it
+  $('ledds').textContent=(own?(own.chips||'However many your strip has.'):ledPlug?(s.board==='status'?'5V strips only. Past about 1.5A, a strip needs its own power.':'However many your strip has. A long one needs its own power.'):none?(mine?'Your own number.':'Choose your printer above, or set your own number.'):mine?'Your own number. This bar comes with '+g.own+'.'+(g.lit>g.own?' Extra LEDs may need their own power.':''):'This bar comes with '+g.own+'. Set your own number if yours has more or fewer.')+ledPace(g.lit,s);
+  $('ledds').hidden=!(mine||ledPlug&&!k2||ledPace(g.lit,s));   // as it came, the number says it
   if(k2){$('k2ds').hidden=!s.k2Found;$('k2ds').textContent=s.k2Found?'Worked out from your printer. Change it if it is wrong.':'Sets how many LEDs the bar lights.';
     if(document.activeElement!==$('k2sel'))$('k2sel').value=mine?'own':none?'':String([24,29,34].reduce((a,b)=>Math.abs(b-c.stripLength)<Math.abs(a-c.stripLength)?b:a));}
 }
@@ -1935,7 +1935,7 @@ function segMore(g,k){
   const none=FXNOCOL.includes(g.effect),one=FXONECOL.includes(g.effect),still=FXSTILL.includes(g.effect);if(none&&still)return '';
   return '<div class="sego">'+(none?'':segSwatch(g.colour,'Colour',1)+(one?'':segSwatch(segSecond(g),'Second colour',2)))
     +(still?'':'<label class="segsp"><span>Speed</span><input type="range" min="1" max="100" value="'+g.speed+'" aria-label="Speed of segment '+(k+1)+'"><b>'+g.speed+'</b></label>')+'</div>';}
-const segWhat=k=>{const g=SEGS[k]||{};if(g.show==='music'){const i=document.querySelector('input[name=mstyle][value='+g.style+']'),d=i&&i.closest('.srow2').querySelector('.ds');return 'Music, '+g.style+': '+(d?lowFirst(d.textContent)+'.':'');}
+const segWhat=k=>{const g=SEGS[k]||{};if(g.show==='music')return 'Music, '+g.style+': '+(MUINFO[g.style]||'');
   return g.show==='effect'?cap(fxName(g.effect,''))+': '+lowFirst(FXINFO[g.effect]||''):({bar:'The full picture of the bar, on this part.',more:'The bar goes on here from where the part before left it, so it can go round a corner.',state:'A steady light in the colour of what is showing.',off:'No light on this part.'})[g.show]||'';};
 function segDraw(){
   const end=SEGS.length-1;tipShut();
@@ -2010,7 +2010,7 @@ function briPaint(){const v=+$('bri').value;$('briv').textContent=v+'%';$('briro
 $('bri').oninput=()=>{busy=Date.now();briPaint();};
 /* By finger the row works itself (the field under it is out of the way then, see #bri): an iPhone moves a slider only by its knob, and this one has none to take hold of. Up or down still scrolls the page. */
 {const row=$('brirow'),i=$('bri');let from=null,on=false;const to=e=>{const r=row.getBoundingClientRect();i.value=Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*100);i.oninput();};
-row.addEventListener('pointerdown',e=>{if(e.button||e.target===i||e.target.closest('.ib'))return;from={x:e.clientX,y:e.clientY};on=false;});
+row.addEventListener('pointerdown',e=>{if(e.button||e.target===i)return;from={x:e.clientX,y:e.clientY};on=false;});
 row.addEventListener('pointermove',e=>{if(!from)return;if(!e.buttons){from=null;return;}const x=Math.abs(e.clientX-from.x),y=Math.abs(e.clientY-from.y);if(!on&&x>5&&x>y){on=true;try{row.setPointerCapture(e.pointerId);}catch(x){}}if(on)to(e);});
 row.addEventListener('pointerup',e=>{if(!from)return;if(on||Math.abs(e.clientY-from.y)<6){to(e);i.onchange();}from=null;});
 row.addEventListener('pointercancel',()=>{if(on)i.onchange();from=null;});}
@@ -2021,7 +2021,7 @@ $('wifi').onclick=async()=>{const v=$('ssid').value;
   if(Array.isArray(nets)&&v&&!nets.some(n=>n.ssid===v)&&wifiWarned!==v){wifiWarned=v;const like=nets.find(n=>n.ssid.toLowerCase()===v.toLowerCase());
     $('wifimsg').textContent='The bar can\u2019t see a network called "'+v+'".'+(like?' Did you mean "'+like.ssid+'"?':' Network names must match exactly.')+' Press Save and join again to use it anyway.';return;}
   wifiWarned='';const r=await post('/api/wifi',{ssid:v,password:$('pass').value});$('wifimsg').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok)tryAt=Date.now();};
-$('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
+$('report').onclick=()=>{location.href='/api/log';$('fwmsg').innerHTML='Saved as panda-state-report.txt. It holds no passwords, codes or serial numbers. To report a problem, attach it to a <a href="https://github.com/ImSammyTTV/Panda-State/issues/new" target="_blank" rel="noopener">new issue on GitHub</a>.';};
 /* The kinds of strip an own board may have, by the name on the box (the firmware's STRIPS). The voltage is for the wiring, not
    the firmware. chips: one chip lights a whole section of the strip at once, so it is the sections that are counted. */
 const HV=v=>'Needs its own supply, '+(v==='12V'?'12V':'of the voltage printed on the strip (12V or 24V)')+'. On a bare board, join only the grounds: more than 5V kills it. A controller made for '+v+' handles this itself.';
@@ -2224,31 +2224,29 @@ async function tickOnce(){
   if(document.body.dataset.tab==='settings'&&!document.body.classList.contains('insub'))$('pts').textContent=(s.boardName?s.boardName+' \u00b7 ':'')+'version '+s.version;
   if(Date.now()-busy>3000&&haOn!==h.on){haOn=h.on;paintHa();}
 }
-/* What every option does, behind the i beside its name. A row's own line of description goes in there; INFO has the rest, by the id of the control in the row (or of the row). A line that says how things are just now, or that is needed to choose, stays in sight: those have an id and are not in LIVE. */
-const INFO={bri:'How bright the bar is, whatever it shows. A state can have a brightness of its own, under What each state looks like, and the schedule can dim the bar at night.',
+/* The settings that have an i, and what it says: only those whose name does not say what they do, or where the wrong choice causes trouble. By the id of the control in the row (or of the row, or of a heading). Everything else speaks for itself, or has a hint in its field. */
+const INFO={sensseg:'How little sound it takes to fill the bar. Auto follows how loud the room is.',
   mcols:'Like a meter: from blue at the start of the bar, through green and yellow, to red at its end.\nA colour for each bar: every linked bar has its own.\nSlowly changing: drifts through the colours.\nYour own: a blend of two you pick.',
-  mic:'What the microphone hears right now. On its own, the bar follows the whole sound. Linked bars share it out, low to high.',
-  adwhen:'When the add-on has the bar.\nNot busy: a print still shows its progress.\nAlways: the add-on covers that too.',turnevery:'With more than one add-on picked, how long each one shows before the next.',
-  schfrom:'When the bar goes dark each day. Set it later than the time it comes back on, and it runs past midnight.',schto:'When the bar lights up again.',schlvl:'How bright the bar is in that time. 0 is fully dark.',
-  zone:'Where the bar is, so that its clock is right, summer time included. The schedule and automatic updates go by it.',
-  k2sel:'The bar comes in three lengths, one for each K2. This sets how many LEDs it lights.',segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nMusic: dances to the sound, whatever the rest is doing. It needs a microphone, on this bar or a linked one.\nEffects: any effect, in colours of its own.\nDark: off.',
-  prtype:'What kind of printer the bar follows. A Bambu Lab printer is paired with its access code. The others are followed through Moonraker.',prip:'The printer\u2019s own address on your network. Its screen shows it in the network settings.',
-  prsn:'How the bar knows it has the right printer, even at a new address. It fills itself in when the bar hears the printer.',prcode:'The code on the printer\u2019s screen under LAN Only or Network. It lets the bar listen to the printer. Needed only to pair; the bar keeps it.',
-  klhost:'The address you open the printer\u2019s own page at, without http://. A name like mainsail.local works too.',klport:'Where Moonraker answers at that address. 7125, unless you changed it.',klkey:'A password for programs. Only if your Moonraker asks for one; most do not.',
-  coolon:'After a print the bar shows that the bed is still hot, then Ready once it is safe to take the print off. Switched off, it goes straight to Finished.',cmin:'Cooling shows for at least this long after a print.',cbed:'Cooling also lasts until the bed is down to this.',
-  mirror:'Show another linked bar\u2019s lights, LED for LED, instead of this one\u2019s own.',
-  hahost:'The address of the machine the MQTT broker runs on. Often that is Home Assistant itself.',haport:'Where the broker answers. 1883, unless you changed it.',hauser:'The name the bar logs in to the broker with, if the broker asks for one.',hapass:'The password that goes with that name. Leave it empty to keep the saved one.',haprefix:'The topic Home Assistant looks for new devices under. Change it only if yours uses another.',
-  ssid:'The network for the bar to join, spelled exactly as your router has it. The bar can only use 2.4 GHz networks.',pass:'That network\u2019s password. If the bar cannot join with it, it goes back to the network it was on.',
-  hostname:'A name to open this page by, instead of a number. Each bar needs one of its own.',fixip:'The address the bar keeps. Pick one your router does not give to anything else.',fixgw:'Your router\u2019s own address, also called the gateway.',fixmask:'Which addresses belong to your network. On nearly every home network it is 255.255.255.0.',fixdns:'What turns names into addresses, so the bar can find updates and add-ons. Leave it empty to use the router.',
-  apmode:'When the bar puts up a Wi-Fi network of its own: only while it cannot reach yours, or always.',apssid:'What the hotspot is called in your phone\u2019s list of networks.',appass:'What it takes to join the hotspot. Leave it empty to keep the one it has.',
-  updself:'Installs a new release at the time below, and only when nothing is printing. A release that will not start is undone.',counton:'Sends a number made up for this bar, the version, the board, the kind of printer, which features are on, why it last restarted and what crashed, if anything did. It helps find and fix crashes, and test new releases on boards and printers like yours.',
-  boardsel:'Which board this is. It decides which pins are the lights, how many LEDs there are and whether there is a microphone.',ownstrip:'The chip the LEDs on your strip have. It is on the reel or in the shop\u2019s description. It decides the colour order, and whether there is a white channel.',ownleds:'How long your strip is. The bar\u2019s picture is stretched over all of it.'};
-const LIVE=['nameds','lightds','ctrlsub'];   // these say how things are as well, and are read as they stand when the bubble opens
+  mpart:'Linked bars share the sound out between them, low to high in name order. Here this one can be given a part of its own.',
+  musicidle:'While the bar follows the printer, it dances to music when the printer is idle, done or switched off, and follows it again when a print starts. Errors still show.',
+  tuplvl:'Each look can have a time limit, under What each state looks like. Idle and Offline then go dark, or dim to this. 0 is dark.',lighton:()=>$('lightds').textContent,
+  rev:'For a bar fitted the other way round: progress fills from the other end.',glow:'So the bar never looks switched off part way through a fill or a chase.',order:'Which of red, green and blue the LEDs take first. Wrong, and every colour comes out as another.',split:'Channel 1 shows the first half and channel 2 the second. Off, both show all of it.',
+  segbox:'Splits the strip into parts, each showing something of its own.\nThe whole bar: the full picture, on that part.\nThe bar, carried on: goes on from the part before, so the bar can go round a corner.\nThe state\u2019s colour: a steady light in the colour of what is showing.\nMusic: dances to the sound, whatever the rest is doing. It needs a microphone, on this bar or a linked one.\nEffects: any effect, in colours of its own.\nDark: off.',
+  prsn:'How the bar knows it has the right printer, even at a new address. It fills itself in when the bar hears the printer.',prcode:'The code on the printer\u2019s screen under LAN Only or Network. It lets the bar listen to the printer. Needed only to pair; the bar keeps it.',klkey:'A password for programs. Only if your Moonraker asks for one; most do not.',
+  prfollow:'If your router gives the printer a new address, the bar finds it by its serial number and moves with it. Only once the old address has stopped answering.',pauseerr:'Bambu Lab only. A pause you press yourself stays Paused.',
+  mirror:'Show another linked bar\u2019s lights, LED for LED, instead of this one\u2019s own.',addbar:'The bar you add takes this bar\u2019s looks. From then on, a change on one reaches them all.',
+  ctrlon:()=>$('ctrlsub').textContent,haprefix:'The topic Home Assistant looks for new devices under. Change it only if yours uses another.',
+  fixon:'The bar always uses the address below. It is tried first: if the page can\u2019t open the bar there, it goes back to the router\u2019s.',pagepw:'Your browser asks for it, with any user name. Not asked on the bar\u2019s own hotspot, so that is the way back in if you forget it. Linked bars need the same one.',
+  counton:'Sends a number made up for this bar, the version, the board, the kind of printer, which features are on, why it last restarted and what crashed, if anything did. It helps find and fix crashes, and test new releases on boards and printers like yours.',
+  ownstrip:'The chip the LEDs on your strip have. It is on the reel or in the shop\u2019s description. It decides the colour order, and whether there is a white channel.',ownpower:'For a controller that switches the strip\u2019s power itself: the pin its guide calls the relay. Most have none.',
+  slotrow:'The bar keeps two firmwares, and runs one. Restart into the other here, or save a copy of it to this device.',factory:'Clears looks, add-ons, pairing and Wi-Fi, then starts again.'};
+/* The music styles have a moving picture each under Music; in words they are for the segments, which have not. */
+const MUINFO={meter:'fills with the sound, with a peak that settles back.',pulse:'the whole part flashes on each hit and fades.',wave:'each beat sends a band of light along.',centre:'grows out from the middle to both ends.',flow:'the sound runs along like a scrolling graph.',ripple:'each hit sends a ring out from the middle.',sparkle:'LEDs catch at random, more of them the louder it gets.',glow:'brightens and dims softly with the sound.'};
 const FXINFO={solid:'One steady colour.',breathe:'Fades up and down, slowly.',fill:'Fills along the bar with the print\u2019s progress. For Cooling it drains as the bed cools.',marquee:'Fills with the progress, with a brighter band running through the filled part.',flash:'On and off.',chase:'A short tail of light runs along the bar, again and again.',rainbow:'Every colour at once, moving along. It does not use your colours.',
   gradient:'The first colour at one end, blending into the second at the other. It stands still.',waves:'Both colours roll along the bar in soft waves.',scroll:'A blend of both colours slides along the bar.',theatre:'Every third LED lit, stepping along, like the lights round a theatre sign.',scanner:'A bright spot sweeps from end to end and back.',meteor:'A bright head flies along the bar with a long tail behind it.',fire:'Flames that flicker up from the start of the bar. It does not use your colours.',twinkle:'LEDs light up at random and fade.',sparkle:'The first colour all along, with quick white glints.',rain:'Drops run along the bar, each with a short tail.',aurora:'Slow curtains of both colours, drifting.',
   heartbeat:'Two beats, a rest, and again.',strobe:'Short, sharp flashes.',candle:'A warm, uneven flicker.',ripple:'Rings run out from the middle.',stack:'Fills one LED after another, then empties again. It does not follow the print.',fade:'The whole bar goes slowly from one colour to the other and back.',plasma:'Both colours swirl into each other.',lava:'Slow, soft blobs of the first colour drift through the second.',juggle:'Three dots weave past one another.',bounce:'Three balls bounce off the start of the bar.',dissolve:'LEDs change to the other colour one by one, at random, and back.',fireworks:'Bursts here and there that spread a little and fade.',lightning:'A dim sky, and now and then a stretch of it lights up.',highlight:'The first colour all along; LEDs here and there rise into the second.',drip:'A drop gathers at the far end, falls and splashes.',
   christmas:'Red and green bands with white twinkles. It does not use your colours.',halloween:'Orange and purple, flickering. It does not use your colours.',newyear:'A low gold glow with bright bursts. It does not use your colours.'};
-const LOOKINFO={'Colour':'The main colour of this state. With Fill it is the part that is done.','Second colour':'The other colour, for effects that use two. With Fill it is the part still to come, kept dim.','Speed':'How fast the effect moves.','Brightness':'How bright the bar is in this state. The bar\u2019s own goes with the slider at the top of the page.','Show it for':'How long this state shows before the bar moves on by itself.'};
+const LOOKINFO={'Second colour':'The other colour, for effects that use two. With Fill it is the part still to come, kept dim.','Show it for':'How long this state shows before the bar moves on by itself.'};
 let tipBtn=null,infoN=0;
 function tipShut(){if(!tipBtn)return;tipBtn.setAttribute('aria-expanded','false');tipBtn.removeAttribute('aria-describedby');tipBtn=null;$('tip').hidden=true;}
 function tipOpen(b,text){tipShut();const T=$('tip');T.textContent=text;T.hidden=false;T.classList.remove('up');tipBtn=b;b.setAttribute('aria-expanded','true');b.setAttribute('aria-describedby','tip');
@@ -2265,19 +2263,10 @@ function infoAdd(at,text){const b=document.createElement('button');b.type='butto
   at.append(b);
   /* A label without a "for" names, and clicks, the first button or field in it: that is now the i, so it is told which it is for. */
   const l=at.closest('label'),c=l&&!l.htmlFor&&l.querySelector('input,select,textarea');if(c){if(!c.id)c.id='lb'+(++infoN);l.htmlFor=c.id;}}
-/* The rows of the page as they come. */
-for(const nm of document.querySelectorAll('main>details.card .srow2>.nm')){if(nm.closest('[data-plain]'))continue;
-  const row=nm.parentElement,b=nm.querySelector('b'),ds=nm.querySelector('.ds'),ctl=[row,...row.querySelectorAll('[id]')].map(e=>e.id).find(id=>INFO[id]);
-  if(ds&&LIVE.includes(ds.id)){ds.classList.add('tipped');infoAdd(b,()=>ds.textContent);}
-  else if(ds&&!ds.id){ds.classList.add('tipped');infoAdd(b,INFO[ctl]||ds.textContent);}
-  else if(ctl)infoAdd(b,INFO[ctl]);
-  else if(row.id==='ledrow')infoAdd(b,()=>ledInfo);}
-for(const h of document.querySelectorAll('main>details.card .lkhead:not([data-plain])')){const s=h.querySelector(':scope>span:not([id])');if(s){s.classList.add('tipped');infoAdd(h.querySelector('b'),INFO[(h.parentElement||{}).id]||s.textContent);}}
-for(const id of ['adwhen','turnevery','bri'])infoAdd(document.querySelector('label[for='+id+']'),INFO[id]);
+for(const id in INFO){const e=$(id),b=id==='addbar'?e:(id==='segbox'?e.querySelector('.lkhead'):e.closest('.srow2')).querySelector('b');infoAdd(b,INFO[id]);}
 /* A state's own options, made afresh with its row. */
 function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>span')){const n=e.querySelector('.c2l')?'Second colour':e.textContent.trim();if(n==='Effect')infoAdd(e,()=>cap(fx.value==='newyear'?'New Year':fx.value)+': '+lowFirst(FXINFO[fx.value]||'an effect this page does not know yet.'));else if(LOOKINFO[n])infoAdd(e,LOOKINFO[n]);}
-  for(const nm of row.querySelectorAll('.krow .nm')){const ds=nm.querySelector('.ds');ds.classList.add('tipped');infoAdd(nm.querySelector('b'),ds.textContent);}
-  const h=row.querySelector('.kinds .lkhead');if(h){h.querySelector('span').classList.add('tipped');infoAdd(h.querySelector('b'),h.querySelector('span').textContent);}}
+  const h=row.querySelector('.kinds .lkhead b');if(h)infoAdd(h,'Bambu Lab printers say what went wrong, so each kind can have its own look. One without uses the look above.\nBuild plate: spaghetti, something left on it, a bad first layer.\nFilament or AMS: ran out, tangled, or stuck.\nThe printer itself: a heater, fan or motor fault.');}
 /* Simple or advanced. Simple leaves out what carries "adv"; these say when one of them is shown all the same, because it is in use, is not as it comes, or needs a look. Each browser keeps its own choice, as it does the theme. */
 const KEEPS={mspeedrow:s=>s.config.music.speed!==50,mtrow3:s=>(s.config.musicPart||'auto')!=='auto',tuprow:s=>!!s.config.schedule.timeUp,orderrow:s=>ledPlug||s.config.order!==(s.board==='rgb'?'RGB':'GRB'),ledrow:s=>ledPlug||!!s.config.ledOverride,segbox:s=>!!(s.config.segments||[]).length,
   followrow:s=>s.config.followPrinter===false,pauserow:s=>!!s.config.pauseError,doorrow:s=>!!s.config.doorEndsFinish,
