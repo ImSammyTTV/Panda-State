@@ -2,8 +2,8 @@
    (SPDX-License-Identifier: GPL-3.0-only); see LICENSE. */
 /* Puts Panda State on a blank ESP32 or ESP32-C3 board over USB, from Chrome or Edge on a computer.
 
-   The firmware is the release's own file for the board's chip, the same one a board updates itself with, checked against the
-   release's SHA256SUMS.txt. A bar already has what that file does not hold: the program that starts the chip, the table of where things
+   The firmware is the file a board of that chip updates itself with, checked against the list beside it: for the ESP32-C3 the
+   release's own panda-state-<version>.bin and SHA256SUMS.txt, for the ESP32 the ones kept here. A bar already has what that file does not hold: the program that starts the chip, the table of where things
    are kept, and the note of which slot to start. A blank board gets those three from beside this page.
 
    The talking to the chip is Espressif's own esptool-js, one pinned version, refused if it is not byte for byte that one. */
@@ -15,11 +15,11 @@ const PLACES = [
   {name: 'boot_app0.bin', at: 0xC000, integrity: 'sha256-+UxdeGp6j6sGrF0Q4zvzdxGmaXY23AN1WeoZzEEKF/A='},
 ];
 const APP_AT = 0x10000, TABLE_AT = 0x8000;
-/* The chips there is a Panda State for: what its file is called, the first release that has it, and the program that starts the
+/* The chips there is a Panda State for: where its file and the list with its checksum are, what it is called, the first release that has it, and the program that starts the
    chip, which an ESP32 looks for 4 KB in. The rest is the same on both. */
 const CHIPS = {
-  'ESP32-C3': {file: 'panda-state-', needs: '1.6.0', start: {name: 'bootloader.bin', at: 0x0, integrity: 'sha256-QcPlfplC3pj93/GooKLnK8crJcNuNU57gTDRFmYtZFE='}},
-  'ESP32': {file: 'panda-esp32-', needs: '1.7.0', start: {name: 'bootloader-esp32.bin', at: 0x1000, integrity: 'sha256-PSNKdHH2ewE2htq9Te58H6kVyZKEY2FqlLySl6zxq/g='}},
+  'ESP32-C3': {from: RELEASES, list: 'SHA256SUMS.txt', file: 'panda-state-', needs: '1.6.0', start: {name: 'bootloader.bin', at: 0x0, integrity: 'sha256-QcPlfplC3pj93/GooKLnK8crJcNuNU57gTDRFmYtZFE='}},
+  'ESP32': {from: 'install/', list: 'esp32.txt', file: 'panda-esp32-', needs: '1.7.0', start: {name: 'bootloader-esp32.bin', at: 0x1000, integrity: 'sha256-PSNKdHH2ewE2htq9Te58H6kVyZKEY2FqlLySl6zxq/g='}},
 };
 let chip = 'ESP32-C3';
 /* The makers of the USB chips on these boards: Espressif, WCH, Silicon Labs, FTDI, Prolific. Anything else in the list is not a board. */
@@ -113,13 +113,13 @@ function start(note = '') {
   release();
   show({
     step: 1, leds: 'idle', title: 'Install Panda State',
-    sub: 'For a blank ESP32 or ESP32-C3 board with a light strip, or a bar that has been wiped.',
+    sub: 'For an ESP32 or ESP32-C3 board with a light strip, or a bar that has been wiped.',
     body: '<div class="list">'
       + item(icon('chip'), 'An ESP32 or ESP32-C3 board', 'With at least 4 MB of flash')
       + item(icon('usb'), 'A USB cable that carries data', 'Some only charge')
       + item(canSerial ? icon('ok', 'good') : icon('no', 'bad'), 'Chrome or Edge on a computer', canSerial ? 'This browser works' : 'This browser cannot reach a USB board. Open this page in one of those.')
       + '</div>'
-      + `<div class="box warn">${icon('mind')}<span class="sn"><em>HAVE A WORKING PANDA BAR?</em><b>Don\u2019t use this page</b><span>It erases everything, the stock firmware too. <a href="${README}">Install from the bar\u2019s own page</a> and the stock firmware stays on it.</span></span></div>`,
+      + `<div class="box warn">${icon('mind')}<span class="sn"><em>HAVE A WORKING PANDA BAR?</em><b>Don\u2019t use this page</b><span>It erases everything, the stock firmware too. <a href="${README}">Install from the bar\u2019s own page</a> and the stock firmware stays on it.</span></span></div>`,
     note,
     next: ['Connect the board', connect],
   });
@@ -155,10 +155,10 @@ async function get(url, what, integrity) {
 }
 /* Which release is the newest: the checksum list names its file. */
 async function findVersion() {
-  const text = new TextDecoder().decode(await get(RELEASES + 'SHA256SUMS.txt', 'the release list'));
-  const {file, needs} = CHIPS[chip], find = name => new RegExp(`^([0-9a-f]{64}) [ *]${name}(\\d+\\.\\d+\\.\\d+)\\.bin\\s*$`, 'm').exec(text), m = find(file);
-  if (!m && !find(CHIPS['ESP32-C3'].file)) throw new Trouble('The release list could not be read. Try again in a few minutes.');
-  if (!m || m[2].localeCompare(needs, 'en', {numeric: true}) < 0) throw new Trouble(`This board needs Panda State ${needs}, which is not out yet. Try again in a few minutes.`);
+  const {from, list, file, needs} = CHIPS[chip], text = new TextDecoder().decode(await get(from + list, 'the release list'));
+  const m = new RegExp(`^([0-9a-f]{64}) [ *]${file}(\\d+\\.\\d+\\.\\d+)\\.bin\\s*$`, 'm').exec(text);
+  if (!m) throw new Trouble('The release list could not be read. Try again in a few minutes.');
+  if (m[2].localeCompare(needs, 'en', {numeric: true}) < 0) throw new Trouble(`This board needs Panda State ${needs}, which is not out yet. Try again in a few minutes.`);
   [, sums, version] = m;
   $('ver').textContent = version;
   $('ver').hidden = false;
@@ -167,7 +167,7 @@ async function getFiles() {
   await findVersion();
   const small = [CHIPS[chip].start, ...PLACES];
   const [app, ...parts] = await Promise.all([
-    get(`${RELEASES}${CHIPS[chip].file}${version}.bin`, 'Panda State'),
+    get(`${CHIPS[chip].from}${CHIPS[chip].file}${version}.bin`, 'Panda State'),
     ...small.map(p => get('install/' + p.name, 'the start-up files', p.integrity)),
   ]);
   if (hex(await crypto.subtle.digest('SHA-256', app)) !== sums) throw new Trouble('The download did not match the release\u2019s checksum, so it was not used. Try again in a few minutes.');

@@ -82,20 +82,27 @@
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
+#ifndef UPDATE_API   // other places only in test builds
+#define UPDATE_API "https://api.github.com/repos/" UPDATE_REPO "/releases/latest"
+#define UPDATE_RAW "https://raw.githubusercontent.com/" UPDATE_REPO "/"
+#endif
 
 /* The chip an image is for (1.7). The source is one, but the chips have different processors, so each takes an image of its
    own: the ESP32-C3's is the one for every board BIQU makes and for an owner's own C3 board, the classic ESP32's is for
    ready-made strip controllers and an owner's own board. The C3's keeps the tag and the file name it has always had, because
-   every bar in use looks for them; another chip's file must not begin the same way, or those bars would fetch it. */
+   every bar in use looks for them; another chip's file must not begin the same way, or those bars would fetch it. Nor is that
+   file on the release page, where people look for a bar's: it is kept beside the install page, which knows which chip it has. */
 #if CONFIG_IDF_TARGET_ESP32C3
 #define CHIP_NAME "ESP32-C3"
 #define IMAGE_FOR "all"
 #define RELEASE_FILE "panda-state-"
+#define FILE_IS "the file from the release whose name begins with " RELEASE_FILE
 static const uint16_t CHIP_ID = 5;   // in every image's header, as the chip's own start-up code checks it
 #elif CONFIG_IDF_TARGET_ESP32
 #define CHIP_NAME "ESP32"
 #define IMAGE_FOR "esp32"
 #define RELEASE_FILE "panda-esp32-"
+#define FILE_IS "Check for updates, or the install page: imsammyttv.github.io/Panda-State"
 static const uint16_t CHIP_ID = 0;
 #else
 #error "Panda State has no pins, tag or file name for this chip yet"
@@ -1097,6 +1104,7 @@ static const char *applyConfig(JsonVariantConst doc) {
    and kinds of error are new to it. "pieces" in the rest says the other two
    belong with it: a "cfgb" without it was written by an older build, and is
    the whole of the settings. */
+static bool segSaveOk = true;   // the segments' own piece: where there is no room for them, the rest is still saved
 static bool cfgSaveOk = true;
 static String cfgSaved, cfgSavedStates, cfgSavedKinds, cfgSavedSegments;  // what the store holds, so an unchanged piece writes nothing
 
@@ -1187,7 +1195,7 @@ static void saveConfigNow() {
   }
   /* The segments (1.7) can be as long as all the rest: last, so where they do not fit it is they that are missing, and apart, so
      a change of brightness does not need room for them. */
-  ok = savePiece("cfgp", parts, cfgSavedSegments) && ok;
+  segSaveOk = savePiece("cfgp", parts, cfgSavedSegments);
   cfgSaveOk = ok;
 }
 static void saveConfig() {
@@ -4124,7 +4132,7 @@ static void handleStatus() {
       doc["nvs"]["free"] = st.free_entries;
       doc["nvs"]["total"] = st.total_entries;
     }
-    doc["nvs"]["lastSaveOk"] = cfgSaveOk;
+    doc["nvs"]["lastSaveOk"] = cfgSaveOk && segSaveOk;
   }
   doc["heap"] = ESP.getFreeHeap();
   /* The largest single piece: a TLS session needs one big block, so this, not the total, says whether HTTPS will start. */
@@ -4367,7 +4375,7 @@ static void handleConfig() {
   if (error) { applyConfig(before.as<JsonVariantConst>()); logLine("  refused: %s", error); return sendResult(false, error); }
   saveConfig();
   // Say so when the store refused it: the change works now but would be gone after a restart.
-  if (!cfgSaveOk) { logLine("  not saved: the settings store is full"); return sendResult(false, "Changed, but the bar could not save it: it will be lost on a restart"); }
+  if (!cfgSaveOk || (!segSaveOk && !doc["segments"].isNull())) { logLine("  not saved: the settings store is full"); return sendResult(false, "Changed, but the bar could not save it: it will be lost on a restart"); }
   groupChanged(doc.as<JsonVariantConst>());
   sendResult(true);
 }
@@ -5938,10 +5946,10 @@ static void handleUpdateDone() {
   if (!ok && uploadNoApp) {
     uploadNoApp = false;
     logLine("Firmware upload refused: not firmware that can be installed here");
-    return sendResult(false, "That file is not firmware this bar can start. Use the file from the release whose name begins with " RELEASE_FILE);
+    return sendResult(false, "That file is not firmware this bar can start. Use " FILE_IS);
   }
   if (!ok && uploadChip >= 0) {
-    const String why = String("That file is for ") + (strncmp(chipNamed(uploadChip), "ESP", 3) ? "" : "an ") + chipNamed(uploadChip) + ", and this is an " CHIP_NAME ". Use the file from the release whose name begins with " RELEASE_FILE ". Nothing was written.";
+    const String why = String("That file is for ") + (strncmp(chipNamed(uploadChip), "ESP", 3) ? "" : "an ") + chipNamed(uploadChip) + ", and this is an " CHIP_NAME ". Nothing was written. Use " FILE_IS;
     logLine("Firmware upload refused: made for chip %d", uploadChip);
     uploadChip = -1;
     return sendResult(false, why.c_str());
@@ -6248,7 +6256,7 @@ static bool updCheck() {
   updPhase = UPD_CHECKING;
   Fetch f;
   f.http10 = true;   // the answer is parsed as it arrives, below, which a chunked one would garble
-  const int code = f.begin("https://api.github.com/repos/" UPDATE_REPO "/releases/latest");
+  const int code = f.begin(UPDATE_API);
   if (code != 200) { updMessage = code == 404 ? String("No release published yet") : f.error(code); updPhase = UPD_FAILED; return false; }
   JsonDocument filter;
   filter["tag_name"] = true;
@@ -6267,6 +6275,12 @@ static bool updCheck() {
     if (name.startsWith(RELEASE_FILE) && name.endsWith(".bin")) { updAssetName = name; updAssetUrl = a["browser_download_url"] | ""; }
     if (name == "SHA256SUMS.txt") updSumsUrl = a["browser_download_url"] | "";
   }
+#if CONFIG_IDF_TARGET_ESP32
+  /* From beside the install page, as it was at that release. */
+  updAssetName = String(RELEASE_FILE) + (updLatest + (updLatest[0] == 'v')) + ".bin";
+  updAssetUrl = String(UPDATE_RAW) + updLatest + "/docs/install/" + updAssetName;
+  updSumsUrl = String(UPDATE_RAW) + updLatest + "/docs/install/esp32.txt";
+#endif
   updCheckedAt = millis();
   if (!versionNewer(updLatest, FW_VERSION)) { updMessage = ""; updPhase = UPD_CURRENT; return true; }
   if (!updAssetUrl.length() || !updSumsUrl.length()) { updMessage = String("Release ") + updLatest + " has no firmware file or checksum list"; updPhase = UPD_FAILED; return false; }
@@ -8386,7 +8400,7 @@ static void handleLog() {
   }
   {
     nvs_stats_t st;
-    if (nvs_get_stats(NULL, &st) == ESP_OK) out += String("Settings store: ") + st.used_entries + " of " + st.total_entries + " entries used, " + st.free_entries + " free; last save " + (cfgSaveOk ? "ok" : "failed") + "\n";
+    if (nvs_get_stats(NULL, &st) == ESP_OK) out += String("Settings store: ") + st.used_entries + " of " + st.total_entries + " entries used, " + st.free_entries + " free; last save " + (cfgSaveOk && segSaveOk ? "ok" : "failed") + "\n";
   }
   {
     /* What fills the store, by namespace: each key's name and size, never its value. A string or blob takes one entry

@@ -108,8 +108,8 @@ addressable LEDs: WS2812, WS2813, WS2815, WS2811, SK6812, WS2814 or COB, at 5V, 
 or 24V, with or without white LEDs (which stay off for now). For a 5V WS2811 or COB strip,
 choose WS2812.
 
-1. **A blank board:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*.
-   **A board that already runs WLED or similar** needs no cable: upload the file on its own update page, `panda-state` for an ESP32-C3 or `panda-esp32` for a classic ESP32. In WLED, tick *Ignore firmware validation* first if your version shows it.
+1. **A blank board, or a classic ESP32 whatever is on it:** plug it into a computer, open the [install page](https://imsammyttv.github.io/Panda-State/) in Chrome or Edge, and press *Connect the board*. It erases what was there.
+   **An ESP32-C3 that already runs WLED or similar** needs no cable: upload the `panda-state` file on its own update page. In WLED, tick *Ignore firmware validation* first if your version shows it.
 2. Join the Wi-Fi network `PandaState-Setup` (password `pandastate`) and open `http://192.168.4.1/`.
 3. Choose *My own board*, then the pin the strip's data wire goes to, the strip type and how many LEDs it has. If the board switches the strip's power through a relay, set that pin too.
 
@@ -145,9 +145,9 @@ those bars. Or download the `panda-state` file and install it with
 <summary><b>📸 Page tour</b></summary>
 <br>
 
-The bar's lights come first, live, with its brightness and what it follows under them, then four tiles for the printer, Wi-Fi, firmware and Home Assistant. Every section below folds away, and a closed one still says how things are.
+The bar's lights come first, live, with its brightness and what it follows under them, then tiles for the printer, Wi-Fi and firmware. Every section below folds away, and a closed one still says how things are.
 
-**Simple or Advanced.** Simple shows what most people need, and anything you have switched on. Advanced shows every setting. A small *i* explains the settings that need it.
+**Simple or Advanced.** Simple is the essentials. Advanced shows every section and setting. A small *i* explains the settings that need it.
 
 **What each state looks like.** Start from a ready-made look, then change any state: its colours, effect, speed, brightness and how long it is shown. Switch one off and the bar skips it. Once you scroll down, a slim copy of the bar stays at the top, so you see every change as you make it.
 
@@ -155,9 +155,9 @@ The bar's lights come first, live, with its brightness and what it follows under
 
 **Kinds of error** (Bambu Lab). Give a problem on the build plate, a filament or AMS problem, or a fault in the printer itself a look of its own. Any other error uses the Error look. Klipper only says when the printer itself has a fault.
 
-<p align="center"><img src="docs/errors.png" alt="The Error state opened, with three kinds of error and a look for each" width="100%"></p>
+<p align="center"><img src="docs/errors.webp" alt="The Error state opened, with three kinds of error and a look for each" width="100%"></p>
 
-**Firmware.** Look for a new release once a day and, if you like, install it by itself at a time you choose. Both firmware slots, the board, and *Save a report* for when something goes wrong.
+**Firmware.** Look for a new release once a day and, if you like, install it by itself at a time you choose. There is *Save a report* for when something goes wrong, and *Advanced* adds both firmware slots, the board and installing a file.
 
 <p align="center"><img src="docs/firmware.png" alt="The Firmware section: up to date, both firmware slots, installing by itself and when, the board, installing a file, and a report" width="100%"></p>
 

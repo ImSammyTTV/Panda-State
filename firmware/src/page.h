@@ -201,9 +201,9 @@ main{position:relative;padding:30px 20px 60px}
 #now .bar i{height:40px;border-radius:5px;background:var(--off);color:transparent;box-shadow:0 0 14px -2px currentColor}
 /* The panel under the bar: how bright it is and, where there is a choice, what it follows. */
 .ctl{display:flex;flex-direction:column;gap:6px;margin-top:20px;padding:6px;border-radius:24px;background:var(--card);border:1px solid var(--line)}
-/* Brightness: the row is the slider. The range input lies over all of it, unseen, and does the work; .brif is how far it is up, with a handle at its end. The input's thumb is next to nothing wide, so where it is pressed is where the fill ends. */
+/* Brightness: the row is the slider. The range input lies over all of it, unseen, and does the work; .brif is how far it is up. The input's thumb is next to nothing wide, so where it is pressed is where the fill ends. */
 #brirow{--v:0;position:relative;display:flex;align-items:center;gap:14px;height:58px;padding:0 18px 0 15px;border-radius:18px;background:rgba(var(--ink),.045);overflow:hidden;touch-action:pan-y}#brirow:focus-within:has(input:focus-visible){outline:2px solid var(--ct);outline-offset:2px}
-.brif{position:absolute;inset:0 auto 0 0;width:calc(100%*var(--v));background:linear-gradient(90deg,color-mix(in srgb,var(--ct) 9%,transparent),color-mix(in srgb,var(--ct) 30%,transparent));transition:background .4s}.brif::after{content:"";position:absolute;right:0;top:0;bottom:0;width:2px;background:var(--ct);opacity:.75;transition:width .15s,opacity .15s}#brirow:hover .brif::after{width:3px;opacity:1}
+.brif{position:absolute;inset:0 auto 0 0;width:calc(100%*var(--v));background:linear-gradient(90deg,color-mix(in srgb,var(--ct) 9%,transparent),color-mix(in srgb,var(--ct) 30%,transparent));transition:background .4s}
 #brirow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none}@media(pointer:coarse){#brirow #bri{pointer-events:none}}#bri::-webkit-slider-thumb{-webkit-appearance:none;width:2px;height:62px}#bri::-moz-range-thumb{width:2px;height:62px;border:0}
 #brirow>svg{position:relative;width:20px;height:20px;flex:none;fill:none;stroke:var(--ct);stroke-width:1.9;stroke-linecap:round;pointer-events:none}#brirow label{position:relative;flex:1;font-size:15px;font-weight:600;color:var(--text);pointer-events:none}#briv{position:relative;font-size:15px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;pointer-events:none}
 /* What the bar follows: two halves, the one in use lit in the bar's own colour. */
@@ -336,7 +336,7 @@ body.pinned main{padding-top:68px}body.pinned .pin button{display:none}
 .nmb{min-height:58px;gap:14px}.sq{display:block;flex:none;width:42px;height:42px;border-radius:12px}.nm b{font-size:16px}
 .str.off .sq{opacity:.35}
 .exp{width:16px;border:0}.exp::before,.str.open .exp::before{transform:rotate(-45deg)}
-body.instate #presets,body.instate .lkhead,body.instate .str:not(.open){display:none}
+body.instate #presets,body.instate #fold-looks>.lkhead,body.instate .str:not(.open){display:none}
 body.instate .str.open{border:0;background:none}
 body.instate .str.open .strh{flex-wrap:wrap;padding:0;gap:16px}
 body.instate .str.open .nmb{order:-1;flex-basis:100%;pointer-events:none}
@@ -584,6 +584,7 @@ body.insu{overflow:hidden}
 .setrows .seg,.viewrow .seg{flex:none;gap:3px;padding:3px;border-radius:13px;background:var(--bg)}.setrows .seg button,.viewrow .seg button{height:34px;padding:0 15px;border-radius:10px;font-size:13.5px}
 /* Simple leaves out what is marked "adv", but never something in use or in need of a look ("keep"): see KEEPS. */
 :root:not([data-view=adv]) .adv:not(.keep){display:none!important}:root[data-view=adv] .advmore{display:none}
+:root:not([data-view=adv]) .stat.three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:820px){:root:not([data-view=adv]) .stat.three{grid-template-columns:repeat(2,minmax(0,1fr))}:root:not([data-view=adv]) .stat.three .st:nth-child(3){grid-column:1/-1}}
 .viewrow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 4px 0}.viewrow b{font-size:20px;font-weight:650;letter-spacing:-.01em}.viewrow .seg{background:var(--card)}
 .advmore{display:block;margin:16px 0 0;height:34px;padding:0 14px;border-radius:12px;background:none;border:1px solid var(--line);color:var(--t2);font-size:13px;font-weight:600}.advmore[hidden]{display:none}main>details.card>.msg:empty{display:none}.advmore:hover{color:var(--text)}
 :root:not([data-view=adv]) #grleavebox{border-top:0}:root:not([data-view=adv]) #grsharebox:has(>#grleavebox[hidden]){display:none}
@@ -630,16 +631,16 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   </div></div>
 </section>
 
-<nav class="stat" aria-label="How things are">
+<nav class="stat three" aria-label="How things are">
   <button class="st" data-go="fold-printer"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 7.5h10M12 7.5v4.5M10.5 12h3M7 17h10"/></svg>Printer</span><span class="v" id="st-pr"></span><span class="s" id="st-prs"></span></button>
   <button class="st" data-go="fold-wifi"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><path d="M12 19.5h.01" stroke-width="2.6"/></svg>Wi-Fi</span><span class="v" id="st-wifi"></span><span class="s" id="st-wifis"></span></button>
   <button class="st" data-go="fold-fw"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg>Firmware</span><span class="v" id="st-fw"></span><span class="s" id="st-fws"></span></button>
-  <button class="st" data-go="fold-ha"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
+  <button class="st adv" data-go="fold-ha"><span class="l"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>Home Assistant</span><span class="v" id="st-ha"></span><span class="s" id="st-has"></span></button>
 </nav>
 <div class="viewrow"><b>Settings</b><span class="seg" id="viewseg" role="radiogroup" aria-label="How many settings to show"><button type="button" role="radio" data-view="simple">Simple</button><button type="button" role="radio" data-view="adv">Advanced</button></span></div>
 <nav class="setlist" aria-label="Settings">
-  <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
-  <h2>The bar</h2><div class="grp"><button data-sub="fold-name"><span>Name</span><span class="v" id="sl-name"></span></button><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-music" id="sl-musicb"><span>Music</span><span class="v" id="sl-music"></span></button><button data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
+  <h2>Connections</h2><div class="grp"><button data-sub="fold-printer"><span>Printer</span><span class="v" id="sl-pr"></span></button><button data-sub="fold-wifi"><span>Wi-Fi</span><span class="v" id="sl-wifi"></span></button><button class="adv" data-sub="fold-ha"><span>Home Assistant</span><span class="v" id="sl-ha"></span></button><button class="adv" data-sub="fold-group"><span>Other bars</span><span class="v" id="sl-group"></span></button></div>
+  <h2>The bar</h2><div class="grp"><button data-sub="fold-sched"><span>Schedule</span><span class="v" id="sl-sched"></span></button><button data-sub="fold-music" id="sl-musicb"><span>Music</span><span class="v" id="sl-music"></span></button><button class="adv" data-sub="fold-name"><span>Name</span><span class="v" id="sl-name"></span></button><button class="adv" data-sub="fold-led"><span>LED options</span><span class="v" id="sl-led"></span></button></div>
   <h2>Firmware</h2><div class="grp"><button data-sub="fold-fw"><span>Firmware and board</span><span class="v" id="sl-fw"></span></button></div>
 </nav>
 
@@ -669,7 +670,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 stack"><span class="nm"><b>Colours</b></span><select id="mcols" aria-label="Colours"><option value="meter">Blue to red, like a meter</option><option value="across">A colour for each bar</option><option value="cycle">Slowly changing</option><option value="own">Your own colours</option></select></div>
     <div class="srow2" id="mownrow"><span class="nm"><b>Your colours</b></span><span class="mown"><label class="mcf"><input type="color" id="mc1" aria-label="First music colour"><i></i><span class="hx"></span></label><label class="mcf"><input type="color" id="mc2" aria-label="Second music colour"><i></i><span class="hx"></span></label></span></div>
     <div class="srow2 adv" id="mtrow3"><span class="nm"><b>This bar follows</b></span><select id="mpart" aria-label="This bar follows"><option value="auto">Its share</option><option value="whole">The whole sound</option><option value="bass">Bass</option><option value="mids">Mids</option><option value="highs">Highs</option></select></div>
-    <div class="srow2"><span class="nm"><b>Listening</b><span class="ds" id="mtsub"></span></span><span class="mlv"><span class="mlvt"><i id="mlvbar"></i></span><span id="mic"></span></span></div>
+    <div class="srow2 adv" id="microw"><span class="nm"><b>Listening</b><span class="ds" id="mtsub"></span></span><span class="mlv"><span class="mlvt"><i id="mlvbar"></i></span><span id="mic"></span></span></div>
     <label class="srow2" id="idlerow"><span class="nm"><b>Music between prints</b></span><span class="swt"><input type="checkbox" id="musicidle" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="musicmsg"></div>
@@ -691,7 +692,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   </div>
 </details>
 
-<details class="card" id="fold-name">
+<details class="card adv" id="fold-name">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.2-10.2a2.1 2.1 0 0 0-4-4L4.5 15.5z"/><path d="M13.5 6.5l4 4"/></svg></span><span class="tt"><h2>Name</h2><span class="sum" id="namesum"></span></span><i class="chev"></i></summary>
   <div class="sub">Your own name for this bar: at the top of its page, in the browser tab, in the list of bars and in Home Assistant. Spaces, capitals and emoji are all fine.</div>
   <div class="klist prsw setrows">
@@ -709,12 +710,12 @@ main{transition:opacity .25s}body.wait main{opacity:0}
     <div class="srow2 dep"><span class="nm"><b>Brightness meanwhile</b></span><span class="unit"><input id="schlvl" type="text" inputmode="numeric" aria-label="Brightness meanwhile, in percent"><span>%</span></span></div>
     <div class="srow2 stack"><span class="nm"><b>Time zone</b><span class="ds" id="clock"></span></span><select id="zone" aria-label="Time zone"></select></div>
     <div class="srow2 adv" id="tuprow"><span class="nm"><b>When Idle or Offline's time is up</b></span><span class="unit"><input id="tuplvl" type="text" inputmode="numeric" aria-label="Brightness when Idle or Offline's time is up, in percent"><span>%</span></span></div>
-    <label class="srow2"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds tipped" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
+    <label class="srow2 adv" id="lightrow"><span class="nm"><b>Dark when the printer's light is off</b><span class="ds tipped" id="lightds">The bar goes dark while the printer's chamber light is off, and comes back when it is on. Errors still show. Bambu Lab printers only.</span></span><span class="swt"><input type="checkbox" id="lighton" role="switch"><i></i></span></label>
   </div>
   <div class="msg" id="schmsg"></div>
 </details>
 
-<details class="card" id="fold-led">
+<details class="card adv" id="fold-led">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5"/><path d="M7 12h.01M10.3 12h.01M13.6 12h.01M17 12h.01" stroke-width="2.6"/></svg></span><span class="tt"><h2>LED options</h2><span class="sum" id="ledsum"></span></span><i class="chev"></i></summary>
   <div class="sub">How the LEDs are wired. Change these only if something looks wrong.</div>
   <div class="klist prsw setrows">
@@ -762,13 +763,13 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="lkhead"><b>After a print</b></div>
   <div class="klist prsw setrows" id="coolrows">
     <label class="srow2"><span class="nm"><b>Show Cooling after a print</b></span><span class="swt"><input type="checkbox" id="coolon" role="switch"><i></i></span></label>
-    <div class="srow2 dep"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
-    <div class="srow2 dep"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
+    <div class="srow2 dep adv"><span class="nm"><b>Cool for at least</b></span><span class="unit"><input id="cmin" type="text" inputmode="numeric" aria-label="Cool for at least, in minutes"><em>minutes</em></span></div>
+    <div class="srow2 dep adv"><span class="nm"><b>And until the bed is at</b></span><span class="unit"><input id="cbed" type="text" inputmode="numeric" aria-label="And until the bed is at, in degrees"><em>&deg;C</em></span></div>
     <label class="srow2 adv" id="pauserow"><span class="nm"><b>Error when the printer pauses for a problem</b></span><span class="swt"><input type="checkbox" id="pauseerr" role="switch"><i></i></span></label><label class="srow2 adv" id="doorrow"><span class="nm"><b>Back to idle when the door opens</b></span><span class="swt"><input type="checkbox" id="doorend" role="switch"><i></i></span></label></div>
   <div class="msg" id="prmsg"></div>
 </details>
 
-<details class="card" id="fold-group">
+<details class="card adv" id="fold-group">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="tt"><h2>Other bars</h2><span class="sum" id="grsum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="8" height="5" rx="1.5"/><rect x="13.5" y="14" width="8" height="5" rx="1.5"/><path d="M6.5 10v3.5a2 2 0 0 0 2 2h5M17.5 14v-3.5a2 2 0 0 0-2-2h-5"/></svg></span><span class="nm"><b id="grtitle"></b><span class="ds" id="grsub"></span></span></div>
   <div class="klist prsw" id="grmembers"></div>
@@ -786,7 +787,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   </div>
   <div class="msg" id="grmsg"></div>
 </details>
-<details class="card" id="fold-ha">
+<details class="card adv" id="fold-ha">
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="tt"><h2>Home Assistant</h2><span class="sum" id="hasum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nm"><b id="hatitle"></b><span class="ds" id="hasub"></span></span><label class="swt"><input type="checkbox" id="haon" role="switch" aria-label="Home Assistant"><i></i></label></div>
   <div class="klist prsw adv" id="ctrlbox"><label class="srow2"><span class="nm"><b>Let other apps set the state</b><span class="ds tipped" id="ctrlsub">A dashboard or an automation sending the bar what to show. Off, the bar turns them away and follows the printer itself.</span></span><span class="swt"><input type="checkbox" id="ctrlon" role="switch"><i></i></span></label></div>
@@ -843,7 +844,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw setrows">
     <div class="srow2"><span class="nm"><b>Turn it on</b></span><select aria-label="Hotspot" id="apmode"><option value="fallback">When Wi-Fi fails</option><option value="always">Always on</option></select></div>
     <div class="srow2 stack"><span class="nm"><b>Name</b></span><input aria-label="Hotspot name" id="apssid" type="text" autocomplete="off"></div>
-    <div class="srow2 stack"><span class="nm"><b>New password</b></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="8+ characters, or leave empty" autocomplete="new-password"><button id="apsave">Save</button></span></div>
+    <div class="srow2 stack"><span class="nm"><b>New password</b></span><span class="inb"><input aria-label="Hotspot password" id="appass" type="password" placeholder="Empty keeps the saved one" autocomplete="new-password"><button id="apsave">Save</button></span></div>
   </div>
   <div class="msg" id="apmsg"></div>
   </div>
@@ -885,7 +886,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="klist prsw fwact">
     <div class="srow2 adv" id="slotrow"><span class="nm"><b>The firmware in the other slot</b></span><span class="btns"><button id="backup" title="Saves a copy of the stock firmware to this device. Keep it: an update later writes over where it is kept, and Install file puts it back.">Dump stock firmware</button><button id="other">Switch to the stock firmware</button></span></div>
     <div class="srow2"><span class="nm"><b>Report</b></span><span class="btns"><button id="report" title="Downloads a report of what the bar is doing and what has gone wrong lately. It holds no Wi-Fi name or password, access code, serial number or Home Assistant login.">Save a report</button></span></div>
-    <div class="srow2"><span class="nm"><b>First set-up</b></span><span class="btns"><button id="suagain">Run it again</button></span></div>
+    <div class="srow2 adv"><span class="nm"><b>First set-up</b></span><span class="btns"><button id="suagain">Run it again</button></span></div>
     <div class="srow2"><span class="nm"><b>Restart</b></span><span class="btns"><button id="reboot">Restart</button></span></div>
     <div class="srow2"><span class="nm"><b>Reset settings</b></span><span class="btns"><button class="warnb" id="factory">Reset settings</button></span></div>
   </div>
@@ -2236,7 +2237,7 @@ const INFO={sensseg:'How little sound it takes to fill the bar. Auto follows how
   prfollow:'If your router gives the printer a new address, the bar finds it by its serial number and moves with it. Only once the old address has stopped answering.',pauseerr:'Bambu Lab only. A pause you press yourself stays Paused.',
   mirror:'Show another linked bar\u2019s lights, LED for LED, instead of this one\u2019s own.',addbar:'The bar you add takes this bar\u2019s looks. From then on, a change on one reaches them all.',
   ctrlon:()=>$('ctrlsub').textContent,haprefix:'The topic Home Assistant looks for new devices under. Change it only if yours uses another.',
-  fixon:'The bar always uses the address below. It is tried first: if the page can\u2019t open the bar there, it goes back to the router\u2019s.',pagepw:'Your browser asks for it, with any user name. Not asked on the bar\u2019s own hotspot, so that is the way back in if you forget it. Linked bars need the same one.',
+  fixon:'The bar always uses the address below: pick one your router does not give to anything else. It is tried first: if the page can\u2019t open the bar there, it goes back to the router\u2019s.',pagepw:'Your browser asks for it, with any user name. Not asked on the bar\u2019s own hotspot, so that is the way back in if you forget it. Linked bars need the same one.',
   counton:'Sends a number made up for this bar, the version, the board, the kind of printer, which features are on, why it last restarted and what crashed, if anything did. It helps find and fix crashes, and test new releases on boards and printers like yours.',
   ownstrip:'The chip the LEDs on your strip have. It is on the reel or in the shop\u2019s description. It decides the colour order, and whether there is a white channel.',ownpower:'For a controller that switches the strip\u2019s power itself: the pin its guide calls the relay. Most have none.',
   slotrow:'The bar keeps two firmwares, and runs one. Restart into the other here, or save a copy of it to this device.',factory:'Clears looks, add-ons, pairing and Wi-Fi, then starts again.'};
@@ -2267,16 +2268,19 @@ for(const id in INFO){const e=$(id),b=id==='addbar'?e:(id==='segbox'?e.querySele
 /* A state's own options, made afresh with its row. */
 function infoLook(row,fx){for(const e of row.querySelectorAll('.fl,.cfd>b,.lrow>span')){const n=e.querySelector('.c2l')?'Second colour':e.textContent.trim();if(n==='Effect')infoAdd(e,()=>cap(fx.value==='newyear'?'New Year':fx.value)+': '+lowFirst(FXINFO[fx.value]||'an effect this page does not know yet.'));else if(LOOKINFO[n])infoAdd(e,LOOKINFO[n]);}
   const h=row.querySelector('.kinds .lkhead b');if(h)infoAdd(h,'Bambu Lab printers say what went wrong, so each kind can have its own look. One without uses the look above.\nBuild plate: spaghetti, something left on it, a bad first layer.\nFilament or AMS: ran out, tangled, or stuck.\nThe printer itself: a heater, fan or motor fault.');}
-/* Simple or advanced. Simple leaves out what carries "adv"; these say when one of them is shown all the same, because it is in use, is not as it comes, or needs a look. Each browser keeps its own choice, as it does the theme. */
-const KEEPS={mspeedrow:s=>s.config.music.speed!==50,mtrow3:s=>(s.config.musicPart||'auto')!=='auto',tuprow:s=>!!s.config.schedule.timeUp,orderrow:s=>ledPlug||s.config.order!==(s.board==='rgb'?'RGB':'GRB'),ledrow:s=>ledPlug||!!s.config.ledOverride,segbox:s=>!!(s.config.segments||[]).length,
+/* Simple or advanced. Simple is the essentials: it leaves out what carries "adv", a setting or a whole section. These say when one of them is shown all the same, because it is in use, is not as it comes, or needs a look. Each browser keeps its own choice, as it does the theme. */
+const KEEPS={'fold-led':s=>s.board==='status'||s.board==='lux'||s.board==='creator'&&s.config.stripLength===25&&!s.config.ledOverride,'fold-ha':s=>!!s.homeAssistant.on,'fold-group':s=>!!(s.group&&s.group.members&&s.group.members.length),lightrow:s=>!!s.config.schedule.light,microw:()=>!$('mtsub').hidden,
+  mspeedrow:s=>s.config.music.speed!==50,mtrow3:s=>(s.config.musicPart||'auto')!=='auto',tuprow:s=>!!s.config.schedule.timeUp,orderrow:s=>ledPlug||s.config.order!==(s.board==='rgb'?'RGB':'GRB'),ledrow:s=>ledPlug||!!s.config.ledOverride,segbox:s=>!!(s.config.segments||[]).length,
   followrow:s=>s.config.followPrinter===false,pauserow:s=>!!s.config.pauseError,doorrow:s=>!!s.config.doorEndsFinish,
   mirbox:s=>!!(s.group&&s.group.mirror),grsharebox:()=>!$('grleavebox').hidden,ctrlbox:s=>s.config.controllers===false,haprow:s=>!!s.homeAssistant.prefix&&s.homeAssistant.prefix!=='homeassistant',
   hostbox:()=>!$('clashrow').hidden,fixbox:()=>$('fixon').checked,apbox:s=>!!s.ap.always,pwbox:()=>!$('pwoff').hidden,boardbox:s=>!s.board,slotrow:s=>!!(s.otherSlot&&s.otherSlot.project&&!s.otherSlot.ours)};
 const isAdv=()=>document.documentElement.dataset.view==='adv',leftOut=card=>[...card.querySelectorAll('.adv:not(.keep)')].filter(e=>!e.closest('[hidden]'));
 function viewPaint(){for(const b of $('viewseg').children)b.setAttribute('aria-checked',(b.dataset.view==='adv')===isAdv());}
 /* Once shown it stays until the view is changed: a row must not go away while it is being set back to what it was. */
-function viewKeep(s){for(const id in KEEPS)if(KEEPS[id](s))$(id).classList.add('keep');for(const b of document.querySelectorAll('.advmore'))b.hidden=!leftOut(b.parentElement).length;}
-function setView(adv){if(adv)document.documentElement.dataset.view='adv';else delete document.documentElement.dataset.view;try{if(adv)localStorage.setItem('view','adv');else localStorage.removeItem('view');}catch(e){}for(const id in KEEPS)$(id).classList.remove('keep');viewPaint();if(last)viewKeep(last);}
+/* A whole section takes its line in the phone's list and its tile with it. */
+const keepOn=id=>{for(const e of [$(id),...document.querySelectorAll('.setlist [data-sub="'+id+'"],.stat [data-go="'+id+'"]')])e.classList.add('keep');document.querySelector('.stat').classList.toggle('three',!document.querySelector('.stat .adv.keep'));};
+function viewKeep(s){for(const id in KEEPS)if(KEEPS[id](s))keepOn(id);for(const b of document.querySelectorAll('.advmore'))b.hidden=!leftOut(b.parentElement).length;}
+function setView(adv){if(adv)document.documentElement.dataset.view='adv';else delete document.documentElement.dataset.view;try{if(adv)localStorage.setItem('view','adv');else localStorage.removeItem('view');}catch(e){}for(const e of document.querySelectorAll('.adv.keep'))e.classList.remove('keep');document.querySelector('.stat').classList.add('three');viewPaint();if(last)viewKeep(last);}
 for(const b of $('viewseg').children)b.onclick=()=>setView(b.dataset.view==='adv');
 /* At the foot of a section that has more: the way to it, without going back up. */
 for(const d of document.querySelectorAll('main>details.card'))if(d.querySelector('.adv')){const b=document.createElement('button');b.type='button';b.className='advmore';b.textContent='Show advanced settings';b.hidden=true;b.onclick=()=>{const out=leftOut(d);setView(true);if(!out.length)return;out[0].scrollIntoView({behavior:'smooth',block:'center'});const c=out.flatMap(e=>e.matches('button')?[e]:[...e.querySelectorAll('input:not([type=file]),select,button:not(.ib)')]).find(e=>e.offsetParent&&!e.disabled);if(c)c.focus({preventScroll:true});};d.appendChild(b);}
@@ -2403,7 +2407,8 @@ document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>showTab('settin
 /* The phone's list of Settings shows each section's own icon, taken from the section so the two never differ. */
 document.querySelectorAll('.setlist [data-sub]').forEach(b=>{const ic=document.querySelector('#'+b.dataset.sub+' summary .ic');if(ic)b.prepend(ic.cloneNode(true));});
 $('back').onclick=()=>showTab(document.body.classList.contains('instate')?'looks':'settings');
-function goTo(g){const t=$(g);if(!t)return;
+function goTo(g){const t=$(g);if(!t)return;if(t.classList.contains('adv'))keepOn(g);   // sent there: it is shown, whatever the view
+
   if(phone.matches){if(g==='now')showTab('bar');else if(g==='fold-looks')showTab('looks');else if(g==='fold-addons')showTab('addons');else showTab('settings',g);return;}
   if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth',block:'start'});}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>goTo(b.dataset.go)));
