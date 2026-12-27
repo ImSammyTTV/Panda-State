@@ -78,7 +78,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.1"
+#define FW_VERSION "1.7.2"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -1734,6 +1734,240 @@ static void prWait(uint32_t ms) {
   while (!prRestart && millis() - from < ms) vTaskDelay(pdMS_TO_TICKS(200));
 }
 
+/* What a Klipper printer has beyond the usual, which goes by names of its own: worked out from Moonraker's list of objects
+   when the link starts, every ten minutes, and after Klipper restarts. Touched by the printer task only. */
+struct KlHas {
+  char chamber[48]; uint8_t chamberRank;   // the object that gives the chamber's temperature, "" for none, and how sure its name is
+  char damp[48];                           // a humidity sensor named after a dryer or a filament box, "" for none
+  bool box, mmu;                           // Creality's filament system (CFS); a filament changer run by Happy Hare
+};
+static KlHas klHas = {};
+static uint32_t klListAt = 0, klSpoolAt = 0;   // when the list, and Spoolman, are next asked
+/* The spool Moonraker has as the active one in Spoolman. id 0: none. remain: percent left, -1 not known. */
+static struct { int id; uint32_t colour; char type[10]; int remain; } klSpool = {0, 0, "", -1};
+
+static void klNote(const char *name, KlHas &has) {
+  if (!strcmp(name, "box")) has.box = true;
+  if (!strcmp(name, "mmu")) has.mmu = true;
+  const char *own = strchr(name, ' ');
+  if (!own || strlen(name) >= sizeof has.chamber) return;
+  const size_t kind = own++ - name;
+  const auto is = [&](const char *k) { return strlen(k) == kind && !strncmp(name, k, kind); };
+  char low[sizeof has.chamber];   // section names keep the capitals their owner typed
+  size_t n = 0;
+  for (; own[n]; n++) low[n] = tolower((uint8_t)own[n]);
+  low[n] = 0;
+  const auto says = [&](const char *word) { return strstr(low, word) != nullptr; };
+  /* The K2 Plus has "heater_generic chamber_heater" and "temperature_sensor chamber_temp", the Snapmaker U1 "temperature_sensor cavity". */
+  uint8_t rank = is("temperature_sensor") ? 3 : is("heater_generic") ? 2 : is("temperature_fan") ? 1 : 0;
+  if (rank && (says("chamber") || says("cavity") || says("enclosure"))) {
+    if (!strcmp(low, "chamber") || !strcmp(low, "chamber_temp") || !strcmp(low, "cavity") || !strcmp(low, "enclosure")) rank += 3;
+    if (rank > has.chamberRank) { has.chamberRank = rank; strlcpy(has.chamber, name, sizeof has.chamber); }
+  }
+  /* Only one that is named for where filament is kept: the room's or the chamber's humidity says nothing about the filament. */
+  if (!has.damp[0] && (is("htu21d") || is("sht3x") || is("bme280") || is("aht10")) &&
+      (says("dry") || says("filament") || says("spool") || says("mmu") || says("ams") || says("box"))) strlcpy(has.damp, name, sizeof has.damp);
+}
+
+/* Moonraker's list of objects, read a character at a time: some printers have hundreds, too many to hold at once. */
+struct KlListScan {
+  KlHas has = {};
+  char name[64]; uint8_t length = 0; bool inString = false, escaped = false;
+  void feed(char c) {
+    if (!inString) { if (c == '"') { inString = true; length = 0; } return; }
+    if (escaped) escaped = false;
+    else if (c == '\\') { escaped = true; return; }
+    else if (c == '"') { inString = false; name[length] = 0; klNote(name, has); return; }
+    if (length < sizeof name - 1) name[length++] = c;
+  }
+};
+
+/* An object's name as an address takes it. */
+static String klEncode(const char *name) {
+  String out;
+  for (; *name; name++) {
+    const char c = *name;
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.') { out += c; continue; }
+    char hex[4]; snprintf(hex, sizeof hex, "%%%02X", (uint8_t)c); out += hex;
+  }
+  return out;
+}
+
+/* A percentage, which Creality writes as text and others as a number; -1 for "None", "-1" or anything that is not one. */
+static int klPercent(JsonVariantConst v) {
+  float n = -1;
+  if (v.is<float>()) n = v.as<float>();
+  else if (const char *text = v.as<const char *>()) { char *end; n = strtof(text, &end); if (end == text) n = -1; }
+  return n >= 0 && n <= 100 ? (int)lroundf(n) : -1;
+}
+
+/* A colour as "RRGGBB", "#RRGGBB", or Creality's "0RRGGBB". */
+static bool klColour(const char *text, uint32_t &out) {
+  if (!text) return false;
+  if (*text == '#') text++;
+  if (strlen(text) == 7 && *text == '0') text++;
+  return trayColour(text, out);
+}
+
+/* What is left on a spool: what the printer says, else what Spoolman says of the one in use. */
+static int klRemain(int own, bool loaded) { return own >= 0 ? own : loaded && klSpool.id ? klSpool.remain : -1; }
+
+/* Creality's filament system: up to four units, T1 to T4, of four slots each, numbered like an AMS's. False if it says nothing. */
+static bool klBox(JsonObjectConst box) {
+  static const char *UNITS[4] = {"T1", "T2", "T3", "T4"};
+  bool any = false;
+  int now = 255;
+  for (int u = 0; u < 4; u++) {
+    JsonObjectConst unit = box[UNITS[u]];
+    JsonArrayConst colours = unit["color_value"], left = unit["remain_len"];
+    if (colours.isNull()) continue;
+    any = true;
+    const char *in = unit["filament"] | "";   // the letter of the slot in use, or "None"
+    const int slot = strlen(in) == 1 && *in >= 'A' && *in <= 'D' ? *in - 'A' : -1;
+    if (slot >= 0) now = u * 4 + slot;
+    for (int i = 0; i < 4; i++) {
+      uint32_t colour = 0;
+      const bool has = klColour(colours[i] | "", colour);
+      filRemember(u * 4 + i, colour, has, "", klRemain(klPercent(left[i]), i == slot));
+    }
+    /* A unit that is not there says 0 or less. */
+    const int damp = klPercent(unit["dry_and_humidity"]);
+    if (damp > 0) amsRemember(u, -1, damp);
+  }
+  if (any) prTrayNow = now;
+  return any;
+}
+
+/* A filament changer run by Happy Hare. Its colours are fractions, and a gate without one has an empty name. */
+static bool klMmu(JsonObjectConst mmu) {
+  JsonArrayConst rgb = mmu["gate_color_rgb"], names = mmu["gate_color"], status = mmu["gate_status"], types = mmu["gate_material"], spools = mmu["gate_spool_id"];
+  if (rgb.isNull()) return false;
+  const int gate = !strcmp(mmu["filament"] | "", "Loaded") ? mmu["gate"] | -1 : -1;
+  for (int i = 0; i < 16; i++) {
+    JsonArrayConst c = rgb[i];
+    const char *name = names[i] | "";
+    const bool has = c.size() == 3 && *name && (status[i] | -1) != 0;
+    uint32_t colour = 0;
+    for (int k = 0; has && k < 3; k++) colour = colour << 8 | (uint32_t)lroundf(constrain(c[k] | 0.0f, 0.0f, 1.0f) * 255);
+    const int spool = spools[i] | -1;
+    filRemember(i, colour, has, types[i] | "", klRemain(-1, i == gate && (spool <= 0 || spool == klSpool.id)));
+  }
+  prTrayNow = gate >= 0 && gate < 16 ? gate : 255;
+  return true;
+}
+
+/* A spool as Spoolman describes it. */
+static void klSpoolRead(int id, JsonObjectConst spool) {
+  JsonObjectConst fil = spool["filament"];
+  uint32_t colour = 0xFFFFFF;   // one with no colour given is shown as white
+  if (!klColour(fil["color_hex"] | "", colour)) klColour(fil["multi_color_hexes"] | "", colour);
+  const float full = spool["initial_weight"] | (fil["weight"] | 0.0f), left = spool["remaining_weight"] | -1.0f;
+  klSpool.colour = colour;
+  strlcpy(klSpool.type, fil["material"] | "", sizeof klSpool.type);
+  klSpool.remain = full > 0 && left >= 0 ? (int)lroundf(min(left / full, 1.0f) * 100) : -1;
+  klSpool.id = id;
+}
+
+/* One more question to Moonraker, for the parts a printer may not have. The HTTP code, or 0 or less. */
+static int klAsk(const String &base, const String &key, const char *path, const char *body, JsonDocument &doc) {
+  WiFiClient net;
+  HTTPClient http;
+  http.setConnectTimeout(4000);
+  http.setTimeout(5000);
+  if (!http.begin(net, base + path)) return 0;
+  if (key.length()) http.addHeader("X-Api-Key", key);
+  if (body) http.addHeader("Content-Type", "application/json");
+  http.useHTTP10(true);
+  const int code = body ? http.POST(String(body)) : http.GET();
+  JsonDocument filter;
+  filter["result"]["spool_id"] = true;
+  JsonObject spool = filter["result"]["response"].to<JsonObject>();
+  spool["remaining_weight"] = spool["initial_weight"] = true;
+  JsonObject fil = spool["filament"].to<JsonObject>();
+  fil["weight"] = fil["material"] = fil["color_hex"] = fil["multi_color_hexes"] = true;
+  const bool bad = code == 200 && deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
+  http.end();
+  return bad ? 0 : code;
+}
+
+static void klList(const String &base, const String &key) {
+  klListAt = millis() + 30000;   // did not answer: again soon, going by what was known
+  WiFiClient net;
+  HTTPClient http;
+  http.setConnectTimeout(4000);
+  http.setTimeout(5000);
+  if (!http.begin(net, base + "/printer/objects/list")) return;
+  if (key.length()) http.addHeader("X-Api-Key", key);
+  http.useHTTP10(true);
+  if (http.GET() == 200) {
+    KlListScan list;
+    uint8_t part[128];
+    int left = http.getSize();   // -1 if it did not say: then to the end of the connection
+    uint32_t heard = millis();
+    while (left && !prRestart && millis() - heard < 5000) {
+      const int ready = net.available();
+      if (ready <= 0) { if (!net.connected()) break; vTaskDelay(pdMS_TO_TICKS(4)); continue; }
+      const int n = net.read(part, min((size_t)ready, sizeof part));
+      if (n <= 0) continue;
+      heard = millis();
+      for (int i = 0; i < n; i++) list.feed((char)part[i]);
+      if (left > 0) left = max(0, left - n);
+    }
+    if (left <= 0) { klHas = list.has; klListAt = millis() + 600000; }
+  }
+  http.end();
+}
+
+/* The active spool, for printers whose owner keeps track of them in Spoolman. */
+static void klSpoolman(const String &base, const String &key) {
+  klSpoolAt = millis() + 30000;
+  JsonDocument status;
+  const int code = klAsk(base, key, "/server/spoolman/status", nullptr, status);
+  if (code <= 0) return;
+  const int id = code == 200 ? status["result"]["spool_id"] | 0 : 0;
+  if (code != 200) klSpoolAt = millis() + 600000;   // Moonraker is not set up for it
+  if (id <= 0) { klSpool.id = 0; return; }
+  if (id != klSpool.id) klSpool.id = 0;             // another spool: nothing is known of it until Spoolman says
+  char body[96];
+  snprintf(body, sizeof body, "{\"request_method\":\"GET\",\"path\":\"/v1/spool/%d\",\"use_v2_response\":true}", id);
+  JsonDocument answer;
+  if (klAsk(base, key, "/server/spoolman/proxy", body, answer) != 200) return;
+  JsonObjectConst spool = answer["result"]["response"];
+  if (!spool.isNull()) klSpoolRead(id, spool);
+}
+
+/* Everything above, from the answer to one poll. */
+static void klExtras(JsonObjectConst st, int headIdx) {
+  JsonVariantConst chamber = st[klHas.chamber]["temperature"];
+  prChamber = klHas.chamber[0] && chamber.is<float>() ? chamber.as<float>() : NAN;
+  if (klHas.damp[0]) amsRemember(0, -1, klPercent(st[klHas.damp]["humidity"]));
+  /* What is loaded: from Creality's filament system, a Snapmaker U1's own record, Happy Hare, or else the active spool in
+     Spoolman, as the external spool. Only one of them, so they do not write over each other. */
+  JsonObjectConst task = st["print_task_config"];
+  const bool tasked = !task.isNull() && task.size();
+  if (tasked || klHas.box) {
+    /* A Creality K2 answers with the U1's record too, so what has the filament system, or a Creator Status on it, is not a U1. */
+    const char *name = isCreator() || (tasked && klHas.box) ? "Creality K2" : klHas.box ? "Creality" : "Snapmaker U1";
+    if (strcmp(prProduct, name) != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, name, sizeof prProduct); xSemaphoreGive(prLock); }
+  }
+  if (klHas.box && klBox(st["box"])) return;
+  if (tasked) {
+    JsonArrayConst colours = task["filament_color_rgba"], exists = task["filament_exist"], types = task["filament_type"];
+    for (int i = 0; i < 4; i++) {
+      uint32_t colour = 0;
+      const char *type = types[i] | "";
+      if (!strcmp(type, "NONE")) type = "";
+      const bool has = (exists[i] | false) && trayColour(colours[i] | "", colour);
+      filRemember(i, colour, has, type, klRemain(-1, i == headIdx));
+    }
+    prTrayNow = headIdx >= 0 && headIdx < 4 ? headIdx : 255;
+    return;
+  }
+  if (klHas.mmu && klMmu(st["mmu"])) return;
+  filRemember(254, klSpool.colour, klSpool.id != 0, klSpool.type, klSpool.remain);
+  prTrayNow = klSpool.id ? 254 : 255;
+}
+
 /**
  * Klipper, through Moonraker: one small query every two seconds, mapped onto
  * the same words the Bambu link uses (RUNNING, PAUSE, FINISH, FAILED, IDLE) so
@@ -1754,13 +1988,20 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   HTTPClient http;
   http.setConnectTimeout(4000);
   http.setTimeout(5000);
-  const String url = "http://" + address + ":" + String(port) +
+  const String base = "http://" + address + ":" + String(port);
+  if ((int32_t)(millis() - klListAt) >= 0) klList(base, key);
+  if ((int32_t)(millis() - klSpoolAt) >= 0) klSpoolman(base, key);
+  String url = base +
     "/printer/objects/query?webhooks=state&print_stats=state,print_duration&display_status=progress&virtual_sdcard=progress&heater_bed=temperature,target"
     /* The head in use, and every head a printer may have: the Snapmaker U1 has four, extruder to extruder3. Klipper answers
        an object a printer does not have with an empty one, so asking for all of them costs a single printer nothing. */
     "&toolhead=extruder,axis_maximum&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target&extruder3=temperature,target"
     /* The Snapmaker U1's own record of what is loaded in each of its four heads. Its presence is also how a U1 is known. */
     "&print_task_config=filament_color_rgba,filament_exist,filament_type";
+  if (klHas.chamber[0]) url += "&" + klEncode(klHas.chamber) + "=temperature";
+  if (klHas.damp[0]) url += "&" + klEncode(klHas.damp) + "=humidity";
+  if (klHas.box) url += "&box=T1,T2,T3,T4";
+  if (klHas.mmu) url += "&mmu=gate,filament,gate_color,gate_color_rgb,gate_status,gate_material,gate_spool_id";
   if (!http.begin(net, url)) { prConnected = false; prSetError("That address does not work"); prWait(15000); return; }
   if (key.length()) http.addHeader("X-Api-Key", key);
   http.useHTTP10(true);   // the answer is read straight off the connection below, which a chunked HTTP/1.1 reply would garble
@@ -1768,6 +2009,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   if (code <= 0) { http.end(); prConnected = false; prSetError("Klipper not reachable"); prWait(10000); return; }
   if (code == 401 || code == 403) { http.end(); prConnected = false; prSetError("Moonraker wants an API key"); prWait(30000); return; }
   if (code != 200) {
+    klListAt = millis();   // Klipper restarting, perhaps with other settings
     http.end(); prConnected = false;
     char text[40]; snprintf(text, sizeof text, "Moonraker answered %d", code); prSetError(text);
     prWait(10000); return;
@@ -1813,23 +2055,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   const int headIdx = head[8] ? atoi(head + 8) : 0;
   prNozzle = st[head]["temperature"].isNull() ? NAN : st[head]["temperature"].as<float>();
   prNozzleTarget = st[head]["target"].isNull() ? NAN : st[head]["target"].as<float>();
-  /* A Snapmaker U1: its name, and the filament in each head, numbered 0 to 3 like trays, so the looks that use the loaded
-     filament's colour work as they do with an AMS. Other Klipper printers do not say what is loaded. */
-  JsonObjectConst task = st["print_task_config"];
-  if (!task.isNull() && task.size()) {
-    /* A Creality K2 answers with the same record (its filament system), so on a Creator Status it is the K2. */
-    const char *name = isCreator() ? "Creality K2" : "Snapmaker U1";
-    if (strcmp(prProduct, name) != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, name, sizeof prProduct); xSemaphoreGive(prLock); }
-    JsonArrayConst colours = task["filament_color_rgba"], exists = task["filament_exist"], types = task["filament_type"];
-    for (int i = 0; i < 4; i++) {
-      uint32_t colour = 0;
-      const char *type = types[i] | "";
-      if (!strcmp(type, "NONE")) type = "";
-      const bool has = (exists[i] | false) && trayColour(colours[i] | "", colour);
-      filRemember(i, colour, has, type);
-    }
-    prTrayNow = headIdx >= 0 && headIdx < 4 ? headIdx : 255;
-  }
+  klExtras(st, headIdx);
   /* Moonraker gives the time spent, not the time left: worked out from the progress once there is enough of it to go on. */
   {
     const float spent = st["print_stats"]["print_duration"] | -1.0f;
@@ -1905,6 +2131,7 @@ static void printerTask(void *) {
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
       amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
+      klHas = {}; klSpool.id = 0; klListAt = klSpoolAt = millis();
       prDownSince = 0;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
@@ -4283,7 +4510,7 @@ static void handleStatus() {
   printer["type"] = prKind == PR_KLIPPER ? "klipper" : "bambu";
   printer["ip"] = prIp;
   printer["serial"] = prSerial;
-  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu, or a Snapmaker U1 on Klipper)
+  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu, or a Snapmaker U1 or a Creality on Klipper)
   printer["port"] = prPort;
   /* Whether a Moonraker key is set, never the key. */
   printer["hasKey"] = prKind == PR_KLIPPER && prCode.length() > 0;
@@ -7046,7 +7273,7 @@ static void faTick() {
     const int tray = printerFresh() ? filLoadedTray() : -1;
     const FilamentTray *loaded = tray >= 0 ? filFind(tray) : nullptr;
     const FilamentTray *show = loaded ? loaded : filLast.tray != -1 ? &filLast : nullptr;
-    if (!show) { faError = "Waiting for the printer to say which filament it has (Bambu printers with an AMS or external spool)"; return; }
+    if (!show) { faError = "Waiting for the printer to say which filament it has (from its AMS or CFS, or Spoolman)"; return; }
     faError = "";
     /* An LED cannot shine black: a black or near-black filament is shown as a dim grey rather than as nothing. */
     uint32_t colour = show->colour;
@@ -7080,7 +7307,7 @@ static void faTick() {
       const int tray = filLoadedTray();
       const FilamentTray *t = tray >= 0 ? filFind(tray) : nullptr;
       if (!t) why = "Waiting for the printer to say which spool is loaded";
-      else if (t->remain < 0) why = "The loaded spool does not say how much is left: only Bambu spools with their tag report it";
+      else if (t->remain < 0) why = "Nothing says how much is left on the loaded spool: it takes a Bambu spool with its tag, a Creality CFS, or Spoolman";
       else {
         fill = t->remain;
         faValue = t->remain;
@@ -7093,7 +7320,7 @@ static void faTick() {
       const AmsUnit *u = nullptr;
       for (int i = 0; i < amsCount; i++) if (amsUnits[i].id == unit) u = &amsUnits[i];
       if (!u && amsCount) u = &amsUnits[0];
-      if (!u || (u->raw < 0 && u->level < 1)) why = "Waiting for an AMS to report its humidity (Bambu printers with an AMS)";
+      if (!u || (u->raw < 0 && u->level < 1)) why = "Waiting for a humidity reading (from an AMS or CFS, or a filament dryer's sensor in Klipper)";
       else {
         /* The meter is dampness: full is wet. The percentage where the AMS sends one, else its level (1 wet to 5 dry). */
         if (u->raw >= 0) { fill = constrain((u->raw - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f); faValue = u->raw; faUnit = "% humidity"; }
@@ -7119,7 +7346,7 @@ static void faTick() {
     } else {
       duringPrint = true;
       const float c = prChamber;
-      if (isnan(c) || c <= 0) why = "This printer does not report its chamber temperature";
+      if (isnan(c) || c <= 0) why = "This printer does not report a chamber temperature: it needs a sensor there";
       else if (printing) { fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f); faValue = c; }
     }
     faError = why;
