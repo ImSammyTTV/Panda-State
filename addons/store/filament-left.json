@@ -1,7 +1,7 @@
 {
     "id": "spool-left",
     "name": "Filament left",
-    "description": "How much is left on the spool the printer is using, as a meter in the filament's own colour. Before a long print, a glance says whether it will last. Works with Bambu spools that have their tag, a Creality CFS, and any Klipper printer that uses Spoolman. On Klipper, needs firmware 1.7.2.",
+    "description": "How much is left on the spool the printer is using, as a meter in the filament's own colour. Before a long print, a glance says whether it will last. Works with Bambu spools that have their tag, a Creality CFS, and any Klipper printer that uses Spoolman. On Klipper, needs firmware 1.7.4.",
     "author": "Sam",
     "printer": {
         "show": "remain"

@@ -4,7 +4,7 @@
                    {
                        "file":  "loaded-filament.json",
                        "name":  "Loaded filament",
-                       "description":  "The colour of the filament the printer is using, from its AMS, external spool, Creality CFS, Snapmaker U1 head, Happy Hare or Spoolman. Between prints, the last one used, breathing slowly. On Klipper, needs firmware 1.7.2.",
+                       "description":  "The colour of the filament the printer is using, from its AMS, external spool, Creality CFS, Snapmaker U1 head, Happy Hare or Spoolman. Between prints, the last one used, breathing slowly. On Klipper, needs firmware 1.7.4.",
                        "author":  "Sam",
                        "kind":  "printer",
                        "category":  "Printer",
@@ -13,7 +13,7 @@
                    {
                        "file":  "filament-left.json",
                        "name":  "Filament left",
-                       "description":  "How much is left on the loaded spool, in the filament's own colour. Bambu spools with their tag, a Creality CFS, or Spoolman. On Klipper, needs firmware 1.7.2.",
+                       "description":  "How much is left on the loaded spool, in the filament's own colour. Bambu spools with their tag, a Creality CFS, or Spoolman. On Klipper, needs firmware 1.7.4.",
                        "author":  "Sam",
                        "kind":  "printer",
                        "category":  "Printer",
@@ -22,7 +22,7 @@
                    {
                        "file":  "ams-dryness.json",
                        "name":  "Filament dryness",
-                       "description":  "How damp your AMS or Creality CFS is: green is dry, red means change the desiccant. Also a filament dryer with a humidity sensor in Klipper. On Klipper, needs firmware 1.7.2.",
+                       "description":  "How damp your AMS or Creality CFS is: green is dry, red means change the desiccant. Also a filament dryer with a humidity sensor in Klipper. On Klipper, needs firmware 1.7.4.",
                        "author":  "Sam",
                        "kind":  "printer",
                        "category":  "Printer",
@@ -49,7 +49,7 @@
                    {
                        "file":  "chamber-warmup.json",
                        "name":  "Chamber warm-up",
-                       "description":  "For ABS and ASA: the bar fills as the chamber warms up. Any printer with a chamber temperature sensor. On Klipper, needs firmware 1.7.2.",
+                       "description":  "For ABS and ASA: the bar fills as the chamber warms up. Any printer with a chamber temperature sensor. On Klipper, needs firmware 1.7.4.",
                        "author":  "Sam",
                        "kind":  "printer",
                        "category":  "Printer",

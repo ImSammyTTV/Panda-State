@@ -78,7 +78,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.2"
+#define FW_VERSION "1.7.4"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -8368,6 +8368,21 @@ void setup() {
   MDNS.addServiceTxt("panda-state", "tcp", "id", barId());
   MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());
   MDNS.addServiceTxt("panda-state", "tcp", "ver", FW_VERSION);
+}
+
+/* A computer that already knows more answers than fit in one mDNS question marks it "more to come" and sends the rest
+   after it. The library holds its own answer back for that and strikes out what turns out to be known. Once all of it
+   is struck out, the next known answer makes it read through a null pointer: a crash in the task mdns
+   (_mdns_remove_scheduled_answer in IDF 4.4.7, which comes compiled). So the mark is taken off before the library sees
+   the packet, and such a question is answered like any other; at worst the computer is told something it knew.
+   Wrapped in platformio.ini; runs in the network task, for every packet that comes in. */
+extern "C" uint8_t *_mdns_get_packet_data(void *packet);
+extern "C" size_t _mdns_get_packet_len(void *packet);
+extern "C" esp_err_t __real__mdns_send_rx_action(void *packet);
+extern "C" esp_err_t __wrap__mdns_send_rx_action(void *packet) {
+  uint8_t *data = _mdns_get_packet_data(packet);
+  if (_mdns_get_packet_len(packet) >= 4 && !(data[2] & 0x80)) data[2] &= ~0x02;   // a question (not a response), and its TC bit
+  return __real__mdns_send_rx_action(packet);
 }
 
 /* The other names (stock's, and "pandastatus") are delegated hosts, which
