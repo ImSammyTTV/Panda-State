@@ -184,7 +184,7 @@ The bar's lights come first, live, with its brightness and what it follows under
   music style of its own.
 - **Schedule**: dark or dimmed by the clock, or dark while a Bambu Lab
   printer's chamber light is off, if you turn that on.
-- **Add-ons**: filament colour, spool left, AMS dryness, time left, a cleaning
+- **Add-ons**: filament colour, spool left, filament dryness, time left, a cleaning
   reminder and more, from the [store](addons/store) or your own. Up to six,
   taking turns if you like.
 - **Linked bars**: bars on several printers share one set of looks, and one can

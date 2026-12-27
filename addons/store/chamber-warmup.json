@@ -1,7 +1,7 @@
 {
     "id": "chamber",
     "name": "Chamber warm-up",
-    "description": "For ABS and ASA: during a print the bar fills as the enclosed printer's chamber warms from 20 to 45 °C. Only printers that report their chamber temperature.",
+    "description": "For ABS and ASA: during a print the bar fills as the enclosed printer's chamber warms from 20 to 45 °C. Any printer with a chamber temperature sensor, such as an enclosed Bambu Lab, a Creality K2 Plus, a Snapmaker U1 or a Klipper printer with a sensor named chamber. On Klipper, needs firmware 1.7.2.",
     "author": "Sam",
     "printer": {
         "show": "chamber",
