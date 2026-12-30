@@ -252,6 +252,10 @@ firmware* under *Firmware*), and you can put it back any time.
 
 - **Two slots and a trial.** A new version that crashes, or isn't on Wi-Fi
   within 2 minutes, hands the bar back to the old one.
+- **A weak power supply.** If the power dips and restarts the bar three times, with
+  less than a day of running between them, it dims its lights to 35% (and to 12% if
+  that is not enough) and its page says so. Try another supply or cable, then press
+  *Full brightness*.
 - **Its own hotspot.** After a minute without Wi-Fi, or a 5-second button hold,
   the bar starts `PandaP2-Setup` (`PandaState-Setup` on the other boards).
   Join it with the password `pandastate` (unless you set your own). The page
@@ -309,6 +313,7 @@ JSON in and out, no sign-in, like stock. `GET /api` lists every call.
 | `POST /api/ha` | Home Assistant over MQTT |
 | `POST /api/update` | Check for and install updates; `{"self":true,"from":"02:00","to":"05:00"}` installs by itself |
 | `POST /api/wifi`, `GET /api/wifi/scan` | Wi-Fi |
+| `POST /api/power` | Full brightness again after a weak supply: `{"full":true}` |
 | `POST /api/board` | Say which board this is |
 | `GET /api/log` | A report, with nothing secret |
 

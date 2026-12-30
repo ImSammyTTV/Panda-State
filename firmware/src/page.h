@@ -67,7 +67,7 @@ input[type=range]{width:100%;accent-color:var(--ct)}
 button{height:34px;padding:0 14px;border-radius:999px;border:0;background:rgba(var(--ink),.09);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 button:hover{background:rgba(var(--ink),.17)}button.go{background:var(--text);color:var(--bg)}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}.line label{font-size:13px;color:var(--t2)}
-.grow{flex:1;min-width:140px}#boardask.new{display:block;margin-top:16px;padding:16px 16px 14px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}#boardask.new .grow{display:block;font-size:13px;line-height:1.5;color:var(--t2)}#boardask.new .grow b{display:block;margin-bottom:4px;font-size:15px;color:var(--text)}.nbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}@media(max-width:560px){.nbtns{display:grid;grid-template-columns:1fr 1fr}.nbtns .go{grid-column:1/-1;height:40px}}.msg{font-size:13px;color:var(--t2);min-height:18px;margin-top:10px}
+.grow{flex:1;min-width:140px}:is(#weakpow,#boardask.new){display:block;margin-top:16px;padding:16px 16px 14px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}:is(#weakpow,#boardask.new) .grow{display:block;font-size:13px;line-height:1.5;color:var(--t2)}:is(#weakpow,#boardask.new) .grow b{display:block;margin-bottom:4px;font-size:15px;color:var(--text)}#weakgo{margin-top:14px}.nbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}@media(max-width:560px){.nbtns{display:grid;grid-template-columns:1fr 1fr}.nbtns .go{grid-column:1/-1;height:40px}}.msg{font-size:13px;color:var(--t2);min-height:18px;margin-top:10px}
 .head2{display:flex;align-items:center;gap:8px;margin-bottom:12px}.head2 h2{margin:0}.head2 .sp{margin-left:auto;display:flex;gap:8px}
 .tiles,.store{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
 .tile{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:20px;background:rgba(var(--ink),.045);border:1px solid var(--line);min-width:0}
@@ -632,6 +632,7 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <div class="hero"><h1 class="big" id="state"></h1><span id="pct"></span></div>
   <div class="said" id="said"></div>
   <div class="line" id="boardask" hidden><span class="grow" id="boardasktext">This bar could not tell which board it is, so its lights are off until you say.</span><button class="go" id="boardgo" data-go="fold-fw">Choose the board</button><span class="nbtns" id="newbtns" hidden><button class="go" id="newsave">Save stock firmware</button><button id="newtell">Tell us on GitHub</button><button id="newback">Switch back to stock</button></span></div>
+  <div class="line" id="weakpow" hidden><span class="grow"><b>The power supply looks weak</b><span id="weaktext"></span></span><button class="go" id="weakgo">Full brightness</button></div>
   <div class="bar" id="bar"></div>
   <div class="ctl"><div id="brirow"><span class="brif" aria-hidden="true"></span><input id="bri" type="range" min="0" max="100"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><label for="bri">Brightness</label><span id="briv"></span></div>
   <div id="moderow" role="radiogroup" aria-label="What the bar follows">
@@ -1189,6 +1190,7 @@ $('pwoff').onclick=async()=>{busy=Date.now();const r=await post('/api/password',
 $('namesave').onclick=async()=>{const v=$('barname').value.trim();
   if([...v].length>32){$('namemsg').textContent='A name is up to 32 characters';return;}
   busy=Date.now();const r=await post('/api/name',{name:v});$('namemsg').textContent=r.message||(r.ok?'Saved':'Not saved');};
+$('weakgo').onclick=async()=>{$('weakgo').disabled=true;const r=await post('/api/power',{full:true});$('weakgo').disabled=false;if(r.ok)$('weakpow').hidden=true;else $('weaktext').textContent=r.message||'Not saved';};
 $('clashfix').onclick=async()=>{const n=last&&last.nameClash&&last.nameClash.free;if(!n)return;busy=Date.now();const r=await post('/api/hostname',{name:n});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');if(r.ok){$('clashrow').hidden=true;location.href='http://'+n+'.local'+location.pathname;}};
 $('hostsave').onclick=async()=>{busy=Date.now();const r=await post('/api/hostname',{name:$('hostname').value.trim()});$('hosthint').textContent=r.message||(r.ok?'Saved':'Not saved');};
 $('adup').onclick=()=>$('adfile').click();
@@ -2122,6 +2124,7 @@ async function tickOnce(){
   $('capboard').textContent=s.barName||s.boardName||'Board not yet known';
   {const t=s.barName?s.barName+' \u00b7 Panda State':'Panda State';if(document.title!==t)document.title=t;}
   $('sl-name').textContent=s.barName||'';$('namesum').textContent=s.barName?s.barName:'Goes by '+(s.hostname||'its network name');
+  {const w=s.weakPower;$('weakpow').hidden=!w;if(w)$('weaktext').textContent='The power dipped and restarted the bar several times, so its lights are held to '+w.dimmedTo+'% of their brightness. Try another supply or cable, and give a long strip its own power. Then go back to full brightness.';}
   {const c=s.nameClash;$('clashrow').hidden=!c;if(c){$('clashds').textContent=(c.with||'Another bar')+' is also at '+s.hostname+'.local, so that address opens whichever answers first. Give this one its own.';$('clashfix').textContent=c.free?'Use '+c.free+'.local':'Choose below';$('clashfix').disabled=!c.free;}}
   $('barname').placeholder=s.hostname||'';if(document.activeElement!==$('barname')&&Date.now()-busy>3000)$('barname').value=s.barName||''; $('net').textContent=(s.setupNetwork?'Hotspot on \u00b7 ':'')+s.ip; $('dot').dataset.s=s.setupNetwork&&!s.wifiConnected?'warn':'ok';
   {const can=(s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)>0;$('barbtn').classList.toggle('can',can);$('barcaret').toggleAttribute('hidden',!can);$('barbtn').title=[s.barName?s.boardName:'',can?'Other bars on your network':''].filter(Boolean).join(' \u00b7 ');if(!can&&BM.open)bmOpen(false);}
