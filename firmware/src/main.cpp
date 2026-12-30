@@ -78,7 +78,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.6"
+#define FW_VERSION "1.7.7"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -3273,13 +3273,25 @@ static void stripPicture(uint8_t out[LED_COUNT][3]) {
     memcpy(out[i], segLed(p, k, at - from), 3);
   }
 }
+/* A weak supply. When the lights draw more than the supply or its cable can give, the voltage dips and the chip restarts
+   (a brownout), comes back, lights up and dips again. Nothing here can measure the supply, so the restarts are what is
+   gone by: DIPS_MANY of them, with less than a day of running between one and the next, and the lights are held to a
+   part of what they would be, on every board and whatever they are showing; as many again, and to less. They stay so
+   until the owner asks for full brightness, on the page: a power cut is no sign of a better supply, as many a bar goes
+   off with its printer. The brightness setting itself is left alone, and frame[] and the page's picture with it. */
+static const uint8_t DIPS_MANY = 3;
+static const uint32_t DIPS_FORGET_MS = 86400000UL;
+static const uint8_t DIM_TO[] = {100, 35, 12};   // percent of what each LED would be sent
+static uint8_t dimStep = 0;   // which of DIM_TO
+static uint8_t dipCount = 0;  // dips since the last step, or since a day without one
+static inline uint8_t dimmed(uint8_t v) { return dimStep ? (v * DIM_TO[dimStep] + 99) / 100 : v; }   // rounded up: what is lit stays lit
 static void outSegments(Adafruit_NeoPixel &s, int n) {
   SegPlan p;
   segPlan(p, n);
   for (int k = 0, at = 0; k < segCount; k++) for (int j = 0; j < p.size[k]; j++, at++) {
     const uint8_t *c = segLed(p, k, j);
     uint8_t wire[3];
-    wireOrder(c[0], c[1], c[2], wire);
+    wireOrder(dimmed(c[0]), dimmed(c[1]), dimmed(c[2]), wire);
     s.setPixelColor(reversed ? n - 1 - at : at, wire[0], wire[1], wire[2]);
   }
 }
@@ -3289,7 +3301,7 @@ static void outStrip(Adafruit_NeoPixel &s) {
   else for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
     uint8_t wire[3];
-    wireOrder(frame[i][0], frame[i][1], frame[i][2], wire);
+    wireOrder(dimmed(frame[i][0]), dimmed(frame[i][1]), dimmed(frame[i][2]), wire);
     s.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
   }
   for (int j = n; j < sent; j++) s.setPixelColor(j, 0);
@@ -3307,7 +3319,7 @@ static void outShow() {
       for (int i = from; i < to; i++) for (int c = 0; c < 3; c++) sum[c] += frame[i][c];
       const int n = max(1, to - from);
       uint8_t wire[3];
-      wireOrder(sum[0] / n, sum[1] / n, sum[2] / n, wire);
+      wireOrder(dimmed(sum[0] / n), dimmed(sum[1] / n), dimmed(sum[2] / n), wire);
       for (int c = 0; c < 3; c++) ledcWrite(s * 3 + c, wire[c]);
     }
     return;
@@ -3576,6 +3588,27 @@ static void drawSegments(float fillTo, float t, float dt, bool heard) {
    stays steady; but dark or dim with the schedule, and with Idle or Offline once their time is up. */
 static float plainLevel(bool timeUp) { return (schedActive() ? schedLevel : timeUp ? min(brightness, timeUpLevel) : brightness) / 100.0f; }
 
+/* Early in the start, before the lights and the radio take their power: a supply that is too weak may not last much longer.
+   Each count is written down before anything else happens, for the same reason. */
+static void dipsBegin() {
+  dimStep = min<uint8_t>(prefs.getUChar("dimstep", 0), sizeof DIM_TO - 1);
+  dipCount = prefs.getUChar("dips", 0);
+  if (esp_reset_reason() == ESP_RST_BROWNOUT) {
+    const bool last = dimStep == sizeof DIM_TO - 1;
+    if (++dipCount >= DIPS_MANY && !last) {
+      dimStep++;
+      dipCount = 0;
+      prefs.putUChar("dimstep", dimStep);
+      logLine("Power: dipped %u times, lights held to %u%%", (unsigned)DIPS_MANY, (unsigned)DIM_TO[dimStep]);
+    }
+    if (last && dipCount > DIPS_MANY) dipCount = DIPS_MANY;   // as dim as it goes: nothing more to count to
+    if (prefs.getUChar("dips", 0) != dipCount) prefs.putUChar("dips", dipCount);
+  }
+}
+/* A day without a dip: the ones before it were not the start of a run. */
+static void dipsWatch() {
+  if (dipCount && millis() > DIPS_FORGET_MS) { dipCount = 0; prefs.remove("dips"); }
+}
 static void render() {
   if (barProgress >= 0) return renderProgress();
   /* Seconds, starting again every 10,000 of them. A float of the whole uptime runs out of digits: the effects went jerky after a couple of weeks and the error flash stopped after 39 days (0.7.11). At 10,000 s every speed on the page has done a whole number of breathe, flash, chase and rainbow cycles, so nothing jumps there. */
@@ -4448,6 +4481,7 @@ static void handleStatus() {
   doc["boardHow"] = boardHow;
   if (isOwn()) { doc["own"]["pin"] = ownPin; doc["own"]["strip"] = STRIPS[ownKind].id; doc["own"]["rgbw"] = ownWhite(); doc["own"]["power"] = ownPower == NO_PIN ? -1 : (int)ownPower; }
   doc["k2Found"] = (bool)k2Found;
+  if (dimStep) doc["weakPower"]["dimmedTo"] = DIM_TO[dimStep];   // the supply dipped again and again: the lights are held to this percent
   if (clashWith[0]) { doc["nameClash"]["with"] = clashWith; doc["nameClash"]["free"] = clashFree; }
 
   float fill;
@@ -5685,6 +5719,7 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
 {"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO: 0-8, 10, 20 or 21 on an ESP32-C3; 1-5, 12-19, 21-23, 25-27, 32 or 33 on an ESP32","power":"custom only: a GPIO to keep switched on for the strip's power (a controller's relay), or -1 for none","strip":"custom only: ws2812 (also WS2813 and SK6812), ws2815, ws2811 or cob; with a white channel sk6812w, ws2814 or ws2814l (white last)","leds":"custom only: how many LEDs, or chips where one lights several"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own board with a strip on it, and the only one an ESP32 (chip in GET /api/status) can be"},
+{"call":"POST /api/power","body":{"full":"true"},"does":"Full brightness again, after the bar dimmed its lights because its power dipped and restarted it several times. weakPower.dimmedTo in /api/status is the percent they are held to; it is there only while they are"},
 {"call":"POST /api/slot | /api/reboot | /api/factory","does":"Start the other slot's firmware | restart | clear this firmware's settings"}
 ]})JSON";
 
@@ -6185,6 +6220,18 @@ static void handlePassword() {
   strlcpy(pagePwHash, hash, sizeof pagePwHash);
   logLine("Page password set");
   sendResult(true, "Saved. Your browser now asks for it: any user name, and this password.");
+}
+
+/* POST /api/power {full:true}: the owner has seen to the supply. The count starts again, so a supply that is still weak dims the lights again. */
+static void handlePower() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (!doc["full"].as<bool>()) return sendResult(false, "full is true, for full brightness again");
+  dimStep = dipCount = 0;
+  prefs.remove("dimstep"); prefs.remove("dips");
+  logLine("Power: full brightness again, asked for from the page");
+  if (prefs.isKey("dimstep")) return sendResult(false, "Full brightness, but the bar could not save it: it dims again at a restart");
+  sendResult(true, "Full brightness again");
 }
 
 static void handleReboot() {
@@ -8188,6 +8235,7 @@ void setup() {
   for (int i = 0; i < EK_COUNT; i++) kindDefaults[i] = kinds[i];
   loadConfig();
   saveConfig();   // rewritten in the shorter form the first time a build that writes it starts (0.7.23); after that it matches and nothing is written
+  dipsBegin();
 #ifdef SIM_LIGHTS
   Serial.println("SIM outBegin");
 #endif
@@ -8291,6 +8339,7 @@ void setup() {
   server.on("/api/slot", HTTP_POST, handleSlot);
   server.on("/api/otherslot.bin", HTTP_GET, handleOtherSlotDownload);
   server.on("/api/reboot", HTTP_POST, handleReboot);
+  server.on("/api/power", HTTP_POST, handlePower);
   server.on("/api/factory", HTTP_POST, handleFactory);
   server.on("/api/board", HTTP_POST, handleBoard);
   /* Just the 25 colours, what the strip shows, for the page's live picture: a few hundred bytes, so it can be asked five times a second where the full status is asked once. */
@@ -8680,6 +8729,7 @@ static void handleLog() {
     }
     out += String("Add-ons posting: ") + (list.length() ? list : String("none")) + "\n";
   }
+  out += String("Power: ") + (dimStep ? String("dipped again and again, lights held to ") + DIM_TO[dimStep] + "%" : String("lights not held back")) + "; dips counted: " + dipCount + "\n";
   if (hasMic()) out += String("Microphone: ") + (audioBlocked ? "not started, it crashed the bar once" : audioRunning ? (codecFound ? "running" : "running, codec did not answer") : "not running") + ", " + (int)micDb + " dB\n";
   if (crashRecord.have == 2) {
     char first[288], second[CRASH_STACK * 9 + 4];
@@ -8791,6 +8841,7 @@ void loop() {
     trackState();
     logWatch();
     watchTrial();
+    dipsWatch();
     watchFixed();
     apKeepClear();
     keepOtherNames();
