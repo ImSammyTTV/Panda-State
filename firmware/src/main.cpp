@@ -78,7 +78,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.4"
+#define FW_VERSION "1.7.6"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -1473,6 +1473,7 @@ static volatile int prLayer = -1;    // the layer the print is on, -1 not known
 static volatile int8_t prDoor = -1;  // 1 the printer's door is open, 0 shut, -1 not known (no sensor, or not said yet)
 static volatile int8_t prLight = -1; // 1 the printer's chamber light is on, 0 off, -1 not known (not a Bambu printer, or not said yet)
 static volatile float prNozzle = NAN, prNozzleTarget = NAN, prBedTarget = NAN, prChamber = NAN;
+static volatile float prChamberTarget = NAN; // what a Klipper printer's chamber heater is set to, 0 when it is off; NAN: no such heater, or not said
 
 /* "F72323FF" is colour then alpha; an alpha of 00 (or no colour) is an empty tray. */
 static bool trayColour(const char *text, uint32_t &out) {
@@ -1738,6 +1739,7 @@ static void prWait(uint32_t ms) {
    when the link starts, every ten minutes, and after Klipper restarts. Touched by the printer task only. */
 struct KlHas {
   char chamber[48]; uint8_t chamberRank;   // the object that gives the chamber's temperature, "" for none, and how sure its name is
+  char heater[48];                         // the chamber's heater, which may be another object than the one above, "" for none
   char damp[48];                           // a humidity sensor named after a dryer or a filament box, "" for none
   bool box, mmu;                           // Creality's filament system (CFS); a filament changer run by Happy Hare
 };
@@ -1763,6 +1765,8 @@ static void klNote(const char *name, KlHas &has) {
   if (rank && (says("chamber") || says("cavity") || says("enclosure"))) {
     if (!strcmp(low, "chamber") || !strcmp(low, "chamber_temp") || !strcmp(low, "cavity") || !strcmp(low, "enclosure")) rank += 3;
     if (rank > has.chamberRank) { has.chamberRank = rank; strlcpy(has.chamber, name, sizeof has.chamber); }
+    /* Only a heater's target says the chamber is being warmed: a temperature_fan has one too, but it is what the fan cools down to. */
+    if (is("heater_generic") && !has.heater[0]) strlcpy(has.heater, name, sizeof has.heater);
   }
   /* Only one that is named for where filament is kept: the room's or the chamber's humidity says nothing about the filament. */
   if (!has.damp[0] && (is("htu21d") || is("sht3x") || is("bme280") || is("aht10")) &&
@@ -1940,6 +1944,8 @@ static void klSpoolman(const String &base, const String &key) {
 static void klExtras(JsonObjectConst st, int headIdx) {
   JsonVariantConst chamber = st[klHas.chamber]["temperature"];
   prChamber = klHas.chamber[0] && chamber.is<float>() ? chamber.as<float>() : NAN;
+  JsonVariantConst target = st[klHas.heater]["target"];
+  prChamberTarget = klHas.heater[0] && target.is<float>() ? target.as<float>() : NAN;
   if (klHas.damp[0]) amsRemember(0, -1, klPercent(st[klHas.damp]["humidity"]));
   /* What is loaded: from Creality's filament system, a Snapmaker U1's own record, Happy Hare, or else the active spool in
      Spoolman, as the external spool. Only one of them, so they do not write over each other. */
@@ -1998,7 +2004,9 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
     "&toolhead=extruder,axis_maximum&extruder=temperature,target&extruder1=temperature,target&extruder2=temperature,target&extruder3=temperature,target"
     /* The Snapmaker U1's own record of what is loaded in each of its four heads. Its presence is also how a U1 is known. */
     "&print_task_config=filament_color_rgba,filament_exist,filament_type";
-  if (klHas.chamber[0]) url += "&" + klEncode(klHas.chamber) + "=temperature";
+  const bool oneChamber = !strcmp(klHas.chamber, klHas.heater);   // the heater's own sensor is the chamber's: asked for once
+  if (klHas.chamber[0]) url += "&" + klEncode(klHas.chamber) + (oneChamber ? "=temperature,target" : "=temperature");
+  if (klHas.heater[0] && !oneChamber) url += "&" + klEncode(klHas.heater) + "=target";
   if (klHas.damp[0]) url += "&" + klEncode(klHas.damp) + "=humidity";
   if (klHas.box) url += "&box=T1,T2,T3,T4";
   if (klHas.mmu) url += "&mmu=gate,filament,gate_color,gate_color_rgb,gate_status,gate_material,gate_spool_id";
@@ -2130,7 +2138,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = NAN; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
       klHas = {}; klSpool.id = 0; klListAt = klSpoolAt = millis();
       prDownSince = 0;
     }
@@ -7347,7 +7355,12 @@ static void faTick() {
       duringPrint = true;
       const float c = prChamber;
       if (isnan(c) || c <= 0) why = "This printer does not report a chamber temperature: it needs a sensor there";
-      else if (printing) { fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f); faValue = c; }
+      else if (printing) {
+        faValue = c;
+        /* A chamber heater that is off means nothing is warming up (PLA, PETG): the bar stays with the print. A printer
+           that has no such heater, or does not say, warms its chamber with the bed alone, and shows it all through the print. */
+        if (!(prChamberTarget <= 0)) fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f);
+      }
     }
     faError = why;
     if (isnan(fill)) return;
@@ -8730,7 +8743,7 @@ static void handleLog() {
       if (prDoor >= 0) out += prDoor ? ", door open" : ", door shut";
       if (!isnan(prNozzle)) out += String(", nozzle ") + (int)prNozzle + (isnan(prNozzleTarget) ? String("") : String("/") + (int)prNozzleTarget) + " C";
       if (!isnan(prBed)) out += String(", bed ") + (int)prBed + (isnan(prBedTarget) ? String("") : String("/") + (int)prBedTarget) + " C";
-      if (!isnan(prChamber)) out += String(", chamber ") + (int)prChamber + " C";
+      if (!isnan(prChamber)) out += String(", chamber ") + (int)prChamber + (isnan(prChamberTarget) ? String("") : String("/") + (int)prChamberTarget) + " C";
       out += "\n";
     }
   }
