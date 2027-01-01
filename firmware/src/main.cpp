@@ -365,7 +365,7 @@ static const uint8_t PIN_BUTTON = 9;   // to ground when pressed; stock reads it
 
 /* Sent as raw bytes in wire order; the colour order is a setting because it
    has not been confirmed on the real LEDs yet (GRB is only the usual one). */
-/* Three bytes a LED as built; outBegin makes it four for the Lux, where the colour order setting still picks which of the three colours goes where and the white channel (last on the wire) stays off. Building this touches no pin: that waits for outBegin, and only for a board that has a strip. */
+/* Three bytes a LED as built; outBegin makes it four for the Lux, where the colour order setting still picks which of the three colours goes where and the white channel is last on the wire (outLed). Building this touches no pin: that waits for outBegin, and only for a board that has a strip. */
 static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
 /* The Panda Aura's second set of LEDs. Only begun on an Aura. */
 static Adafruit_NeoPixel strip2(AURA_SIDE_LEDS, AURA_SIDE_PIN, NEO_RGB + NEO_KHZ800);
@@ -3394,14 +3394,21 @@ static const uint8_t DIM_TO[] = {100, 35, 12};   // percent of what each LED wou
 static uint8_t dimStep = 0;   // which of DIM_TO
 static uint8_t dipCount = 0;  // dips since the last step, or since a day without one
 static inline uint8_t dimmed(uint8_t v) { return dimStep ? (v * DIM_TO[dimStep] + 99) / 100 : v; }   // rounded up: what is lit stays lit
+/* One LED of a strip. The Lux has a white LED beside each three colours, and its white is that LED alone with the colours off, as
+   BTT's own firmware does it: whiter than the three mixed, and the two are never lit together. Greys are white turned down, so
+   they go the same way and a white that fades stays on the one LED. Any other colour leaves the white one dark, and so does every
+   other board, an own strip with white LEDs included. */
+static void outLed(Adafruit_NeoPixel &s, int at, const uint8_t c[3]) {
+  if (isLux() && c[0] == c[1] && c[1] == c[2]) { s.setPixelColor(at, (uint32_t)dimmed(c[0]) << 24); return; }
+  uint8_t wire[3];
+  wireOrder(dimmed(c[0]), dimmed(c[1]), dimmed(c[2]), wire);
+  s.setPixelColor(at, wire[0], wire[1], wire[2]);
+}
 static void outSegments(Adafruit_NeoPixel &s, int n) {
   SegPlan p;
   segPlan(p, n);
   for (int k = 0, at = 0; k < segCount; k++) for (int j = 0; j < p.size[k]; j++, at++) {
-    const uint8_t *c = segLed(p, k, j);
-    uint8_t wire[3];
-    wireOrder(dimmed(c[0]), dimmed(c[1]), dimmed(c[2]), wire);
-    s.setPixelColor(reversed ? n - 1 - at : at, wire[0], wire[1], wire[2]);
+    outLed(s, reversed ? n - 1 - at : at, segLed(p, k, j));
   }
 }
 static void outStrip(Adafruit_NeoPixel &s) {
@@ -3409,9 +3416,7 @@ static void outStrip(Adafruit_NeoPixel &s) {
   if (segsOn() && &s == &strip) outSegments(s, n);
   else for (int j = 0; j < n; j++) {
     const int i = n == LED_COUNT ? j : min(LED_COUNT - 1, j * LED_COUNT / n);
-    uint8_t wire[3];
-    wireOrder(dimmed(frame[i][0]), dimmed(frame[i][1]), dimmed(frame[i][2]), wire);
-    s.setPixelColor(reversed ? n - 1 - j : j, wire[0], wire[1], wire[2]);   // on the Lux's four bytes a LED this leaves the white one at nought
+    outLed(s, reversed ? n - 1 - j : j, frame[i]);
   }
   for (int j = n; j < sent; j++) s.setPixelColor(j, 0);
   s.show();
@@ -8330,6 +8335,11 @@ static void simLights() {
     reversed = true; simShow("split in two, reversed"); reversed = false;
     rgbSplit = false;
   }
+  /* White, greys and a near-white among colours: the Lux shows the first two on its white LEDs. */
+  for (int i = 0; i < LED_COUNT; i++) { const uint8_t v = 255 - i * 10; frame[i][0] = v; frame[i][1] = v; frame[i][2] = i % 3 == 2 ? v - 1 : v; }
+  simShow("white and greys");
+  reversed = true; simShow("white and greys, reversed"); reversed = false;
+  strcpy(order, "BRG"); simShow("white and greys, colour order BRG"); strcpy(order, was);
   memset(frame, 0, sizeof frame);
   simShow("dark");
   Serial.println("SIM done");

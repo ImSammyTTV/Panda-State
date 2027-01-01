@@ -5,15 +5,16 @@ the same way. (The other two builds of then sent a set length without the dark L
 import os, re, sys
 here = os.path.dirname(os.path.abspath(__file__))
 P = [(10 + i, 100 + i, 200 + i) for i in range(25)]
+GREYS = [(255 - i * 10, 255 - i * 10, 255 - i * 10 - (i % 3 == 2)) for i in range(25)]   # every third one not quite a grey
 def where(name): return os.path.join(here, "reference", name + ".lights") if name.startswith("old-") else name + ".lights"
 def wire(order, rgb): return [rgb["RGB".index(c)] for c in order]
-def strip(n, order, reversed_, white):   # white: None, "last" or "first"
+def strip(n, order, reversed_, white, P=P, lux=False):   # white: None, "last" or "first"; lux: greys go to the white LED alone
     out = [None] * n
     for j in range(n):
         i = j if n == 25 else min(24, j * 25 // n)
-        out[n - 1 - j if reversed_ else j] = bytes(([0] if white == "first" else []) + wire(order, P[i]) + ([0] if white == "last" else []))
+        out[n - 1 - j if reversed_ else j] = bytes([0, 0, 0, P[i][0]]) if lux and len(set(P[i])) == 1 else bytes(([0] if white == "first" else []) + wire(order, P[i]) + ([0] if white == "last" else []))
     return b"".join(out).hex()
-def pwm(order, split, reversed_):
+def pwm(order, split, reversed_, P=P):
     duties = []
     for s in range(2):
         a, b = (0, 25)
@@ -22,6 +23,7 @@ def pwm(order, split, reversed_):
         n = max(1, b - a)
         duties += wire(order, [sum(P[i][c] for i in range(a, b)) // n for c in range(3)])
     return duties
+GREY_CASES = {"white and greys": (None, 0), "white and greys, reversed": (None, 1), "white and greys, colour order BRG": ("BRG", 0)}
 OWN = {"p2": 25, "status": 25, "lux": 16, "popstatus": 27, "aura": 60, "auramini": 42, "creator": 25}
 # An own board's kinds of strip: the colour order each starts with, and where its white byte is, if it has one.
 KINDS = {"ws2812": ("GRB", None), "ws2815": ("GRB", None), "ws2811": ("BRG", None), "cob": ("BRG", None), "sk6812w": ("GRB", "last"), "ws2814": ("RGB", "first"), "ws2814l": ("RGB", "last")}
@@ -37,6 +39,7 @@ def expected(board, old):
         for case, (o, sp, rv) in {"as built": ("RGB", 0, 0), "reversed": ("RGB", 0, 1), "colour order BRG": ("BRG", 0, 0),
                                   "split in two": ("RGB", 1, 0), "split in two, reversed": ("RGB", 1, 1)}.items():
             e[case] = ["pwm write channel=%d duty=%d" % (c, d) for c, d in enumerate(pwm(o, sp, rv))]
+        for case, (o, rv) in ({} if old else GREY_CASES).items(): e[case] = ["pwm write channel=%d duty=%d" % (c, d) for c, d in enumerate(pwm(o or "RGB", 0, rv, GREYS))]
         e["dark"] = ["pwm write channel=%d duty=0" % c for c in range(6)]
         return e
     usual, white = KINDS.get(board[4:], ("GRB", "last" if board == "lux" else None))
@@ -73,6 +76,9 @@ def expected(board, old):
         parts("a bar, then music reversed", cut(6, 6) + cut(own - 6, own - 6, P=Q[1])[::-1])
         parts("an effect, the state, two bars", cut(4, 4, P=Q[0]) + [state] * 6 + cut(2, 2)[::-1] + cut(own - 12, own - 12))
         parts("a segment past the end", cut(own, own)); show("one bar again", own)
+        for case, (o, rv) in GREY_CASES.items():
+            n = sent(own, own)
+            wires[case] = [call(on, n, strip(own, o or usual, rv, white, GREYS, board == "lux") + "00" * (n - own) * size)] + ([call(1, 9, strip(9, o or usual, rv, white, GREYS))] if aura else [])
     n = sent(own, own)
     wires["dark"] = [call(on, n, "00" * n * size)] + ([call(1, 9, "00" * 27)] if aura else [])
     return wires
