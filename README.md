@@ -211,13 +211,15 @@ switch mode, hold five seconds for the hotspot.
 BIQU publish no source code or schematics, so everything was read out of the
 stock firmware and checked on a working bar.
 
-| | |
-|---|---|
-| Chip | ESP32-C3, 2.4 GHz Wi-Fi |
-| Flash | 4 MB: two firmware slots plus settings |
-| LEDs | 25 WS2812-style, on GPIO 5 |
-| Microphone | ES8311 |
-| USB-C | Power, plus a serial port for flashing and logs |
+| | Panda Status P2 | Panda Lux RGB |
+|---|---|---|
+| Chip | ESP32-C3, 2.4 GHz Wi-Fi | ESP32-C3, 2.4 GHz Wi-Fi |
+| Flash | 4 MB: two firmware slots plus settings | 4 MB |
+| LEDs | 25 WS2812-style, on GPIO 5 | 16 RGBW, on GPIO 5, sent green, red, blue, white |
+| White | Mixed from the colours | LEDs of its own, 6000K, lit without the colours |
+| Microphone | ES8311 | None |
+| Button | GPIO 9 | GPIO 9 |
+| Power | USB-C, plus a serial port for flashing and logs | 5V, 0.71A at most (BIQU's figure for the PX) |
 
 It works because nothing is locked, stock's own updater accepts another image
 (and keeps stock in the other slot), and the printer talks openly on your
