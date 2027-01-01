@@ -1379,6 +1379,7 @@ static ErrKind faultKind(uint32_t code) {
 /* The kind of error the printer is reporting now. Klipper says only that it has shut down or is in error, which is the printer itself. */
 static ErrKind errKindNow() { return prKind == PR_KLIPPER ? (klFault ? EK_PRINTER : EK_NONE) : faultKind(prFault); }
 static volatile int prPercent = -1;
+static volatile int klFilePercent = -1, klSlicerPercent = -1;   // Klipper's two progress numbers, the file position and the slicer's (M73), for the report only
 static volatile float prBed = NAN;
 static volatile uint32_t prLastMsgAt = 0;
 static const uint32_t PRINTER_STALE_MS = 30000;
@@ -1475,6 +1476,7 @@ static volatile int8_t prDoor = -1;  // 1 the printer's door is open, 0 shut, -1
 static volatile int8_t prLight = -1; // 1 the printer's chamber light is on, 0 off, -1 not known (not a Bambu printer, or not said yet)
 static volatile float prNozzle = NAN, prNozzleTarget = NAN, prBedTarget = NAN, prChamber = NAN;
 static volatile float prChamberTarget = NAN; // what the printer's chamber heater is set to, 0 when it is off; NAN: not said, or a Klipper printer with no such heater
+static volatile float prChamberHeater = NAN; // Klipper: what the chamber heater's own sensor reads, where that is another one than the chamber's
 static bool prCtcSeen = false;   // Bambu: the printer has given its chamber's temperature in device.ctc, which then counts over chamber_temper
 
 /* "F72323FF" is colour then alpha; an alpha of 00 (or no colour) is an empty tray. */
@@ -2021,6 +2023,8 @@ static void klExtras(JsonObjectConst st, int headIdx) {
   prChamber = klHas.chamber[0] && chamber.is<float>() ? chamber.as<float>() : NAN;
   JsonVariantConst target = st[klHas.heater]["target"];
   prChamberTarget = klHas.heater[0] && target.is<float>() ? target.as<float>() : NAN;
+  JsonVariantConst own = st[klHas.heater]["temperature"];
+  prChamberHeater = klHas.heater[0] && own.is<float>() ? own.as<float>() : NAN;
   if (klHas.damp[0]) amsRemember(0, -1, klPercent(st[klHas.damp]["humidity"]));
   /* What is loaded: from Creality's filament system, a Snapmaker U1's own record, Happy Hare, or else the active spool in
      Spoolman, as the external spool. Only one of them, so they do not write over each other. */
@@ -2068,6 +2072,9 @@ static bool klK2Preparing(JsonObjectConst st, const char *ps) {
   return workedAt != 0;
 }
 
+/* A Creality printer, K1 or K2 series and the rest: it has Creality's filament system, a Creator Status on it, or a network name that says so. */
+static bool klCreality() { return klHas.box || isCreator() || (klModel && !strncmp(klModel, "Creality", 8)); }
+
 /**
  * Klipper, through Moonraker: one small query every two seconds, mapped onto
  * the same words the Bambu link uses (RUNNING, PAUSE, FINISH, FAILED, IDLE) so
@@ -2100,7 +2107,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
     "&print_task_config=filament_color_rgba,filament_exist,filament_type";
   const bool oneChamber = !strcmp(klHas.chamber, klHas.heater);   // the heater's own sensor is the chamber's: asked for once
   if (klHas.chamber[0]) url += "&" + klEncode(klHas.chamber) + (oneChamber ? "=temperature,target" : "=temperature");
-  if (klHas.heater[0] && !oneChamber) url += "&" + klEncode(klHas.heater) + "=target";
+  if (klHas.heater[0] && !oneChamber) url += "&" + klEncode(klHas.heater) + "=temperature,target";
   if (klHas.damp[0]) url += "&" + klEncode(klHas.damp) + "=humidity";
   if (klHas.box) url += "&box=T1,T2,T3,T4";
   if (klHas.mmu) url += "&mmu=gate,filament,gate_color,gate_color_rgb,gate_status,gate_material,gate_spool_id";
@@ -2142,8 +2149,15 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   else if (strcmp(ps, "complete") != 0) prepped = false;
   else if (prepped && !klFault) gcode = "IDLE";
   strlcpy(prGcode, gcode, sizeof prGcode);
-  /* display_status follows M73 from the slicer when it sends it; virtual_sdcard is the file position. The larger is the better guess. */
-  const float shown = max(st["display_status"]["progress"] | -1.0f, st["virtual_sdcard"]["progress"] | -1.0f);
+  /* display_status follows M73 from the slicer when it sends it; virtual_sdcard is the file position. The larger is the better
+     guess, and what the time left goes by. A Creality printer's own screen and Creality Print show the file position, and its
+     slicer's M73 can be far ahead of that (37% at 5%): there, the bar shows what the screen does. */
+  const float said = st["display_status"]["progress"] | -1.0f, file = st["virtual_sdcard"]["progress"] | -1.0f;
+  klSlicerPercent = said < 0 ? -1 : (int)lroundf(said * 100);
+  klFilePercent = file < 0 ? -1 : (int)lroundf(file * 100);
+  const float ahead = max(said, file);
+  const bool going = !strcmp(gcode, "RUNNING") || !strcmp(gcode, "PAUSE");
+  const float shown = going && file >= 0 && klCreality() ? file : ahead;
   prPercent = preparing ? 0 : shown < 0 ? -1 : (int)lroundf(shown * 100);   // until the print begins, the progress is the last one's
   prBed = st["heater_bed"]["temperature"].isNull() ? NAN : st["heater_bed"]["temperature"].as<float>();
   prBedTarget = st["heater_bed"]["target"].isNull() ? NAN : st["heater_bed"]["target"].as<float>();
@@ -2168,7 +2182,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   /* Moonraker gives the time spent, not the time left: worked out from the progress once there is enough of it to go on. */
   {
     const float spent = st["print_stats"]["print_duration"] | -1.0f;
-    prTimeLeft = !strcmp(gcode, "RUNNING") && spent > 0 && shown > 0.02f ? (int)lroundf(spent * (1 - shown) / shown / 60) : -1;
+    prTimeLeft = !strcmp(gcode, "RUNNING") && spent > 0 && ahead > 0.02f ? (int)lroundf(spent * (1 - ahead) / ahead / 60) : -1;
     /* Klipper counts print_duration from the first extrusion: before it, the start G-code is homing, heating and levelling. */
     prStage = !strcmp(gcode, "RUNNING") && spent == 0 ? 1 : 0;
   }
@@ -2246,6 +2260,7 @@ static void printerTask(void *) {
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
       amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prCtcSeen = false; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
       klHas = {}; klSpool.id = 0; klListAt = klSpoolAt = millis();
+      klFilePercent = klSlicerPercent = -1; prChamberHeater = NAN;
       prDownSince = 0;
     }
     /* Acknowledged here too: the link is already down, and a download that asks for it to be let go would otherwise wait out its whole patience. */
@@ -5297,6 +5312,26 @@ static bool chamberHeaterOff() {
   const String model = bambuModel();
   return model.startsWith("X1E") || model.startsWith("X2D") || model.startsWith("H2") || model.startsWith("H3");
 }
+/* What the chamber's heater is warming it to, 0 when there is no such heater, it is off, or nothing says. */
+static float chamberGoal() {
+  const float target = prChamberTarget;
+  return isnan(target) || target < (prKind == PR_KLIPPER ? 1 : 40) ? 0 : target;
+}
+/**
+ * Whether the chamber has got to what its heater is set to: within 2 C, as a heater holds it a little under as often as over.
+ * It then stays warm until it has dropped 6 C (the door left open), so a reading going up and down does not bring Chamber
+ * warm-up back. A new target starts over. On Klipper the heater has a sensor of its own, which is the one it stops at.
+ */
+static bool chamberWarm(float goal) {
+  static float warmAt = 0;   // the target it was reached for, 0 while it has not been
+  if (goal <= 0) { warmAt = 0; return false; }
+  const float own = prChamberHeater, sensor = prChamber;
+  const float now = !isnan(own) && own > sensor ? own : sensor;
+  if (warmAt != goal) warmAt = 0;
+  if (now >= goal - 2) warmAt = goal;
+  else if (now < goal - 6) warmAt = 0;
+  return warmAt > 0;
+}
 static void countFields(JsonObject d) {
   d["id"] = prefs.getString("cid", "");
   d["board"] = boardId()[0] ? boardId() : "unknown";
@@ -7535,9 +7570,11 @@ static void faTick() {
       if (isnan(c) || c <= 0) why = "This printer does not report a chamber temperature: it needs a sensor there";
       else if (printing) {
         faValue = c;
+        const float goal = chamberGoal();
         /* A chamber heater that is off means nothing is warming up (PLA, PETG): the bar stays with the print. A printer
-           that has no such heater, or does not say, warms its chamber with the bed alone, and shows it all through the print. */
-        if (!chamberHeaterOff()) fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f);
+           that has no such heater, or does not say, warms its chamber with the bed alone, and shows it all through the print. One with a heater fills up to what the heater is set to, and is done once there. */
+        const float top = goal > faMin ? goal : faMax;
+        if (!chamberHeaterOff() && !chamberWarm(goal)) fill = constrain((c - faMin) / (top - faMin) * 100, 0.0f, 100.0f);
       }
     }
     faError = why;
@@ -8924,6 +8961,7 @@ static void handleLog() {
     if (printerFresh()) {
       out += String("Print: ") + (prGcode[0] ? prGcode : "?") + ", stage " + (int)prStage;
       if (prPercent >= 0) out += String(", ") + (int)prPercent + "%";
+      if (prKind == PR_KLIPPER && klFilePercent >= 0) out += String(" (file ") + (int)klFilePercent + "%, slicer " + (int)klSlicerPercent + "%)";
       if (prLayer >= 0) out += String(", layer ") + (int)prLayer;
       if (prTimeLeft >= 0) out += String(", ") + (int)prTimeLeft + " min left";
       if (prFault) { char code[12]; snprintf(code, sizeof code, "%08X", (unsigned)prFault); out += String(", error code ") + code; }
