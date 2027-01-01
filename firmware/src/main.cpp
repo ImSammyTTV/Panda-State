@@ -1786,6 +1786,46 @@ struct KlListScan {
   }
 };
 
+/* Models a Klipper printer's network name can say: the ones Creality and Qidi give theirs ("K1C-B24E", "K2Plus-50C1",
+   "qidiplus4"), or one its owner chose ("voron-2-4"). Longer names go before the ones they start with. The network name
+   itself stays on the bar: only a model from this list is ever kept, shown or sent. */
+static const struct { const char *says, *model; } KL_MODELS[] = {
+  {"k1max", "Creality K1 Max"}, {"k1c", "Creality K1C"}, {"k1se", "Creality K1 SE"}, {"k1", "Creality K1"},
+  {"k2plus", "Creality K2 Plus"}, {"k2pro", "Creality K2 Pro"}, {"k2se", "Creality K2 SE"}, {"k2", "Creality K2"},
+  {"ender3v3ke", "Creality Ender-3 V3 KE"}, {"ender3v3se", "Creality Ender-3 V3 SE"}, {"ender3v3plus", "Creality Ender-3 V3 Plus"},
+  {"ender3v3", "Creality Ender-3 V3"}, {"ender5max", "Creality Ender-5 Max"}, {"crealityhi", "Creality Hi"},
+  {"qidiplus4", "Qidi Plus4"}, {"qidiq1pro", "Qidi Q1 Pro"}, {"qidiq2", "Qidi Q2"}, {"qidimax4", "Qidi Max4"},
+  {"xmax3", "Qidi X-Max 3"}, {"xplus3", "Qidi X-Plus 3"}, {"xsmart3", "Qidi X-Smart 3"},
+  {"sv08max", "Sovol SV08 Max"}, {"sv08", "Sovol SV08"}, {"sovolzero", "Sovol Zero"}, {"sv07plus", "Sovol SV07 Plus"}, {"sv07", "Sovol SV07"},
+  {"sv06plus", "Sovol SV06 Plus"}, {"sv06", "Sovol SV06"},
+  {"neptune4max", "Elegoo Neptune 4 Max"}, {"neptune4plus", "Elegoo Neptune 4 Plus"}, {"neptune4pro", "Elegoo Neptune 4 Pro"}, {"neptune4", "Elegoo Neptune 4"},
+  {"ad5mpro", "Flashforge AD5M Pro"}, {"ad5m", "Flashforge AD5M"}, {"ad5x", "Flashforge AD5X"},
+  {"voron24r2", "Voron 2.4"}, {"voron24", "Voron 2.4"}, {"voron2", "Voron 2.4"}, {"vorontrident", "Voron Trident"}, {"trident", "Voron Trident"},
+  {"voron02", "Voron 0"}, {"voron01", "Voron 0"}, {"voron0", "Voron 0"}, {"switchwire", "Voron Switchwire"},
+  {"vcore4", "RatRig V-Core 4"}, {"vcore3", "RatRig V-Core 3"}, {"vminion", "RatRig V-Minion"},
+};
+/* Dashes, dots and capitals do not matter, but the name must stand by itself: "K2Plus-50C1" is not a Plus 5. "k1" and
+   "k2" only count at the start, or after the maker's name: Elegoo's boards are called "znp-k1". */
+static const char *klModelNamed(const char *host) {
+  const auto part = [](char c) { return isalnum((uint8_t)c) != 0; };
+  for (const auto &m : KL_MODELS) {
+    for (const char *from = host; *from; from++) {
+      if (!part(*from) || (from > host && part(from[-1]))) continue;
+      if (strlen(m.says) == 2 && from > host && strncasecmp(host, "creality", 8) != 0) break;
+      const char *at = from, *want = m.says;
+      while (*at && *want) {
+        if (!part(*at)) { at++; continue; }
+        if (tolower((uint8_t)*at) != *want) break;
+        at++; want++;
+      }
+      if (!*want && !part(*at)) return m.model;
+    }
+  }
+  return nullptr;
+}
+static const char *klModel = nullptr;           // from KL_MODELS, nullptr for none
+static bool klSovol = false, klNamed = false;   // it has the network name Sovol gives its printers; it has been asked
+
 /* An object's name as an address takes it. */
 static String klEncode(const char *name) {
   String out;
@@ -1884,7 +1924,7 @@ static int klAsk(const String &base, const String &key, const char *path, const 
   http.useHTTP10(true);
   const int code = body ? http.POST(String(body)) : http.GET();
   JsonDocument filter;
-  filter["result"]["spool_id"] = true;
+  filter["result"]["spool_id"] = filter["result"]["hostname"] = true;
   JsonObject spool = filter["result"]["response"].to<JsonObject>();
   spool["remaining_weight"] = spool["initial_weight"] = true;
   JsonObject fil = spool["filament"].to<JsonObject>();
@@ -1894,15 +1934,16 @@ static int klAsk(const String &base, const String &key, const char *path, const 
   return bad ? 0 : code;
 }
 
-static void klList(const String &base, const String &key) {
+static bool klList(const String &base, const String &key) {
   klListAt = millis() + 30000;   // did not answer: again soon, going by what was known
   WiFiClient net;
   HTTPClient http;
   http.setConnectTimeout(4000);
   http.setTimeout(5000);
-  if (!http.begin(net, base + "/printer/objects/list")) return;
+  if (!http.begin(net, base + "/printer/objects/list")) return false;
   if (key.length()) http.addHeader("X-Api-Key", key);
   http.useHTTP10(true);
+  bool whole = false;
   if (http.GET() == 200) {
     KlListScan list;
     uint8_t part[128];
@@ -1917,9 +1958,34 @@ static void klList(const String &base, const String &key) {
       for (int i = 0; i < n; i++) list.feed((char)part[i]);
       if (left > 0) left = max(0, left - n);
     }
-    if (left <= 0) { klHas = list.has; klListAt = millis() + 600000; }
+    if (left <= 0) { klHas = list.has; klListAt = millis() + 600000; whole = true; }
   }
   http.end();
+  return whole;
+}
+
+/* Which model it is, as far as its network name says. Asked along with the list. */
+static void klWho(const String &base, const String &key) {
+  JsonDocument info;
+  if (klAsk(base, key, "/printer/info", nullptr, info) != 200) return;
+  const char *host = info["result"]["hostname"] | "";
+  klModel = klModelNamed(host);
+  klSovol = !strcasecmp(host, "SPI-XI");
+  klNamed = true;
+}
+
+/* The printer's name for the page and the usage count. What it has goes before what its network is called. nullptr: not
+   known yet, "": none but Klipper. */
+static const char *klName(bool tasked, float width) {
+  /* A Creality K2 answers with the U1's record too, so what has the filament system, or a Creator Status on it, is not a U1. */
+  if (tasked && !klHas.box && !isCreator()) return "Snapmaker U1";
+  const char *named = klModel ? klModel : "";
+  if (tasked && !strncmp(named, "Creality K2", 11)) return named;
+  if (tasked) return width <= 200 ? nullptr : width < 280 ? "Creality K2" : width < 325 ? "Creality K2 Pro" : "Creality K2 Plus";   // as for the length of a Creator Status, below
+  if (klHas.box) return !strncmp(named, "Creality", 8) ? named : "Creality";
+  /* Sovol gives them all one name, and they are nowhere near the same size: 350, 500 and 152 mm. */
+  if (klSovol) return width > 340 && width < 370 ? "Sovol SV08" : width > 490 && width < 530 ? "Sovol SV08 Max" : width > 140 && width < 170 ? "Sovol Zero" : "";
+  return klNamed ? named : nullptr;
 }
 
 /* The active spool, for printers whose owner keeps track of them in Spoolman. */
@@ -1951,10 +2017,10 @@ static void klExtras(JsonObjectConst st, int headIdx) {
      Spoolman, as the external spool. Only one of them, so they do not write over each other. */
   JsonObjectConst task = st["print_task_config"];
   const bool tasked = !task.isNull() && task.size();
-  if (tasked || klHas.box) {
-    /* A Creality K2 answers with the U1's record too, so what has the filament system, or a Creator Status on it, is not a U1. */
-    const char *name = isCreator() || (tasked && klHas.box) ? "Creality K2" : klHas.box ? "Creality" : "Snapmaker U1";
-    if (strcmp(prProduct, name) != 0) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, name, sizeof prProduct); xSemaphoreGive(prLock); }
+  const char *name = klName(tasked, st["toolhead"]["axis_maximum"][0] | 0.0f);
+  if (name && !prRestart && strcmp(prProduct, name) != 0) {
+    xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, name, sizeof prProduct); xSemaphoreGive(prLock);
+    prefs.putString("pmodel", name);   // for the usage count, should the printer be off when it goes
   }
   if (klHas.box && klBox(st["box"])) return;
   if (tasked) {
@@ -1995,7 +2061,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   http.setConnectTimeout(4000);
   http.setTimeout(5000);
   const String base = "http://" + address + ":" + String(port);
-  if ((int32_t)(millis() - klListAt) >= 0) klList(base, key);
+  if ((int32_t)(millis() - klListAt) >= 0 && klList(base, key)) klWho(base, key);
   if ((int32_t)(millis() - klSpoolAt) >= 0) klSpoolman(base, key);
   String url = base +
     "/printer/objects/query?webhooks=state&print_stats=state,print_duration&display_status=progress&virtual_sdcard=progress&heater_bed=temperature,target"
@@ -2134,6 +2200,11 @@ static void printerTask(void *) {
     static uint8_t usedKind = 255;
     static uint16_t usedPort = 0;
     if (ip != usedIp || serial != usedSerial || kind != usedKind || port != usedPort) {
+      if (usedKind != 255) {   // not at the start: the model kept from before is this printer's
+        xSemaphoreTake(prLock, portMAX_DELAY); prProduct[0] = 0; xSemaphoreGive(prLock);
+        prefs.remove("pmodel");
+      }
+      klModel = nullptr; klSovol = klNamed = false;
       usedIp = ip; usedSerial = serial; usedKind = kind; usedPort = port;
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
@@ -4552,7 +4623,7 @@ static void handleStatus() {
   printer["type"] = prKind == PR_KLIPPER ? "klipper" : "bambu";
   printer["ip"] = prIp;
   printer["serial"] = prSerial;
-  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu, or a Snapmaker U1 or a Creality on Klipper)
+  printer["model"] = prProduct;   // what the printer calls itself, "" until it has said (Bambu), or the model worked out for one on Klipper (klName)
   printer["port"] = prPort;
   /* Whether a Moonraker key is set, never the key. */
   printer["hasKey"] = prKind == PR_KLIPPER && prCode.length() > 0;
@@ -5189,7 +5260,12 @@ static void countFields(JsonObject d) {
   f["homeAssistant"] = prefs.getBool("haon", false);
   f["addOn"] = addonShow[0] != 0;
   f["autoUpdate"] = prefs.getBool("updself", false);
-  d["printer"] = prKind == PR_KLIPPER ? String("Klipper") : prIp.length() ? bambuModel() : String("none");
+  char known[sizeof prProduct];
+  xSemaphoreTake(prLock, portMAX_DELAY);
+  strlcpy(known, prProduct, sizeof known);
+  xSemaphoreGive(prLock);
+  /* On Klipper, a model from this firmware's own list (klName), never what the printer or its owner calls it. */
+  d["printer"] = prKind == PR_KLIPPER ? String(known[0] ? known : "Klipper") : prIp.length() ? bambuModel() : String("none");
 }
 /* GET /api/count: the choice and exactly what is sent; POST {on:true|false}: the owner's choice. */
 static void handleCountGet() {
@@ -5950,6 +6026,7 @@ static void handlePrinter() {
     if (code.length() < 4 || code.length() > 16) return sendResult(false, "The access code is 4-16 characters");
   }
   prefs.putString("pip", ip);
+  prefs.remove("pmodel");
   prefs.putString("psn", serial);
   prefs.putString("pcode", code);
   prefs.putUChar("ptype", klipper ? PR_KLIPPER : PR_BAMBU);
@@ -8286,6 +8363,7 @@ void setup() {
     prCode = prefs.getString("pcode", "");
     prKind = prefs.getUChar("ptype", PR_BAMBU);
     prPort = prefs.getUShort("pport", 7125);
+    if (prKind == PR_KLIPPER) strlcpy(prProduct, prefs.getString("pmodel", "").c_str(), sizeof prProduct);
   } else if (isPop()) {
     if (readStockU1Pairing(prIp, prPort)) { prKind = PR_KLIPPER; logLine("Printer: kept the U1 the stock firmware was paired with"); }
   } else if (isCreator()) {

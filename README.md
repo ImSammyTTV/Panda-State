@@ -368,7 +368,7 @@ The bar talks to your printer and, for updates and the add-on store, to GitHub. 
 - why it last restarted (power on, restart, crash, froze, power dipped), and how many crashes since the last report
 - for the last crash: its type, the part of the firmware that was running, a few code addresses, the build, roughly how long it had been running (under a minute, an hour, a day, or longer) and the free memory, rounded
 - which features are on: music mode, Home Assistant, an add-on, installing updates by itself (on or off only)
-- the printer model (for a Bambu printer, from the first three characters of its serial number; the serial itself is never sent)
+- the printer model: for a Bambu printer, from the first three characters of its serial number (the serial itself is never sent); for one on Klipper, a model from Panda State's own list if the bar can tell which it is, or just "Klipper" (the printer's network name is only read on the bar, and never sent)
 
 Nothing about you, your Wi-Fi or your network, and nothing you type in. The time of day it sends is random, so it says nothing about your day.
 
