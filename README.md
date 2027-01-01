@@ -26,6 +26,10 @@ also runs on your own ESP32 board with a light strip.
 - 🖨️ **Bambu Lab, Klipper, a Snapmaker U1 or a Creality K2.**
 - 🌡️ **A real cool-down**: *Ready* only once the bed is cool.
 - 🎨 **Over 30 effects** across nine states.
+- 🎵 **Music mode**: eight styles in your own colours, shared across linked bars.
+- 🔀 **Linked bars**: one look for all your printers, or mirror one bar on another.
+- ✂️ **Segments**: split a strip into up to eight parts, each with its own effect.
+- 🚨 **Error looks**: plate, filament and printer faults can each look different (Bambu Lab).
 - 🧩 **Add-ons**: filament colour, spool left, weather and more.
 - 🏠 **Home Assistant**, set up by itself.
 - ⬆️ **One-click updates** from GitHub.
