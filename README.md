@@ -389,7 +389,7 @@ help with testing this project.
 
 ## Disclaimer
 
-**Unofficial**: not made or supported by BIQU, BigTreeTech or Bambu Lab.
+**Unofficial**: an independent project, not an official product of BIQU, BigTreeTech or Bambu Lab.
 
 Provided **as is**, with no warranty. Installing it may void your warranty or
 leave a device unusable, and **the authors accept no liability** for any damage,
