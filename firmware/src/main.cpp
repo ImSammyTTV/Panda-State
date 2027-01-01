@@ -2050,6 +2050,25 @@ static void klExtras(JsonObjectConst st, int headIdx) {
 }
 
 /**
+ * A Creality K2 heats, levels and calibrates before it says the print has begun: print_stats stays "standby", or as the
+ * last print left it, until then. What gives it away is Klipper being at work (idle_timeout "Printing": moving, or a
+ * command running) with the bed set to heat. At work alone is not enough: moving the head by hand or loading filament
+ * is that too. Kept through the short rests between two steps, but never once the bed is turned off.
+ * Levelling by hand with the bed hot looks the same from here.
+ */
+static const uint32_t K2_PREP_REST_MS = 20000;
+static bool klK2Preparing(JsonObjectConst st, const char *ps) {
+  static uint32_t workedAt = 0;   // when it was last seen preparing, 0 while it is not
+  const bool k2 = isCreator() || (klHas.box && st["print_task_config"].size());
+  const bool between = !strcmp(ps, "standby") || !strcmp(ps, "complete") || !strcmp(ps, "cancelled");
+  const bool bedOn = (st["heater_bed"]["target"] | 0.0f) > 0;
+  if (!k2 || !between || !bedOn) { workedAt = 0; return false; }
+  if (!strcmp(st["idle_timeout"]["state"] | "", "Printing")) workedAt = millis() | 1;
+  else if (workedAt && millis() - workedAt > K2_PREP_REST_MS) workedAt = 0;
+  return workedAt != 0;
+}
+
+/**
  * Klipper, through Moonraker: one small query every two seconds, mapped onto
  * the same words the Bambu link uses (RUNNING, PAUSE, FINISH, FAILED, IDLE) so
  * the cool-down and everything after it is shared. Moonraker's query answer
@@ -2085,6 +2104,7 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   if (klHas.damp[0]) url += "&" + klEncode(klHas.damp) + "=humidity";
   if (klHas.box) url += "&box=T1,T2,T3,T4";
   if (klHas.mmu) url += "&mmu=gate,filament,gate_color,gate_color_rgb,gate_status,gate_material,gate_spool_id";
+  if (klHas.box || isCreator()) url += "&idle_timeout=state";   // for klK2Preparing
   if (!http.begin(net, url)) { prConnected = false; prSetError("That address does not work"); prWait(15000); return; }
   if (key.length()) http.addHeader("X-Api-Key", key);
   http.useHTTP10(true);   // the answer is read straight off the connection below, which a chunked HTTP/1.1 reply would garble
@@ -2115,10 +2135,16 @@ static void klipperPoll(const String &host, uint16_t port, const String &key) {
   else if (!strcmp(ps, "paused")) gcode = "PAUSE";
   else if (!strcmp(ps, "complete")) gcode = "FINISH";
   else if (!strcmp(ps, "error")) gcode = "FAILED";
+  /* A print stopped while the K2 was still preparing leaves "complete" from the one before: that is not finished again. */
+  static bool prepped = false;
+  const bool preparing = klK2Preparing(st, ps) && !klFault;
+  if (preparing) { gcode = "PREPARE"; prepped = true; }
+  else if (strcmp(ps, "complete") != 0) prepped = false;
+  else if (prepped && !klFault) gcode = "IDLE";
   strlcpy(prGcode, gcode, sizeof prGcode);
   /* display_status follows M73 from the slicer when it sends it; virtual_sdcard is the file position. The larger is the better guess. */
   const float shown = max(st["display_status"]["progress"] | -1.0f, st["virtual_sdcard"]["progress"] | -1.0f);
-  prPercent = shown < 0 ? -1 : (int)lroundf(shown * 100);
+  prPercent = preparing ? 0 : shown < 0 ? -1 : (int)lroundf(shown * 100);   // until the print begins, the progress is the last one's
   prBed = st["heater_bed"]["temperature"].isNull() ? NAN : st["heater_bed"]["temperature"].as<float>();
   prBedTarget = st["heater_bed"]["target"].isNull() ? NAN : st["heater_bed"]["target"].as<float>();
   /* The nozzle is the head in use: "extruder" for the first, "extruder1" to "extruder3" for the others. */
