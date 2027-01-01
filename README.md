@@ -382,6 +382,11 @@ Nothing about you, your Wi-Fi or your network, and nothing you type in. The time
 
 ---
 
+## Special thanks
+
+A special thank you to **BIQU** for providing sample boards to
+help with testing this project.
+
 ## Disclaimer
 
 **Unofficial**: not made or supported by BIQU, BigTreeTech or Bambu Lab.
