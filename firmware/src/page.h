@@ -935,6 +935,8 @@ let boardShown=null;   // the board last put in the Firmware section's chooser, 
 const STATES=['idle','preparing','printing','paused','finished','cooling','ready','error','offline'];
 /* What a state that is switched off gives way to (the firmware's ST_INSTEAD). */
 const INSTEAD={idle:'dark',preparing:'printing',printing:'idle',paused:'printing',finished:'ready',cooling:'finished',ready:'idle',error:'idle',offline:'dark'};
+/* Ready off stays on Finished, if that is on. */
+const insteadOf=(n,st)=>n==='ready'&&st.finished&&st.finished.on!==false?'finished':INSTEAD[n];
 const NOTE={preparing:'heating, levelling and calibrating before the first layer'};
 let built=false, busy=0, builtBoard='';
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
@@ -952,7 +954,7 @@ new IntersectionObserver(e=>{pinPast=!e[0].isIntersecting&&e[0].boundingClientRe
 $('pintop').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 
 /* What each state is for, said where it is set. */
-const NOTES={idle:'Shown when the printer has nothing to do.',preparing:'Heating, levelling and calibrating before the first layer.',printing:'Shown while a print is running. The fill follows the print\u2019s progress.',paused:'Shown while a print is paused.',finished:'Shown when a print ends, before the bed cools.',cooling:'After a print, while the bed cools. A fill drains as it does.',ready:'The print is done and cool, ready to take off. Idle takes over after two hours.',error:'Shown when the printer stops for a problem.',offline:'Shown when the bar cannot reach the printer.'};
+const NOTES={idle:'Shown when the printer has nothing to do.',preparing:'Heating, levelling and calibrating before the first layer.',printing:'Shown while a print is running. The fill follows the print\u2019s progress.',paused:'Shown while a print is paused.',finished:'Shown after a print while Cooling or Ready is switched off.',cooling:'After a print, while the bed cools. A fill drains as it does.',ready:'The print is done and cool, ready to take off. Idle takes over after two hours.',error:'Shown when the printer stops for a problem.',offline:'Shown when the bar cannot reach the printer.'};
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1),lowFirst=t=>t.replace(/^[A-Z](?=[a-z ])/,c=>c.toLowerCase());   // not the L of LED
 const fxName=(fx,name)=>fx==='newyear'?'New Year':fx==='marquee'?(name==='cooling'?'Drains, with a moving band':'Fill with a moving band'):fx==='fill'?(name==='cooling'?'Drains as the bed cools':'Fill with progress'):cap(fx);
 /* Ready-made looks: a colour for every state. Apply sends only the colours, so each state keeps its effect and speed. */
@@ -1037,7 +1039,7 @@ function stateRow(s,name){
     chips.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{fx.value=b.dataset.fx;fx.onchange();});chips.lastChild.onclick=()=>q('.fx').classList.toggle('showall');};
   const paint=()=>{const isF=fx.value==='fill'||fx.value==='marquee',bg=isF&&(!own||none),c2=bg?'#1A1D25':none?colour.value:colour2.value,c2v=bg?null:none?colour.value:colour2.value;
     lookStrip(sw,fx.value,colour.value,c2v);sw.sim=lookSim({colour:colour.value,colour2:c2v,effect:fx.value,speed:+speed.value});
-    ds.textContent=!on.checked?'Skipped: '+(INSTEAD[name]==='dark'?'the bar goes dark':'shows the '+INSTEAD[name]+' look instead')
+    ds.textContent=!on.checked?'Skipped: '+(insteadOf(name,s.config.states)==='dark'?'the bar goes dark':'shows the '+insteadOf(name,s.config.states)+' look instead')
       :fxName(fx.value,name)+(fx.value==='solid'?'':' \u00b7 speed '+speed.value)+(+level.value?' \u00b7 '+level.value+'%':'')+(+limit.value?' \u00b7 then '+then+' after '+limit.selectedOptions[0].textContent.split(',')[0]:'')+(row.kindsOn?row.kindsOn():'');
     row.classList.toggle('off',!on.checked);q('.sq').style.background=colour.value;dots[0].style.background=colour.value;dots[1].style.background=none||bg?'':c2;dots[1].classList.toggle('unset',none||bg);
     cfs[0].querySelector('i').style.background=colour.value;cfs[0].querySelector('.hx').textContent=colour.value.toUpperCase();

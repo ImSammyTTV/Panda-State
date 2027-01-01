@@ -2469,6 +2469,8 @@ static State printerState(float &fill) {
   }
   const float left = max(timeLeft, bedLeft);
   if (left > 0) { fill = left * 100; return ST_COOLING; }
+  /* With Ready switched off, Finished is shown in its place (stateSwitchedOn) for as long as its own time limit says: the two hours below are Ready's. */
+  if (!looks[ST_READY].on) return ST_READY;
   /* Nothing reports the part being taken off, so "ready" is not held for ever. */
   const uint32_t since = finishedAt ? finishedAt : finishSeenAt;
   if (since && millis() - since > 2UL * 3600000UL) return ST_IDLE;
@@ -2872,8 +2874,9 @@ static Look stateLook(State state, Source source) {
 }
 static const char *SRC_NAMES[] = {"none", "preview", "controller", "printer"};
 
-/* A state switched off on the page gives way to the next one that is on: cooling off goes straight to finished (or ready), preparing off shows printing. A look being tried is always shown as it is. */
+/* A state switched off on the page gives way to the next one that is on: cooling off goes straight to finished (or ready), preparing off shows printing. Ready off stays on finished, if that is on: the print is still there to be taken off (issue 30; it went to idle, whatever Finished's time limit said). A look being tried is always shown as it is. */
 static State stateSwitchedOn(State state) {
+  if (state == ST_READY && !looks[ST_READY].on && looks[ST_FINISHED].on) return ST_FINISHED;
   for (int hops = 0; hops < ST_COUNT && state < ST_OFF && !looks[state].on; hops++) state = (State)ST_INSTEAD[state];
   return state < ST_OFF && !looks[state].on ? ST_OFF : state;
 }
