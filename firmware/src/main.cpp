@@ -1415,8 +1415,9 @@ static struct {
   int extId, extSnow;
   /* 0.7.16: how much is left on each spool, the AMS's dryness, the time left and the temperatures. -2: not in this message. */
   int slotRemain; int unitRemain[4]; int unitHumid, unitHumidRaw;
-  int timeLeft; float nozzle, nozzleTarget, bedTarget, chamber;
-  bool gotTimeLeft, gotNozzle, gotNozzleTarget, gotBedTarget, gotChamber;
+  int timeLeft; float nozzle, nozzleTarget, bedTarget, chamber, chamberTarget;
+  bool gotTimeLeft, gotNozzle, gotNozzleTarget, gotBedTarget, gotChamber, gotChamberTarget;
+  uint32_t ctc; bool gotCtc;   // newer printers' own place for the chamber's temperature
   int stage; bool gotStage;   // 0.7.19: print.stg_cur, what the printer is doing (levelling, heating the bed...)
   int layer; bool gotLayer;   // 0.7.25: print.layer_num, 0 until the first layer starts
   uint32_t printError; bool gotPrintError;
@@ -1473,7 +1474,8 @@ static volatile int prLayer = -1;    // the layer the print is on, -1 not known
 static volatile int8_t prDoor = -1;  // 1 the printer's door is open, 0 shut, -1 not known (no sensor, or not said yet)
 static volatile int8_t prLight = -1; // 1 the printer's chamber light is on, 0 off, -1 not known (not a Bambu printer, or not said yet)
 static volatile float prNozzle = NAN, prNozzleTarget = NAN, prBedTarget = NAN, prChamber = NAN;
-static volatile float prChamberTarget = NAN; // what a Klipper printer's chamber heater is set to, 0 when it is off; NAN: no such heater, or not said
+static volatile float prChamberTarget = NAN; // what the printer's chamber heater is set to, 0 when it is off; NAN: not said, or a Klipper printer with no such heater
+static bool prCtcSeen = false;   // Bambu: the printer has given its chamber's temperature in device.ctc, which then counts over chamber_temper
 
 /* "F72323FF" is colour then alpha; an alpha of 00 (or no colour) is an empty tray. */
 static bool trayColour(const char *text, uint32_t &out) {
@@ -1510,6 +1512,9 @@ static void scanFinish() {
   else if (!strcmp(p1, "print") && !strcmp(k, "nozzle_target_temper")) { scan.nozzleTarget = atof(v); scan.gotNozzleTarget = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "bed_target_temper")) { scan.bedTarget = atof(v); scan.gotBedTarget = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "chamber_temper")) { scan.chamber = atof(v); scan.gotChamber = true; }
+  else if (!strcmp(p1, "print") && !strcmp(k, "ctt")) { scan.chamberTarget = atof(v); scan.gotChamberTarget = true; }
+  /* The H2 series, X2D and P2S: device.ctc.info.temp, the temperature in the low 16 bits and the target in the high ones. */
+  else if (!strcmp(k, "temp") && !strcmp(p1, "info") && !strcmp(p2, "ctc")) { scan.ctc = strtoul(v, nullptr, 10); scan.gotCtc = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "stg_cur")) { scan.stage = atoi(v); scan.gotStage = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "layer_num")) { scan.layer = atoi(v); scan.gotLayer = true; }
   else if (!strcmp(p1, "print") && !strcmp(k, "print_error")) { scan.printError = strtoul(v, nullptr, 10); scan.gotPrintError = true; }
@@ -1654,7 +1659,11 @@ static void scanCommit() {
   if (scan.gotNozzle) prNozzle = scan.nozzle;
   if (scan.gotNozzleTarget) prNozzleTarget = scan.nozzleTarget;
   if (scan.gotBedTarget) prBedTarget = scan.bedTarget;
-  if (scan.gotChamber) prChamber = scan.chamber;
+  if (scan.gotCtc) { prCtcSeen = true; prChamber = scan.ctc & 0xFFFF; prChamberTarget = scan.ctc >> 16; }
+  else if (!prCtcSeen) {
+    if (scan.gotChamber) prChamber = scan.chamber;
+    if (scan.gotChamberTarget) prChamberTarget = scan.chamberTarget;
+  }
   if (scan.gotStage) prStage = scan.stage;
   if (scan.gotLayer) prLayer = scan.layer;
   /* 0x0300400C "the task was canceled", 0x0500400E "printing was cancelled". Printers set print_error back to 0 while still saying FAILED, so 0 changes nothing; any other error, or the next print, does. */
@@ -2209,7 +2218,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prCtcSeen = false; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
       klHas = {}; klSpool.id = 0; klListAt = klSpoolAt = millis();
       prDownSince = 0;
     }
@@ -5243,6 +5252,17 @@ static void countNoteStart() {
   prefs.putString("cpend", out);
 }
 static String bambuModel();
+/* Whether the printer has a chamber heater and says it is off. One that has none gives a target of 0 as well (the P2S), so a
+   Bambu printer goes by its model: the X1E, X2D, H2 and H3 series have one, as Bambu Studio's own list has it. A target
+   under 40 C does not start it. */
+static bool chamberHeaterOff() {
+  const float target = prChamberTarget;
+  if (isnan(target)) return false;
+  if (prKind == PR_KLIPPER) return target <= 0;
+  if (target >= 40) return false;
+  const String model = bambuModel();
+  return model.startsWith("X1E") || model.startsWith("X2D") || model.startsWith("H2") || model.startsWith("H3");
+}
 static void countFields(JsonObject d) {
   d["id"] = prefs.getString("cid", "");
   d["board"] = boardId()[0] ? boardId() : "unknown";
@@ -7483,7 +7503,7 @@ static void faTick() {
         faValue = c;
         /* A chamber heater that is off means nothing is warming up (PLA, PETG): the bar stays with the print. A printer
            that has no such heater, or does not say, warms its chamber with the bed alone, and shows it all through the print. */
-        if (!(prChamberTarget <= 0)) fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f);
+        if (!chamberHeaterOff()) fill = constrain((c - faMin) / (faMax - faMin) * 100, 0.0f, 100.0f);
       }
     }
     faError = why;
