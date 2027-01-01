@@ -136,7 +136,7 @@ than the other boards and stays on its stock firmware: please open an issue.
 **On the Panda Status, Lux and RGB Controller:** Music mode works while a bar
 with a microphone (a P2, PopStatus or Creator Status) is linked to it, the button
 only starts the hotspot, the RGB Controller shows the bar's colour on both
-channels (or one half on each), and the Lux's white LEDs are not used yet.
+channels (or one half on each), and white on the Lux comes from its own white LEDs.
 
 **A bar still on 0.7.32 or earlier** updates from its own page like any other:
 each release also carries copies named `panda-<board>-custom` for
