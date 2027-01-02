@@ -449,7 +449,7 @@ select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-righ
 .grtag{flex:none;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;background:rgba(53,208,127,.14);color:#5FE39C}
 .grtag.wait{background:rgba(255,200,61,.14);color:#FFC83D}
 #grmembers:empty{display:none}#grmembers{margin-top:12px}
-#fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
+#flrows label:first-child{border-top:1px solid var(--line)}#fold-group .knote{margin-top:14px}#fold-group .sfoot{margin-top:14px}
 /* What linking shares, as rows like the rest of Settings, with Unlink as the last row. */
 .grshare .srow2>button{flex:none;height:34px;padding:0 16px;border-radius:12px;font-weight:600}#grmsg:empty{display:none}
 /* On a phone a box beside its button takes what room is left, so the button stays inside the card. */
@@ -470,6 +470,8 @@ body.insu{overflow:hidden}
 .sustep{font-size:12px;font-weight:600;color:var(--t2)}
 .sucard h1{margin:14px 0 0;font-size:32px;line-height:1.12;font-weight:650;letter-spacing:-.02em}
 .susub{margin:0 0 6px;font-size:15px;line-height:1.45;color:var(--t2)}
+#sulink:empty{display:none}.sulkh{display:flex;flex-direction:column;gap:3px;margin:2px 2px 10px}.sulkh b{font-size:15px;font-weight:650}.sulkh span,.sulkm{font-size:13px;line-height:1.45;color:var(--t2)}.sulkm{margin:8px 2px 0}
+#sulink .suopt{cursor:default}#sulink .suopt>button{flex:none;height:38px;padding:0 18px;border-radius:12px;font-weight:600}#sulink .netbusy{padding:4px 2px}
 .sunote{margin:0;font-size:13px;line-height:1.45;color:var(--t2)}
 .sufoot{padding-top:10px;display:flex;align-items:center;gap:16px}@media(max-width:560px){.sufoot:not(.eq){flex-wrap:wrap;justify-content:center;gap:6px 18px}.sufoot:not(.eq) #sunext{flex:1 0 100%;order:-1;margin-bottom:4px}}
 .sufoot.eq #suback,.sufoot.eq #sunext{flex:1;min-width:0;height:50px;margin:0;padding:0 18px;border-radius:16px;font-size:16px;font-weight:650;background:rgba(128,128,128,.12);color:inherit;border:1px solid rgba(128,128,128,.32);text-decoration:none}
@@ -871,6 +873,11 @@ main{transition:opacity .25s}body.wait main{opacity:0}
   <summary><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span class="tt"><h2>Firmware</h2><span class="sum" id="fwsum"></span></span><i class="chev"></i></summary>
   <div class="prcard"><span class="kic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></svg></span><span class="nm"><b id="updtitle"></b><span class="ds" id="updsub"></span></span><button id="updcheck">Check for updates</button><button class="go" id="updinstall" hidden>Install</button></div>
   <div class="prog" id="updprog" hidden><i></i></div>
+  <div id="fleetbox" hidden>
+  <div class="lkhead" style="margin-top:22px"><b>All your bars</b></div>
+  <div class="klist prsw"><div class="srow2"><span class="nm"><b id="fltitle"></b><span class="ds" id="flsub" aria-live="polite"></span></span><button id="flgo"></button></div><div id="flrows"></div></div>
+  <div class="msg" id="flmsg"></div>
+  </div>
   <div class="prstats fwst adv" id="slots"></div>
   <div class="klist prsw"><label class="srow2"><span class="nm"><b>Look for a new release once a day</b></span><span class="swt"><input type="checkbox" id="updauto" role="switch"><i></i></span></label><label class="srow2" id="updselfrow"><span class="nm"><b>Install it by itself</b><span class="ds" id="updselfds"></span></span><span class="swt"><input type="checkbox" id="updself" role="switch"><i></i></span></label><div class="srow2" id="updwin" hidden><span class="nm"><b>When</b></span><span class="sutimes"><input type="time" id="updfrom" aria-label="Install from"> to <input type="time" id="updto" aria-label="Install until"></span></div></div>
   <div class="lkhead" style="margin-top:22px"><b>Help make Panda State better</b></div>
@@ -939,6 +946,7 @@ const INSTEAD={idle:'dark',preparing:'printing',printing:'idle',paused:'printing
 const insteadOf=(n,st)=>n==='ready'&&st.finished&&st.finished.on!==false?'finished':INSTEAD[n];
 const NOTE={preparing:'heating, levelling and calibrating before the first layer'};
 let built=false, busy=0, builtBoard='';
+document.addEventListener('input',()=>{busy=Date.now();},true);   // a slider being dragged, too: a refresh in the middle moved it back
 const bar=$('bar'); for(let i=0;i<25;i++) bar.appendChild(document.createElement('i'));
 const PIN=[];for(let i=0;i<25;i++)PIN.push($('pinbar').appendChild(document.createElement('i')));
 /* The glow's colours glide to each new reading over the time until the next, drawn only while they are moving. */
@@ -1072,7 +1080,7 @@ function build(s){
   if(s.printer.type==='klipper'){$('klhost').value=s.printer.ip||'';$('klport').value=s.printer.port||7125;}else{$('prip').value=s.printer.ip||''; $('prsn').value=s.printer.serial||'';}
   const h=s.homeAssistant; haOn=h.on; paintHa(); $('hahost').value=h.host; $('haport').value=h.port; $('hauser').value=h.user; $('haprefix').value=h.prefix; $('hatopic').textContent=h.topic;
 
-  const p2=s.board==='p2'||s.board==='popstatus'||s.board==='creator',grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic; $('sl-musicb').hidden=!showMusic;
+  const p2=ownMic(s),grouped=!!(s.group&&s.group.members&&s.group.members.length); const showMusic=p2||grouped||s.mode==='music'||!!(s.config.music&&s.config.music.idle); $('moderow').hidden=!showMusic; $('fold-music').hidden=!showMusic; $('sl-musicb').hidden=!showMusic;
   chipFill(s);$('boardask').hidden=!!s.board; if(boardShown!==s.board){boardShown=s.board;$('boardsel').value=s.board;ownFill(s);}
   /* Installed over stock firmware that names a board this is not made for: said plainly, with the way back, before anyone picks a board it is not. */
   const os=s.otherSlot||{}, alien=!s.board&&!onlyOwn(s)&&os.project&&!os.ours&&!os.panda&&!plainName(os)?os.project:'';
@@ -1478,6 +1486,37 @@ function renderUpdate(s){
   const stock=s.otherSlot&&s.otherSlot.ours===false;
   $('updselfds').hidden=u.auto&&!stock;$('updselfds').textContent=!u.auto?'Needs the daily look above.':stock?'Not the first update: install that one yourself, after saving the '+(plainName(s.otherSlot)?'old':'stock')+' firmware, as it writes over it.':'At the time below, and only when nothing is printing. A release that will not start is undone.';
 }
+/* Every bar updated from this page: found, ticked, then one at a time. The bar does the work, so the page can be closed meanwhile. */
+const flOff=new Set();
+function flPicked(s){const f=s.fleet,stock=s.otherSlot&&s.otherSlot.ours===false;
+  return {bars:(f.bars||[]).filter(b=>b.state==='can'&&!flOff.has(b.id)).map(b=>b.id),self:s.update.phase==='available'&&!stock&&!flOff.has('self')};}
+function renderFleet(s){
+  const f=s.fleet||{phase:'idle'},u=s.update,v=t=>String(t||'').replace(/^v/,''),bs=f.bars||[],ready=f.phase==='ready',run=f.phase==='running',stock=s.otherSlot&&s.otherSlot.ours===false;
+  $('fleetbox').hidden=!((s.barsKnown||0)+(s.group&&s.group.members?s.group.members.length:0)||bs.length||f.message);
+  if($('fleetbox').hidden)return;
+  const own=u.phase==='downloading'||u.phase==='installed',p=ready?flPicked(s):{bars:[],self:false},n=p.bars.length+(p.self?1:0),can=bs.some(b=>b.state==='can')||u.phase==='available'&&!stock;
+  const mine=bs.filter(b=>['queued','installing','restarting','done','failed'].includes(b.state)),at=mine.findIndex(b=>b.state==='installing'||b.state==='restarting');
+  $('fltitle').textContent=f.phase==='looking'?'Looking for your bars\u2026':run?'Updating your bars'+(at>=0?' \u00b7 '+(at+1)+' of '+(mine.length+(f.self?1:0)):''):ready?(can?'Version '+v(f.latest)+' is ready to install':bs.length?'Nothing to install':'No other bars found'):f.phase==='stopped'?'Not finished':f.message?'Done':'Update them all from here';
+  $('flsub').textContent=f.phase==='looking'?'And for the newest version on GitHub.':run?(f.stopping?'Stopping after this one.':'You can close this page: the bar carries on.'):ready?(can?'One at a time. If one fails, the rest are left alone.':bs.length?'':'They need to be on, on this network, and on Panda State 1.0 or later.'):f.message||'Finds the bars on your network and updates them one at a time.';
+  const g=$('flgo');g.textContent=run?'Stop':ready&&can?'Update '+n+(n===1?' bar':' bars'):ready||f.phase==='done'||f.phase==='stopped'?'Look again':'Find bars';
+  g.className=ready&&can?'go':run?'warnb':'';g.disabled=f.phase==='looking'||own||run&&f.stopping||ready&&can&&!n;
+  $('updinstall').disabled=run;
+  const say=b=>({current:'Up to date',can:'Can go to '+v(f.latest)+(b.printing?' \u00b7 following a print':''),stock:'Its first update is done on its own page, where you can save its old firmware first',trial:'Just updated: still on trial, try again in a minute',away:'Not answering',locked:'Its page password differs',queued:'Waiting its turn',installing:'Installing'+(b.percent?' \u00b7 '+b.percent+'%':'\u2026'),restarting:'Restarting and checking the new version\u2026',done:'Updated',failed:b.why||'Failed',notstarted:'Not started'})[b.state]||'';
+  const rows=bs.map(b=>({...b,key:b.id}));
+  if(rows.length||ready)rows.push({key:'self',name:(s.barName||s.boardName||'This bar')+' (this bar)',version:s.version,state:u.phase==='downloading'?'installing':u.phase==='installed'?'restarting':u.phase==='failed'&&!ready?'failed':u.phase!=='available'?'current':stock?'stock':run&&f.self?'queued':'can',percent:u.percent,why:u.message});
+  const h=f.phase==='looking'?'':rows.map(b=>'<label class="srow2"><span class="nm"><b>'+esc(b.name)+'</b><span class="ds">'+(b.version?esc(b.version)+' \u00b7 ':'')+esc(say(b))+'</span></span>'
+    +(ready&&b.state==='can'?'<span class="swt"><input type="checkbox" role="switch" data-fl="'+esc(b.key)+'" aria-label="Update '+esc(b.name)+'"'+(flOff.has(b.key)?'':' checked')+'><i></i></span>':'')+'</label>').join('');
+  if(h!==$('flrows').dataset.h){$('flrows').dataset.h=h;$('flrows').innerHTML=h;
+    $('flrows').querySelectorAll('[data-fl]').forEach(c=>c.onchange=()=>{c.checked?flOff.delete(c.dataset.fl):flOff.add(c.dataset.fl);if(last)renderFleet(last);});}
+}
+$('flgo').onclick=async()=>{const s=last,f=s&&s.fleet;if(!f)return;$('flmsg').textContent='';
+  const send=async b=>{const r=await post('/api/update/all',b);if(!r.ok)$('flmsg').textContent=r.message||'That did not work';return r;};
+  if(f.phase==='running')return send({stop:true});
+  const p=f.phase==='ready'?flPicked(s):{bars:[]},n=p.bars.length+(p.self?1:0);
+  if(!n){flOff.clear();if((await send({look:true})).ok){f.phase='looking';renderFleet(s);}return;}
+  const busyOnes=(f.bars||[]).some(b=>p.bars.includes(b.id)&&b.printing)||p.self&&['printing','paused','preparing'].includes(s.state);
+  ask({title:'Update '+n+(n===1?' bar':' bars')+' to '+String(f.latest).replace(/^v/,'')+'?',sub:'Each downloads it from GitHub, checks it and restarts into it'+(n>1?', one bar after another':'')+(p.self&&n>1?', this one last':'')+'. Allow about two minutes a bar.'
+    +(busyOnes?' A print that is running carries on: only the lights stop following it for a moment.':''),ok:'Update',act:async()=>{const r=await post('/api/update/all',{install:true,bars:p.bars,self:p.self});if(!r.ok)throw new Error(r.message||'It did not start');}});};
 let tryAt=0,tryKey='';
 function renderWifi(s){
   /* How the last network given went, said once: not joined (the bar is back on the old one), or joined, to the page that gave it. */
@@ -1610,8 +1649,10 @@ function renderGroup(s){
    Opens by itself on a bar fresh from the stock firmware (the bar decides that once, on its first start), and again
    from Firmware. Four steps: board, Wi-Fi, printer, lights. The bar keeps the step, so after it joins Wi-Fi the page,
    opened again on that network, carries on where it was. Skip set-up, or the last step, closes it for good. */
-const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',hid:false,hidden:null,kind:'',form:false,pairing:false,foundSig:'',look:''};
-const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','A light strip'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 12 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone'],custom:['My own board','']};
+const SU={open:false,closed:false,step:1,board:'',wifiJoin:false,nets:null,net:'',hid:false,hidden:null,kind:'',form:false,pairing:false,foundSig:'',look:'',lk:null};
+/* A board with a microphone of its own; the original Panda Status once its chip has answered. */
+const ownMic=s=>s.board==='p2'||s.board==='popstatus'||s.board==='creator'||(s.board==='status'&&!!s.mic&&s.mic.found);
+const SUBOARDS={p2:['Panda Status P2','25 LEDs and a microphone'],status:['Panda Status (original)','25 LEDs and a microphone'],lux:['Panda Lux RGB','16 RGBW LEDs'],rgb:['Panda RGB Controller','Two 24 V channels'],popstatus:['PopStatus','27 LEDs and a microphone'],aura:['Panda Aura A1','60 LEDs along the gantry'],auramini:['Panda Aura A1 mini','42 LEDs along the gantry'],creator:['Creator Status','24, 29 or 34 LEDs (K2, K2 Pro, K2 Plus) and a microphone'],custom:['My own board','']};
 const SUTICK='<span class="suic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></span>';
 /* The usage count: asked once, with two equal answers and nothing chosen for the owner, then a switch under Firmware. */
 let countAsked=false;
@@ -1639,9 +1680,9 @@ $('counton').onchange=async()=>{busy=Date.now();const r=await post('/api/count',
 $('countsee').onclick=async(e)=>{e.preventDefault();e.stopPropagation();const body=await countShow();
   ask({title:'What the count sends, and why',ok:''});$('mbody').innerHTML=body;$('mbody').className='notes';$('mok').hidden=true;$('mcancel').textContent='Close';};
 function suCheck(s){if(!s.setup||SU.closed)return;if(!s.setup.done&&!SU.open)suOpen(s.setup.step||1);if(SU.open)suLive(s);}
-function suOpen(n){SU.open=true;SU.closed=false;SU.step=Math.min(5,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').prepend(document.querySelector('.glow'));$('su').hidden=false;document.body.classList.add('insu');suDraw();}
+function suOpen(n){SU.lk=null;SU.open=true;SU.closed=false;SU.step=Math.min(5,Math.max(1,n));SU.board='';SU.wifiJoin=false;SU.form=false;SU.pairing=false;$('su').prepend(document.querySelector('.glow'));$('su').hidden=false;document.body.classList.add('insu');suDraw();}
 function suClose(){SU.open=false;SU.closed=true;$('pin').before(document.querySelector('.glow'));$('su').hidden=true;document.body.classList.remove('insu');}
-function suGo(n){SU.step=n;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post('/api/setup',{step:n});suDraw();$('su').scrollTop=0;}
+function suGo(n){SU.step=n;if(!SU.lk||SU.lk.st!=='busy')SU.lk=null;SU.wifiJoin=false;SU.form=false;SU.pairing=false;post('/api/setup',{step:n});suDraw();$('su').scrollTop=0;}
 $('suskip').onclick=async()=>{await post('/api/setup',{done:true});suClose();};
 function suSet(title,sub,body,note,back,next){
   $('sut').textContent=title;$('susub').textContent=sub;$('subody').innerHTML=body;$('sunote').textContent=note||'';$('sunote').hidden=!note;
@@ -1699,7 +1740,7 @@ function suWifi(s){
       if(!h||h===s.hostname){suGo(3);return;}
       $('sunext').disabled=true;await post('/api/setup',{step:3});
       const r=await post('/api/hostname',{name:h});
-      if(!r.ok){$('sumsg').textContent=r.message||'Not saved';$('sunext').disabled=false;return;}
+      if(!r.ok){post('/api/setup',{step:2});$('sumsg').textContent=r.message||'Not saved';$('sunext').disabled=false;return;}
       location.href='http://'+h+'.local'+location.pathname;
     };
     return;
@@ -1780,8 +1821,48 @@ function suFound(s){
   for(const r of document.getElementsByName('sufound'))r.onchange=()=>{const f=list[+r.value];$('suip').value=f.ip;$('susn').value=f.serial;$('sucode').focus();};
   if(list.length===1&&!$('suip').value&&!$('susn').value){const r=document.getElementsByName('sufound')[0];r.checked=true;$('suip').value=list[0].ip;$('susn').value=list[0].serial;}
 }
+/* A new bar beside others: on the Lights step it is offered a place in their group, as the looks are what a group shares.
+   Offered, never done by itself: it replaces this bar's looks, and two homes can share a network. */
+/* The bars found, sorted into the groups they are in; a bar linked with none is one by itself. Bars that have missed a change may not list each other both ways, so either way counts. */
+function barGroups(list){const left=new Map(list.map(b=>[b.id,b])),out=[];
+  while(left.size){const g=[left.values().next().value];left.delete(g[0].id);
+    for(let i=0;i<g.length;i++)for(const b of [...left.values()])if((g[i].with||[]).includes(b.id)||(b.with||[]).includes(g[i].id)){g.push(b);left.delete(b.id);}
+    const best=g.reduce((a,b)=>(b.links||0)>(a.links||0)?b:a),n=Math.max(g.length,(best.links||0)+1);
+    out.push({n,ip:best.ip,ids:g.map(b=>b.id),names:nameList(g.map(b=>b.name),n-g.length),locked:!!best.locked});}
+  return out.sort((a,b)=>b.n-a.n);}
+function nameList(a,more){const l=a.slice();if(more>0)l.push(more+' more');return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];}
+async function suNear(){
+  const L=SU.lk={st:'look',groups:[]};
+  for(let i=0;i<50&&SU.open&&SU.lk===L;i++){let r={};try{r=await fetch('/api/bars'+(i===0?'?again=1':'')).then(x=>x.json());}catch(e){}
+    if(r.bars){L.groups=barGroups(r.bars);break;}
+    await new Promise(z=>setTimeout(z,1000));}
+  if(SU.lk===L&&L.st==='look'){L.st='offer';suLinkDraw(last||{});}
+}
+function suLinkDraw(s){
+  const E=$('sulink'),L=SU.lk;if(!E||!L)return;
+  const m=s.group&&s.group.members||[];let h='';
+  if(m.length)h='<div class="sugood">'+SUTICK+'<span class="sn"><b>Linked with '+esc(nameList(m.map(x=>x.name||x.id),0))+'</b><span>It shows their looks. A change here now changes them all.</span></span></div>';
+  else if(L.st==='look')h=s.barsKnown?'<div class="netbusy"><i class="spin"></i>Looking for your other bars\u2026</div>':'';
+  else if(L.groups.length)h='<div class="sulkh"><b>Link with your other bars?</b><span>This bar takes their looks, and a change on any of them reaches them all.</span></div><div class="suopts one">'
+    +L.groups.map((g,i)=>'<div class="suopt"><span class="sn"><b>'+esc(g.names)+'</b><span>'+(g.locked?'Has a page password. Give this bar the same one in Settings, then link them there.':g.n>1?g.n+' bars linked together':'Not linked with other bars yet')+'</span></span>'
+      +(g.locked?'':'<button class="go" data-i="'+i+'"'+(L.st==='busy'?' disabled':'')+'>'+(L.st==='busy'&&L.i===i?'Linking\u2026':'Link')+'</button>')+'</div>').join('')+'</div>'+(L.msg?'<div class="sulkm" role="status">'+esc(L.msg)+'</div>':'');
+  if(h===E.dataset.h)return;E.dataset.h=h;E.innerHTML=h;
+  for(const b of E.querySelectorAll('[data-i]'))b.onclick=async()=>{L.i=+b.dataset.i;L.st='busy';L.msg='';L.at=Date.now();suLinkDraw(last||{});
+    const r=await post('/api/group',{join:L.groups[L.i].ip});if(!r.ok){L.st='offer';L.msg=r.message||'Not linked';suLinkDraw(last||{});}};
+}
+function suLinkLive(s){
+  const L=SU.lk,g=s.group;if(!L||!g)return;
+  const n=(g.members||[]).length;
+  if(L.st==='busy'&&!n&&!g.busy&&Date.now()-L.at>4000){L.st='offer';L.msg=g.message||'Not linked';}
+  if(L.was===0&&n){L.st='done';L.doneAt=Date.now();L.rev=-1;}
+  L.was=n;
+  /* The looks arrive just after the link: the step is drawn again so its brightness and times are the group's. */
+  if(L.doneAt&&Date.now()-L.doneAt<60000&&L.rev!==g.rev&&!TP.el){L.rev=g.rev;SU.look='';suLights(s);}
+  suLinkDraw(s);
+}
 /* What changes while a step is open: the printers heard, and whether the one just paired answers. */
 function suLive(s){
+  if(SU.step===4)suLinkLive(s);
   if(SU.step===3&&SU.kind==='bambu'&&!SU.pairing)suFound(s);
   if(SU.step===3&&SU.pairing&&$('suprres')){
     const p=s.printer||{};
@@ -1800,13 +1881,15 @@ function suLive(s){
 function suLights(s){
   const c=s.config||{},sc=c.schedule||{},mic=s.mic&&s.mic.found;
   suSet('Set the lights','Apply a look, or tap a state to try it. Change anything later on the main page.',
-    '<div class="sustrip" id="sustrip" aria-hidden="true">'+'<i></i>'.repeat(25)+'</div>'
+    '<div class="sustrip" id="sustrip" aria-hidden="true">'+'<i></i>'.repeat(25)+'</div><div id="sulink"></div>'
     +'<div class="sulooks">'+Object.entries(LOOKS).map(([nm,L])=>'<div class="sulook'+(nm===SU.look?' sel':'')+'"><span><b>'+nm+'</b><span class="sud" aria-hidden="true">'+['idle','printing','paused','finished','error'].map(x=>'<i style="background:'+L[x]+'"></i>').join('')+'</span></span><button data-look="'+nm+'">'+(nm===SU.look?'Applied':'Apply')+'</button></div>').join('')+'</div>'
     +'<div class="suchips" role="group" aria-label="Try a state">'+STATES.map(x=>'<button data-s="'+x+'"><i style="background:'+ROWS[x].colour.value+'"></i>'+cap(x)+'</button>').join('')+'</div>'
     +'<label class="subri"><span>Brightness</span><input id="subri" type="range" min="0" max="100" value="'+(c.brightness||0)+'"><b id="subriv">'+(c.brightness||0)+'%</b></label>'
     +'<div class="suopts one"><div class="suopt"><span class="sn"><b>Dark at night</b><span class="sutimes"><input type="time" id="sufrom" aria-label="Dark from" value="'+esc(sc.from||'22:00')+'"> to <input type="time" id="suto" aria-label="Dark until" value="'+esc(sc.to||'07:00')+'"></span></span><label class="swt"><input type="checkbox" id="sudark" role="switch" aria-label="Dark at night"'+(sc.enabled?' checked':'')+'><i></i></label></div>'
     +(mic?'<label class="suopt"><span class="sn"><b>Dance to music</b><span>Uses the microphone on the bar</span></span><span class="swt"><input type="checkbox" id="sumusic" role="switch"'+(c.mode==='music'?' checked':'')+'><i></i></span></label>':'')+'</div>',
     '','Skip for now','Looks good');
+  if(!SU.lk)suNear();
+  suLinkDraw(last||s);
   for(const b of document.querySelectorAll('.sulook button'))b.onclick=async()=>{await applyLook(b.dataset.look);SU.look=b.dataset.look;suLights(last||s);};
   /* The state tapped stays lit for the 8 seconds the bar shows it. */
   for(const b of document.querySelectorAll('.suchips button'))b.onclick=()=>{post('/api/preview',{state:b.dataset.s,progress:60,seconds:8});
@@ -1879,9 +1962,12 @@ function drawBars(members){
   if(!Array.isArray(bars))return;
   const ids=new Set((members||[]).map(x=>x.id));
   L.innerHTML='<div class="nethead"><span>'+(bars.length?bars.length+(bars.length===1?' other bar':' other bars')+' found':'No other bars found. A bar on Panda State 0.7 or earlier is not listed: update it first.')+'</span><button id="barscan">Look again</button></div><div class="rows">'
-    +bars.map(b=>'<div class="netrow barrow"><span class="nm"><b>'+esc(b.name)+'</b><span class="ds">'+esc(b.ip)+(b.version?' \u00b7 '+esc(b.version):'')+'</span></span>'+(ids.has(b.id)?'<span class="grtag">In the group</span>':'<button class="add go" data-ip="'+esc(b.ip)+'">Add</button>')+'</div>').join('')+'</div>';
+    +bars.map(b=>'<div class="netrow barrow"><span class="nm"><b>'+esc(b.name)+'</b><span class="ds">'+esc(b.ip)+(b.version?' \u00b7 '+esc(b.version):'')+'</span></span>'+(ids.has(b.id)?'<span class="grtag">In the group</span>':!ids.size&&b.links?'<button class="join go" data-id="'+esc(b.id)+'">Join</button>':'<button class="add go" data-ip="'+esc(b.ip)+'">Add</button>')+'</div>').join('')+'</div>';
   $('barscan').onclick=()=>scanBars(true);
   L.querySelectorAll('.add').forEach(b=>b.onclick=()=>addBar(b.dataset.ip));
+  /* This bar is linked with none and that one is: it is this one that joins, so it is this one's looks that go. */
+  L.querySelectorAll('.join').forEach(b=>b.onclick=()=>{const x=bars.find(y=>y.id===b.dataset.id),g=x&&barGroups(bars).find(y=>y.ids.includes(x.id));if(!x)return;
+    ask({title:'Link with '+(g?g.names:x.name)+'?',sub:'This bar takes their looks, and a change on any of them reaches them all.',ok:'Link',act:async()=>{busy=Date.now();const r=await post('/api/group',{join:x.ip});if(!r.ok)throw new Error(r.message||'Not linked');$('grmsg').textContent='Asking '+x.name+'\u2026';}});});
 }
 async function scanBars(again){
   bars='busy';drawBars();
@@ -2062,7 +2148,7 @@ $('ownstrip').onchange=()=>ownTips('own');
 $('boardsel').onchange=()=>{$('ownrows').hidden=$('boardsel').value!=='custom';};
 for(const b of $('ownledrow').querySelectorAll('[data-step]'))b.onclick=()=>{$('ownleds').value=Math.max(1,Math.min(9999,(parseInt($('ownleds').value,10)||0)+ +b.dataset.step));};
 $('boardsave').onclick=()=>{const v=$('boardsel').value;if(!v)return;const name=$('boardsel').selectedOptions[0].textContent;
-  const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and no microphone, so no Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 12 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
+  const WHAT={p2:'a strip of 25 LEDs, and the microphone for Music mode.',status:'a strip of 25 LEDs, and the microphone for Music mode.',lux:'a strip of 16 LEDs, and no microphone, so no Music mode.',rgb:'no LED strip: two 24 V RGB light outputs instead, and no microphone. On any other board this drives pins that are something else.',
     popstatus:'a strip of 27 LEDs, and the microphone for Music mode.',aura:'60 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',auramini:'42 LEDs along the gantry and 9 more, and no microphone, so no Music mode.',creator:'a strip of 24, 29 or 34 LEDs, whichever K2 it fits, and the microphone for Music mode.'};
   const was=last&&last.board?(($('boardsel').querySelector('option[value="'+last.board+'"]')||{}).textContent||''):'',cur=!was?'':last.board==='custom'?'This bar is set as your own board. ':'This bar is set as a '+was+'. ';
   if(v==='custom'){const w=ownRead('own');if(w.bad){$('boardmsg').textContent=w.bad;$('own'+(w.at||'leds')).focus();return;}
@@ -2082,14 +2168,17 @@ $('other').onclick=()=>{const stock=last&&!last.otherSlot.ours,plain=last&&plain
   ask(plain?{title:'Switch to the old firmware?',sub:'The bar restarts into the firmware it had before Panda State, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, install the Panda State file from that firmware\'s own update page.',ok:'Switch',act}
     :stock?{title:'Switch to the stock firmware?',sub:'The bar restarts into the original firmware it came with, which is still kept on it. Panda State stays on the bar too, with all your settings. To come back, open the stock firmware\'s page and install the Panda State file for your board through its firmware update.',ok:'Switch',act}
     :{title:'Go back to the previous version?',sub:'The bar restarts into the Panda State version it ran before this one, which is still kept on it. You can switch again here the same way.',ok:'Go back',act});};
+/* While a file goes out the page asks the bar nothing: it cannot answer until it has the whole file, and every question waiting takes room from the upload. */
+let sending=false;
 function sendFirmware(file,anyBoard){
+  sending=true;const over=()=>{sending=false;};
   const form=new FormData(); form.append('firmware',file,file.name);
   const xhr=new XMLHttpRequest(); xhr.open('POST',anyBoard?'/update?anyboard=1':'/update');
   xhr.upload.onprogress=(e)=>{$('fwmsg').textContent='Sending '+Math.round(e.loaded*100/e.total)+'%';};
-  xhr.onload=()=>{let r={};try{r=JSON.parse(xhr.responseText);}catch(e){} const msg=r.message||(xhr.status===200?'Installed':'The bar refused the file'); $('fwmsg').textContent=msg;
+  xhr.onload=()=>{over();let r={};try{r=JSON.parse(xhr.responseText);}catch(e){} const msg=r.message||(xhr.status===200?'Installed':'The bar refused the file'); $('fwmsg').textContent=msg;
     /* An earlier version's file, made for one board, is turned away where that is not this bar's; it can still be installed on purpose, after a warning. */
     if(!anyBoard&&/^That file is Panda State for another board/.test(msg)) ask({title:'Install it anyway?',sub:msg.replace(' Nothing was written.','')+' Only do this if that is what this bar really is (if so, set the board below to match as well). A file for the wrong board can leave the lights dark or misbehaving until another is installed.',ok:'Install anyway',warn:true,act:async()=>{sendFirmware(file,true);}});};
-  xhr.onerror=()=>{$('fwmsg').textContent='The upload did not finish';};
+  xhr.timeout=180000;xhr.onerror=xhr.ontimeout=()=>{over();$('fwmsg').textContent='The upload did not finish. The bar keeps the version it has; you can try again in a minute.';};
   xhr.send(form);
 }
 /* Install file is the plain button of the rows below until there is a file to install, then the white one. */
@@ -2113,9 +2202,10 @@ let loadedVersion='';
    several of them queued up at once, each holding memory there. One that gets no answer is given up after 8 s. A tab
    nobody is looking at asks every 15 s, and catches up the moment it is shown again. */
 let tickBusy=false,tickAt=0;
-async function tick(){if(tickBusy)return;tickBusy=true;tickAt=Date.now();try{await tickOnce();}finally{tickBusy=false;}}
+async function tick(){if(tickBusy||sending)return;tickBusy=true;tickAt=Date.now();try{await tickOnce();}finally{tickBusy=false;}}
 async function tickOnce(){
-  let s; try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{s=await fetch('/api/status',{signal:c.signal}).then(r=>r.json());}finally{clearTimeout(t);}}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
+  let s; try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{s=await fetch('/api/status',{signal:c.signal}).then(r=>{if(!r.ok)throw r.status;return r.json();});}finally{clearTimeout(t);}}catch(e){$('net').textContent='not answering';$('dot').dataset.s='bad';return;}
+  if(CP.on())busy=Date.now();   // a colour is being picked: nothing below puts the old one back meanwhile
   /* A page left open across an update would go on running the old script against the new firmware: reload when the version changes. */
   if((loadedVersion&&s.version!==loadedVersion)||(built&&s.board!==builtBoard)){location.reload();return;}   // another version, or it is another board now: much of the page depends on which
   loadedVersion=s.version;
@@ -2152,7 +2242,7 @@ async function tickOnce(){
      :mg.of<2?'Alone, the bar follows the whole sound. Link bars under Other bars and each follows its own part, low to high.'
      :'Bar '+mg.place+' of '+mg.of+' in name order, following '+(part||(mg.place===1?'the lowest part':mg.place===mg.of?'the highest part':'part '+mg.place+' from the bottom'))+(mg.sound==='group'?', with sound from another bar':'')+'. Rename bars to change the order.';}
   {const mg=s.musicGroup||{},hear=s.mic&&s.mic.running&&s.mic.found;
-   $('mic').textContent=s.mic.blocked?'Microphone off':hear?Math.round(s.mic.db)+' dB':mg.sound==='group'?'From the group':s.mic.running?'No microphone chip':s.board==='p2'||s.board==='popstatus'||s.board==='creator'?'Starting':'No sound';
+   $('mic').textContent=s.mic.blocked?'Microphone off':hear?Math.round(s.mic.db)+' dB':mg.sound==='group'?'From the group':s.mic.running?'No microphone chip':ownMic(s)?'Starting':'No sound';
    const b=mg.bands&&mg.bands.length?Math.max(...mg.bands)/100:0;$('mlvbar').style.width=Math.round(100*(hear?Math.max(s.mic.level,b):b))+'%';}
   if(music&&s.source!=='preview'){$('state').textContent='music';$('pct').textContent='';}
   $('said').textContent=music&&s.source!=='preview'?(musicMode?'Music mode: the bar follows the sound in the room':'Music between prints: the bar follows the sound until the next print')
@@ -2166,7 +2256,7 @@ async function tickOnce(){
   if(s.state==='error'&&s.source==='printer'&&s.printer.errorKind){const k=KINDS.find(x=>x[0]===s.printer.errorKind);if(k)$('said').textContent=k[1]+(s.printer.model?' \u00b7 '+s.printer.model:'');}
   $('clock').textContent=s.clock.known?'The bar makes it '+s.clock.now+(s.clock.dark?' · dark spell on now':''):'The bar has not got the time from the internet yet, so the schedule is waiting';
   $('pinst').textContent=$('state').textContent;$('pinpct').textContent=$('pct').textContent;
-  last=s; renderAddons(s); renderUpdate(s); renderWifi(s);
+  last=s; renderAddons(s); renderUpdate(s); renderFleet(s); renderWifi(s);
   if(Date.now()-busy>3000) $('adwhen').value=s.config.addon.when;
   if(s.addonShowing){const a=s.addons.find(x=>x.id===s.addonShowing);$('state').textContent=a?a.name:s.addonShowing;$('said').textContent='An add-on has the bar';$('pct').textContent='';}
   const p=s.printer;
@@ -2432,7 +2522,7 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
 let FD=100,frameAt=0;
 async function frameTick(){
   const began=performance.now();
-  if(!document.hidden)await frameGet();
+  if(!document.hidden&&!sending)await frameGet();
   if(frameAt){const gap=performance.now()-frameAt;FD=Math.max(80,Math.min(400,FD*0.8+gap*0.2));document.documentElement.style.setProperty('--fd',Math.round(FD)+'ms');}
   frameAt=document.hidden?0:performance.now();
   setTimeout(frameTick,Math.max(0,100-(performance.now()-began)));
@@ -2448,7 +2538,7 @@ frameTick();
    <input type="color">: they keep the value, and get the same events as before, input while it moves and change once it is closed. */
 const CP=(()=>{
   const SW=['#FF0000','#FF5A00','#FFB000','#FFE600','#7CFF6B','#00FF40','#00FFC8','#00C8FF','#3B6BFF','#8A2BFF','#FF4FD8','#FFFFFF'];
-  let el=null,inp=null,start='',H=0,S=1,V=1;
+  let el=null,inp=null,start='',got='',H=0,S=1,V=1;
   const hx=(n)=>Math.round(n).toString(16).padStart(2,'0');
   const toHex=(h,s,v)=>{const f=(n)=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1));};return ('#'+hx(f(5)*255)+hx(f(3)*255)+hx(f(1)*255)).toUpperCase();};
   const fromHex=(c)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(c.substr(i,2),16)/255),hi=Math.max(r,g,b),d=hi-Math.min(r,g,b);
@@ -2460,7 +2550,7 @@ const CP=(()=>{
     const u=el.querySelector('.cphue i');u.style.left=H*100+'%';u.style.background=toHex(H,1,1);
     el.querySelector('.cpnow').style.background=c;const x=el.querySelector('.cphex');if(document.activeElement!==x)x.value=c;
     el.querySelectorAll('.cpsws button').forEach(b=>b.toggleAttribute('data-on',b.dataset.c===c));}
-  function set(c){if(!inp)return;inp.value=c.toLowerCase();inp.dispatchEvent(new Event('input',{bubbles:true}));const f=inp.closest('.cf,.kc');const i=f&&f.querySelector('i');if(i)i.style.background=c;const h=f&&f.querySelector('.hx');if(h)h.textContent=c;}
+  function set(c){if(!inp)return;got=c.toUpperCase();inp.value=c.toLowerCase();inp.dispatchEvent(new Event('input',{bubbles:true}));const f=inp.closest('.cf,.kc');const i=f&&f.querySelector('i');if(i)i.style.background=c;const h=f&&f.querySelector('.hx');if(h)h.textContent=c;}
   function drag(area,fn){area.addEventListener('pointerdown',e=>{e.preventDefault();area.setPointerCapture(e.pointerId);const go=(ev)=>{const r=area.getBoundingClientRect();fn(Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)));paint();set(toHex(H,S,V));};
     go(e);area.onpointermove=go;area.onpointerup=()=>{area.onpointermove=null;};});}
   function build(){el=document.createElement('div');el.className='cpk';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Choose a colour');
@@ -2481,9 +2571,9 @@ const CP=(()=>{
     el.classList.remove('sheet');const w=el.offsetWidth,h=el.offsetHeight;
     let x=Math.min(Math.max(12,r.left),innerWidth-w-12),y=r.bottom+8;if(y+h>innerHeight-12&&r.top-h-8>12)y=r.top-h-8;
     el.style.left=x+'px';el.style.top=Math.max(12,Math.min(y,innerHeight-h-12))+'px';}
-  function open(i){if(!el)build();if(inp&&inp!==i)close();inp=i;start=(i.value||'#000000').toUpperCase();[H,S,V]=fromHex(start);el.hidden=false;paint();place();}
-  function close(){if(!el||el.hidden)return;el.hidden=true;const i=inp;inp=null;if(i&&i.value.toUpperCase()!==start)i.dispatchEvent(new Event('change',{bubbles:true}));if(i)i.focus({preventScroll:true});}
+  function open(i){if(!el)build();if(inp&&inp!==i)close();inp=i;got='';start=(i.value||'#000000').toUpperCase();[H,S,V]=fromHex(start);el.hidden=false;paint();place();}
+  function close(){if(!el||el.hidden)return;el.hidden=true;const i=inp;inp=null;/* what was picked, whatever a refresh has put in the field since */if(i&&got)i.value=got.toLowerCase();if(i&&i.value.toUpperCase()!==start)i.dispatchEvent(new Event('change',{bubbles:true}));if(i)i.focus({preventScroll:true});}
   document.addEventListener('click',(e)=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='color'){e.preventDefault();if(el&&!el.hidden&&inp===t)close();else open(t);}},true);
-  return {open,close};
+  return {open,close,on:()=>!!el&&!el.hidden};
 })();
 </script></body></html>)HTML";

@@ -53,6 +53,7 @@
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 #include <PubSubClient.h>
+#include <esp_wifi.h>
 #include <lwip/sockets.h>
 #include <esp_private/panic_internal.h>
 #if CONFIG_IDF_TARGET_ARCH_RISCV
@@ -78,7 +79,7 @@
 
 /* What the firmware calls itself on its page and in /api/status. Plain and generic, so it says what it is on anyone's network. */
 #define FW_NAME "panda"
-#define FW_VERSION "1.7.16"
+#define FW_VERSION "1.7.29"
 /* Where new releases and the add-on store live. A release must carry a
    panda-state-<version>.bin, the image for every board, and a SHA256SUMS.txt that lists it. */
 #define UPDATE_REPO "ImSammyTTV/Panda-State"
@@ -182,8 +183,11 @@ static inline bool isPop() { return myBoard == BD_POP; }
 static inline bool isCreator() { return myBoard == BD_CREATOR; }
 static inline bool isAura() { return myBoard == BD_AURA || myBoard == BD_AURA_MINI; }
 static inline bool isOwn() { return myBoard == BD_OWN; }
-/* The boards with the ES8311 microphone, and with it Music mode and the button's presses. */
-static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP || myBoard == BD_CREATOR; }
+/* The boards with the ES8311 microphone, and with it Music mode and the button's presses. The original Panda Status has it
+   too, on the P2's pins, by its stock firmware (V1.0.0). It went without until 1.7.18, so there the chip is asked for first,
+   and a bar where none answers works as it did before. */
+static bool micChip = false;   // on the original Panda Status: the chip answered at start-up (codecAnswers)
+static inline bool hasMic() { return myBoard == BD_P2 || myBoard == BD_POP || myBoard == BD_CREATOR || (myBoard == BD_STATUS && micChip); }
 /* The boards whose strip length varies: whatever is plugged in, or the Creator Status's three lengths. */
 static inline bool stripSettable() { return myBoard == BD_STATUS || myBoard == BD_LUX || myBoard == BD_CREATOR || myBoard == BD_OWN; }
 static const char *BUILD_ID = FW_VERSION " " __DATE__ " " __TIME__;
@@ -225,6 +229,11 @@ static bool hostNameValid(const char *name) {
 }
 static void handleHostName();
 static void handleBarName();
+/* One thing this bar tells the others about itself. The mDNS library takes a few changes at a time and drops the rest
+   without a word, and a new name makes many: so it is offered again until it is taken. */
+static void announce(const char *key, const char *value) {
+  for (int i = 0; i < 50 && mdns_service_txt_item_set("_panda-state", "_tcp", key, value) == ESP_ERR_NO_MEM; i++) delay(10);
+}
 
 /* Measured, not assumed. GPIO 5 is the strip on both the P2 and the original Panda Status. */
 static const uint8_t LED_PIN = 5;
@@ -350,7 +359,7 @@ static bool segShowsBar() {   // one past the end of a strip made shorter has no
 }
 static bool segsOn() { return segCount && !segAside && ownLeds(); }
 static volatile bool k2Found = false;   // a Creator Status's length was worked out from the printer since the start
-/* The RGB Controller: two 12 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
+/* The RGB Controller: two 24 V RGB channels on PWM, R, G, B each. Stock also drives GPIO 7 and 8 high at start-up and leaves them there; done the same here. */
 static const uint8_t RGB_PINS[2][3] = {{10, 1, 4}, {6, 0, 5}};
 static const uint8_t RGB_ENABLE_PINS[2] = {7, 8};
 static bool rgbSplit = false;   // false: both channels show the whole bar; true: channel 1 the first half, channel 2 the second
@@ -370,18 +379,44 @@ static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_RGB + NEO_KHZ800);
 /* The Panda Aura's second set of LEDs. Only begun on an Aura. */
 static Adafruit_NeoPixel strip2(AURA_SIDE_LEDS, AURA_SIDE_PIN, NEO_RGB + NEO_KHZ800);
 /* The library hands any POST that is not a form upload to the same upload function, with no upload behind it; this is how that function can tell (0.7.11 fell over on one). */
+static void loopAlive();     // for the watch on the loop, below
+static void lightsTurn();   // with loop(), below
+static void mirrorLoop();   // the sound and pictures from linked bars
 struct PandaServer : WebServer {
   using WebServer::WebServer;
   bool uploading() const { return (bool)_currentUpload; }
   /* The library serves one connection at a time and waits up to five seconds for a request on it. Browsers open
      connections ahead of need and may send nothing on them for a while, and meanwhile every other request queued, or
-     was turned away and tried again a second or more later: the picture of the lights stalled. One that has sent
-     nothing for a quarter second is let go as soon as another is waiting. */
+     was turned away and tried again a second or more later: the picture of the lights stalled. So one that has sent
+     nothing is put aside as soon as another is waiting, and taken up again when its request comes. Up to 1.7.26 it was
+     closed after a quarter second, and with it, now and then, a request whose first packet was lost and sent again. */
+  static const int ASIDE = 3;
+  struct { WiFiClient client; uint32_t since = 0; bool used = false; } aside[ASIDE];
+  /* connected() reads the last network error even when there was none this time, so one left from another connection
+     made a good one look closed. */
+  static bool open(WiFiClient &c) { errno = 0; return c.connected(); }
   void handleClient() {
-    if (_currentStatus == HC_WAIT_READ && millis() - _statusChange > 250 && !_currentClient.available() && _server.hasClient()) {
+    int ready = -1, room = -1;
+    for (int i = 0; i < ASIDE; i++) {
+      auto &a = aside[i];
+      const bool asks = a.used && a.client.available();
+      if (a.used && !asks && (millis() - a.since > 5000 || !open(a.client))) { a.client = WiFiClient(); a.used = false; }
+      if (!a.used) room = i;
+      else if (asks && (ready < 0 || (int32_t)(a.since - aside[ready].since) < 0)) ready = i;
+    }
+    const uint32_t quiet = millis() - _statusChange;
+    if (_currentStatus == HC_WAIT_READ && quiet > (room >= 0 ? 30 : 250) && !_currentClient.available() && (ready >= 0 || _server.hasClient())) {
+      if (room >= 0 && open(_currentClient)) { aside[room].client = _currentClient; aside[room].since = _statusChange; aside[room].used = true; }
       _currentClient = WiFiClient();
       _currentStatus = HC_NONE;
     }
+    if (_currentStatus == HC_NONE && ready >= 0) {
+      _currentClient = aside[ready].client;
+      aside[ready].client = WiFiClient(); aside[ready].used = false;
+      _currentStatus = HC_WAIT_READ;
+      _statusChange = millis();
+    }
+    errno = 0;
     WebServer::handleClient();
   }
   /* The library listens with room for 4 connections waiting their turn. Every open page asks for the lights five
@@ -389,6 +424,25 @@ struct PandaServer : WebServer {
      the extra ones were turned away and tried again a second or more later, and the picture stalled. 12 fits within
      the 16 the network stack allows. Set here, after networking has started, not when the firmware loads. */
   void beginQueued(uint8_t waiting) { _server = WiFiServer(80, waiting); begin(); }
+  /* On weak Wi-Fi an answer waits for room to be sent: up to two seconds at a time with a few percent lost (measured on
+     the virtual bar), and the library's own wait stopped the lights, which the same loop draws. Here they go on
+     meanwhile. An answer that gets nowhere for ten seconds is given up, as the library does, and the connection closed. */
+  size_t put(const uint8_t *from, size_t size) {
+    size_t done = 0;
+    for (uint32_t since = millis(); done < size;) {
+      const int to = _currentClient.fd();
+      const int n = to < 0 ? -1 : ::send(to, from + done, size - done, MSG_DONTWAIT);
+      if (n > 0) { done += n; since = millis(); loopAlive(); continue; }
+      if (to < 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) || millis() - since > 10000) { _currentClient.stop(); break; }
+      mirrorLoop();
+      lightsTurn();
+      delay(2);
+    }
+    return done;
+  }
+protected:
+  size_t _currentClientWrite(const char *b, size_t l) override { return put((const uint8_t *)b, l); }
+  size_t _currentClientWrite_P(PGM_P b, size_t l) override { return put((const uint8_t *)b, l); }
 };
 static PandaServer server(80);
 
@@ -406,6 +460,45 @@ static const uint32_t LOG_MAGIC = 0x50534C31;
 static const size_t LOG_SIZE = 3072;
 struct LogStore { uint32_t magic, head, used, starts; char text[LOG_SIZE]; };
 RTC_NOINIT_ATTR static LogStore logStore;
+
+/* The least memory free at any one moment. The chip's own figure adds up the low of each of its blocks of memory, which are
+   reached at different times, so with two large ones it says far less than there ever was (1.7.24: 9 KB on a bar that had
+   70). This one is looked at every 5 ms, so a dip shorter than that can be missed. The report gives both. */
+static volatile uint32_t heapLowest = UINT32_MAX;
+static void heapWatch() {
+  static esp_timer_handle_t timer = nullptr;
+  esp_timer_create_args_t args = {};
+  args.callback = [](void *) { const uint32_t now = ESP.getFreeHeap(); if (now < heapLowest) heapLowest = now; };
+  args.name = "heap";
+  if (!timer && esp_timer_create(&args, &timer) == ESP_OK) esp_timer_start_periodic(timer, 5000);
+}
+/* The last resort for a bar that is stuck. The loop draws the lights and answers the page, and the chip's own watchdog sees
+   nothing wrong while it only waits for something that never comes: a bar froze like that during an install (1.7.26) until
+   it was unplugged. Whatever keeps the loop away for a good reason says so with loopAlive(). */
+static const uint32_t LOOP_STUCK_MS = 120000;
+static volatile uint32_t loopSeenAt = 0;   // 0 until the loop has started
+static void loopAlive() { loopSeenAt = millis() | 1; }
+static void logLine(const char *format, ...);
+/* The library waits for the next piece of an upload without a limit, and the loop with it. One that has brought nothing for
+   30 seconds is closed from here, the wait ends, and the bar carries on as it was. */
+static const uint32_t UPLOAD_STALL_MS = 30000;
+static volatile int uploadFd = -1;
+static void loopWatch(void *) {
+  const int32_t away = loopSeenAt ? (int32_t)(millis() - loopSeenAt) : 0;
+  const int from = uploadFd;
+  if (from >= 0 && away > (int32_t)UPLOAD_STALL_MS) { uploadFd = -1; shutdown(from, SHUT_RDWR); return; }
+  if (away < (int32_t)LOOP_STUCK_MS) return;
+  logLine("Stuck for two minutes: restarting");   // only the loop writes the log otherwise, and it is not running
+  esp_restart();
+}
+static void loopWatchBegin() {
+  static esp_timer_handle_t timer = nullptr;
+  esp_timer_create_args_t args = {};
+  args.callback = loopWatch;
+  args.name = "stuck";
+  if (!timer && esp_timer_create(&args, &timer) == ESP_OK) esp_timer_start_periodic(timer, 5000000);
+}
+static uint32_t lowestHeap() { const uint32_t now = ESP.getFreeHeap(); if (now < heapLowest) heapLowest = now; return heapLowest; }
 
 static void logBegin() {
   /* After a power cut this memory holds noise: anything that does not add up is started afresh. */
@@ -829,7 +922,7 @@ static String colourText(uint32_t colour) {
 /* -------------------------------------------------------- settings -- */
 
 /* The schedule's and the add-ons' share of the settings; they are defined further down, beside the things they describe. */
-static void extraConfigToJson(JsonDocument &doc);
+static void extraConfigToJson(JsonObject doc);
 /* A whole number from a request, within lo..hi: a number, or a string holding one. Anything else is refused rather than read as 0, which is what ArduinoJson makes of a number too big for an int, and 0 passed the brightness check as "off". */
 static bool intIn(JsonVariantConst v, int lo, int hi, int &out) {
   double d;
@@ -850,7 +943,7 @@ static bool intIn(JsonVariantConst v, int lo, int hi, int &out) {
 static void faZoneChanged();   // with the file add-ons, below
 static const char *applyExtraConfig(JsonVariantConst doc);
 
-static void configToJson(JsonDocument &doc) {
+static void configToJson(JsonObject doc) {
   extraConfigToJson(doc);
   doc["brightness"] = brightness;
   doc["order"] = order;
@@ -1164,9 +1257,23 @@ static void pruneLooks(JsonDocument &doc) {
   if (!ek.size()) doc.remove("errorKinds");
 }
 
+/* JSON as text, in one block of the right size. The library's own way into a String empties it first, room set aside included, and
+   then grows it 32 characters at a time, each time needing room for the old copy and the new one. */
+static String jsonText(JsonVariantConst doc) {
+  struct Out : Print {
+    String text;
+    size_t write(uint8_t c) override { return text.concat((char)c); }
+    size_t write(const uint8_t *from, size_t n) override { return text.concat((const char *)from, n) ? n : 0; }
+  } out;
+  const size_t size = measureJson(doc);
+  if (out.text.reserve(size)) serializeJson(doc, out);
+  if (out.text.length() != size) out.text = String();   // no room: nothing, never a part
+  return out.text;
+}
+
 static void saveConfigNow() {
   JsonDocument doc;
-  configToJson(doc);
+  configToJson(doc.to<JsonObject>());
   /* configToJson gives the page the settings this board has; the store also keeps the ones it was given for another. */
   if (!stripSettable() && stripLengthGiven) doc["stripLength"] = stripLength;
   if (!isRgb() && splitGiven) doc["split"] = rgbSplit;
@@ -1178,14 +1285,18 @@ static void saveConfigNow() {
   if (ledOverride > 300) { doc["longOverride"] = ledOverride; doc["ledOverride"] = 300; }
   pruneLooks(doc);
   String states, kinds, parts, text;
-  if (doc["states"].size()) serializeJson(doc["states"], states);
-  if (doc["errorKinds"].size()) serializeJson(doc["errorKinds"], kinds);
-  if (doc["segments"].size()) serializeJson(doc["segments"], parts);
+  const bool someStates = doc["states"].size(), someKinds = doc["errorKinds"].size(), someParts = doc["segments"].size();
+  if (someStates) states = jsonText(doc["states"]);
+  if (someKinds) kinds = jsonText(doc["errorKinds"]);
+  if (someParts) parts = jsonText(doc["segments"]);
   doc.remove("states");
   doc.remove("errorKinds");
   doc.remove("segments");
   doc["pieces"] = 1;
-  serializeJson(doc, text);
+  text = jsonText(doc);
+  /* Memory ran out on the way: what is stored stays as it was. A part of the settings saved as the whole would lose the rest. */
+  if (doc.overflowed() || !text.length() || (someStates && !states.length()) || (someKinds && !kinds.length()) || (someParts && !parts.length())) { cfgSaveOk = false; return; }
+  doc.clear();
   /* The looks and kinds first: until the rest is rewritten with "pieces" in it, a restart still reads the old whole copy. */
   bool ok = savePiece("cfgs", states, cfgSavedStates) && savePiece("cfge", kinds, cfgSavedKinds);
   if (ok && text != cfgSaved) {
@@ -1359,6 +1470,10 @@ static char prError[48] = "";
 static char prGcode[12] = "";                 // RUNNING, PAUSE, FINISH, IDLE, FAILED, PREPARE ...
 /* A Bambu print stopped by hand also ends FAILED; only print_error says it was cancelled. */
 static volatile bool prCancelled = false;
+/* Whether a Bambu printer has said anything but FAILED since the bar started, or was paired with it. It goes on saying FAILED until
+   the next print, a day later or after a print that was cancelled (by then without the code that says so), so a bar started
+   meanwhile flashed Error for something long over. Only a failure that came while the bar was watching is one to show. */
+static volatile bool prSaidOther = false;
 /* The error code the printer is reporting (print.print_error), 0 none. Kept through a pause even if the printer goes back to 0, until the print is running again. */
 static volatile uint32_t prFault = 0;
 static volatile bool klFault = false;   // Klipper says it is shut down or in error
@@ -1653,6 +1768,7 @@ static bool gcodeIsRunning() { return !strcmp(prGcode, "RUNNING") || !strcmp(prG
 static void scanCommit() {
   if (scan.gotProduct) { xSemaphoreTake(prLock, portMAX_DELAY); strlcpy(prProduct, scan.product, sizeof prProduct); xSemaphoreGive(prLock); }
   if (scan.gotGcode) strlcpy(prGcode, scan.gcode, sizeof prGcode);
+  if (prGcode[0] && strcmp(prGcode, "FAILED")) prSaidOther = true;
   if (scan.gotPercent) prPercent = scan.percent;
   if (scan.gotBed) prBed = scan.bed;
   if (scan.gotTrayNow) prTrayNow = scan.trayNow;
@@ -2258,7 +2374,7 @@ static void printerTask(void *) {
       prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0;
       filTrayCount = 0; prTrayNow = -1; prActiveExt = 0;
       prSnow[0] = prSnow[1] = -1; prSnowSeen = false;
-      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prCtcSeen = false; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = false; prFault = 0; klFault = false;
+      amsCount = 0; prTimeLeft = -1; prNozzle = prNozzleTarget = prBedTarget = prChamber = prChamberTarget = NAN; prCtcSeen = false; prStage = -1; prLayer = -1; prDoor = -1; prLight = -1; prCancelled = prSaidOther = false; prFault = 0; klFault = false;
       klHas = {}; klSpool.id = 0; klListAt = klSpoolAt = millis();
       klFilePercent = klSlicerPercent = -1; prChamberHeater = NAN;
       prDownSince = 0;
@@ -2441,6 +2557,10 @@ static void trackPrinter() {
   /* Each new error code goes in the log with the stage, so a report shows what a pause was for. */
   static uint32_t faultWas = 0;
   if (prFault != faultWas) { if (prFault) logLine("Printer: error code %08X, stage %d", (unsigned)prFault, (int)prStage); faultWas = prFault; }
+  static bool oldFailure = false;
+  const bool old = prKind == PR_BAMBU && gcodeIs("FAILED") && !prSaidOther;
+  if (old && !oldFailure) logLine("Printer: the last print failed or was stopped before this start, shown as idle");
+  oldFailure = old;
   if (!gcodeIs("FINISH")) doorOpenedAfter = false;
   /* Preparing starts on a preparation stage and ends when a layer starts, progress passes 1%, the print stops, or no preparation stage has been seen for 45 s. */
   const bool running = gcodeIs("RUNNING") || gcodeIs("PREPARE");
@@ -2498,7 +2618,8 @@ static State printerState(float &fill) {
   if (gcodeIs("PAUSE")) return pauseError && prFault && prStage != 5 && prStage != 16 && prStage != 30 ? ST_ERROR : ST_PAUSED;
   if (gcodeIs("PREPARE") || gcodeIs("SLICING") || (gcodeIs("RUNNING") && (prepHeld || printerPreparing()))) return ST_PREPARING;
   if (gcodeIs("RUNNING")) return ST_PRINTING;
-  if (gcodeIs("FAILED")) return prCancelled ? ST_IDLE : ST_ERROR;
+  /* Klipper's FAILED is a fault it has now, or a print that ended in one: always shown. */
+  if (gcodeIs("FAILED")) return prCancelled || (prKind == PR_BAMBU && !prSaidOther) ? ST_IDLE : ST_ERROR;
   if (!gcodeIs("FINISH")) return ST_IDLE;
   if (doorEndsFinish && doorOpenedAfter) { fill = 0; return ST_IDLE; }   // the print has been seen to
   /* Finished. Both halves of the cool-down as "how much is left"; the bar drains with whichever has further to go. If the bar started up after the print ended it does not know when that was, so only the bed can speak. */
@@ -2546,6 +2667,19 @@ static bool codecWrite(uint8_t reg, uint8_t value) {
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
+}
+
+/* Whether the chip is there, on the board where that is not taken for granted. Before its clock runs, as stock sets it up.
+   With no answer the two pins are let go, and none of the sound pins is touched. */
+static bool codecAnswers() {
+  Wire.begin(PIN_SDA, PIN_SCL, 100000);
+  for (int i = 0; i < 3; i++) {
+    Wire.beginTransmission(0x18);
+    if (Wire.endTransmission() == 0) return true;
+    delay(10);
+  }
+  Wire.end();
+  return false;
 }
 
 static bool codecInit() {
@@ -2830,7 +2964,7 @@ static const Addon *addonNow(State state) {
   return state == ST_IDLE || state == ST_READY || state == ST_FINISHED || state == ST_OFFLINE || state == ST_OFF ? a : nullptr;
 }
 
-static void extraConfigToJson(JsonDocument &doc) {
+static void extraConfigToJson(JsonObject doc) {
   JsonObject schedule = doc["schedule"].to<JsonObject>();
   schedule["enabled"] = schedOn;
   schedule["from"] = clockText(schedFrom);
@@ -3852,6 +3986,8 @@ static uint32_t scanHoldAt = 0;   // set while a scan has the saved network's re
    radio off the hotspot's channel for a moment, and a phone on it lost the hotspot and closed the page. */
 static String scanCache;
 static uint32_t scanCacheAt = 0;
+static uint8_t sameNames = 0;     // access points with the bar's own network's name in the last scan
+static int8_t sameBest = 0;       // and the strongest one's signal
 static void scanStart();
 static void scanCollect();
 static bool apByButton = false;       // asked for by hand, so it is not taken down again just because Wi-Fi is fine
@@ -3899,19 +4035,26 @@ static bool saveWifi(const char *ssid, const char *pass) {
  * layout was worked out from where the fields sit in the backup, without the
  * values being looked at. Reading it here means nobody has to type the
  * password into anything for the first boot.
+ *
+ * The RGB Controller's stock firmware leaves more room for the name, so its
+ * password starts later, and the record's size says which it is, as the
+ * version does not (there are two V1.0.0s): 230 bytes has it at byte 34, 232
+ * at byte 35. Read at 33 it came out empty, and the bar never joined (up to
+ * 1.7.16). Every other stock image that has been read has it at 33.
  */
 static bool readStockWifi(String &ssid, String &pass) {
   nvs_handle_t handle;
   if (nvs_open("app_nvs", NVS_READONLY, &handle) != ESP_OK) return false;
-  uint8_t blob[256];   // 228 bytes on the P2, 244 on the Panda Aura: the same two fields first
+  uint8_t blob[256];   // 228 bytes on the P2, 244 on the Panda Aura, 230 or 232 on the RGB Controller: the same two fields first
   size_t length = sizeof blob;
   esp_err_t result = nvs_get_blob(handle, "wifi_info", blob, &length);
   nvs_close(handle);
   if (result != ESP_OK || length < 97) return false;
+  const size_t passAt = length == 230 ? 34 : length == 232 ? 35 : 33;
   blob[32] = 0;
-  blob[96] = 0;
+  blob[passAt + 63] = 0;
   ssid = String((const char *)blob);
-  pass = String((const char *)blob + 33);
+  pass = String((const char *)blob + passAt);
   return ssid.length() > 0;
 }
 
@@ -4063,10 +4206,20 @@ static void loadFixed() {
   if (!fixedIp || !fixedGw || !fixedMask) fixedIp = 0;
 }
 
+/* With several access points of one name, the strongest. The framework's own choice is the first one it hears: a bar
+   beside one of two joined the other, lost a third of what it sent, and its lights stuttered (1.7.25). Should the
+   strongest not let the bar on, every second try takes the first one heard, as before. */
+static uint8_t joinTries = 0;   // since it was last on
+static void joinSaved() {
+  WiFi.setScanMethod(joinTries++ & 1 ? WIFI_FAST_SCAN : WIFI_ALL_CHANNEL_SCAN);
+  WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+}
+
 static void startWifi() {
   WiFi.persistent(false);   // our settings live in our own namespace, not the driver's
   WiFi.setHostname(boardHost());   // the name stock used, so the router sees the same device. Before mode(): the name is only taken up when the mode changes
   WiFi.mode(WIFI_STA);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.setAutoReconnect(true);
   static bool watching = false;
   if (!watching) {
@@ -4087,7 +4240,7 @@ static void startWifi() {
   loadFixed();
   if (fixedSkip == FIXED_SKIP) { fixedSkip = 0; if (fixedIp) fixedGaveUp = true; }   // the kept one did not work last time: the router's, until the next restart
   if (fixedIp && !fixedGaveUp) applyAddress(fixedIp, fixedGw, fixedMask, fixedDns);
-  if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+  if (wifiSsid.length()) joinSaved();
   lastTryAt = millis();
 }
 
@@ -4130,7 +4283,15 @@ static const uint32_t AP_AFTER_MS = 60000;
 
 static bool otherSlot(const esp_partition_t *&part, esp_app_desc_t &desc) {
   part = esp_ota_get_next_update_partition(nullptr);
-  return part && esp_ota_get_partition_description(part, &desc) == ESP_OK;
+  /* An update writes the first bytes last, so without them it was cut off half way: the rest already says which version it
+     would have been, and the page offered to go back to it. */
+  uint8_t first = 0;
+  return part && esp_partition_read(part, 0, &first, 1) == ESP_OK && first == ESP_IMAGE_HEADER_MAGIC && esp_ota_get_partition_description(part, &desc) == ESP_OK;
+}
+/* An update that arrived whole but does not check out: wiped at its start, so it is not offered as a version to go back to. */
+static void spoilOtherSlot() {
+  const esp_partition_t *part = esp_ota_get_next_update_partition(nullptr);
+  if (part && part != esp_ota_get_running_partition()) esp_partition_erase_range(part, 0, 4096);
 }
 
 /* The board and build an image was made for, from its tag; the board is "all" for an image for every board, and both are empty for an image without a tag (stock, or Panda State before 0.7.14). The tag sits a few hundred bytes in, so the first part of an image is enough. */
@@ -4359,7 +4520,7 @@ static void watchTrial() {
   if (scanHoldAt && (WiFi.scanComplete() != WIFI_SCAN_RUNNING || millis() - scanHoldAt > 20000)) {
     scanHoldAt = 0;
     WiFi.setAutoReconnect(!(apUp && WiFi.status() != WL_CONNECTED));
-    if (WiFi.status() != WL_CONNECTED && wifiSsid.length() && !(apUp && WiFi.softAPgetStationNum() > 0)) { WiFi.begin(wifiSsid.c_str(), wifiPass.c_str()); lastTryAt = millis(); }
+    if (WiFi.status() != WL_CONNECTED && wifiSsid.length() && !(apUp && WiFi.softAPgetStationNum() > 0)) { joinSaved(); lastTryAt = millis(); }
   }
   const bool connected = WiFi.status() == WL_CONNECTED;
   /* The setup hotspot shares the radio with the search for the saved network. The framework searches again the moment
@@ -4398,7 +4559,7 @@ static void watchTrial() {
       triedReason = wifiLastReason;
       logLine("Wi-Fi: could not join the new network (%s); back to the old one", tryWhy(triedReason));
       trySsid = ""; tryPass = "";
-      WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+      joinSaved();
       lastTryAt = millis();
     }
     triedAt = millis();
@@ -4421,7 +4582,7 @@ static void watchTrial() {
     /* The same retry a proven build makes, below. Wi-Fi details given through the setup network are joined by one call, and that call can be refused while the radio is busy: without this they were never tried again before the trial ran out. */
     if (onTrial && !scanHoldAt && !apInUse && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
       lastTryAt = millis();
-      WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+      joinSaved();
     }
     return;
   }
@@ -4432,8 +4593,64 @@ static void watchTrial() {
   if (connected && apUp && !apByButton && !apAlways && millis() - connectedSince > 60000) stopAp();
   if (!scanHoldAt && !apInUse && !connected && wifiSsid.length() && millis() - lastTryAt > 30000) {
     lastTryAt = millis();
-    WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+    joinSaved();
   }
+}
+
+/* A bar on a weak access point when a much stronger one of the same name is there: after a power cut the far one may be
+   the first to come back. Looked at 5 and 20 minutes after joining, then every six hours, and only while the signal is
+   weak: the scan and the new join are noticeable for a moment. Never while an update or another download is under way.
+   If the move does not work within 20 seconds the bar goes back to the access point it was on, and does not try another
+   move until it is restarted. */
+static bool fetching();   // with the updates, below
+static void watchSignal() {
+  static uint32_t joinedAt = 0, asked = 0, movedAt = 0;
+  static uint8_t looked = 0, from[6];
+  static int32_t fromChannel = 0;
+  static bool refused = false;
+  const bool on = WiFi.status() == WL_CONNECTED;
+  if (on) joinTries = 0;
+  if (movedAt) {
+    const uint32_t since = millis() - movedAt;
+    if (on && since > 5000) { movedAt = 0; logLine("Wi-Fi: moved, now %d dBm", (int)WiFi.RSSI()); }
+    else if (!on && since > 20000) {
+      movedAt = 0;
+      refused = true;
+      logLine("Wi-Fi: the stronger access point did not let the bar on; back to the one before");
+      WiFi.disconnect();
+      delay(100);
+      WiFi.begin(wifiSsid.c_str(), wifiPass.c_str(), fromChannel, from);   // the next ordinary try, 30 s on, is free to take any
+      lastTryAt = millis();
+    }
+    return;
+  }
+  if (!on) { joinedAt = 0; looked = 0; asked = 0; return; }
+  if (!joinedAt) { joinedAt = millis() | 1; return; }
+  if (refused || onTrial || apUp || trySsid.length() || scanHoldAt || fetching()) { asked = 0; return; }
+  const int now = WiFi.RSSI();
+  if (asked) {
+    if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+    const bool heard = (int32_t)(scanCacheAt - asked) >= 0;   // watchTrial has taken the scan in
+    if (!heard && millis() - asked < 20000) return;
+    asked = 0;
+    const uint8_t *at = WiFi.BSSID();
+    if (!heard || sameNames < 2 || now >= 0 || sameBest - now < 12 || !at) return;
+    memcpy(from, at, sizeof from);
+    fromChannel = WiFi.channel();
+    logLine("Wi-Fi: moving from %d dBm to a stronger access point, %d dBm", now, (int)sameBest);
+    WiFi.disconnect();
+    delay(100);
+    joinTries = 0;
+    joinSaved();
+    lastTryAt = movedAt = millis() | 1;
+    return;
+  }
+  static const uint32_t DUE[] = {5 * 60000UL, 20 * 60000UL};
+  if (millis() - joinedAt < (looked < 2 ? DUE[looked] : 6 * 3600000UL)) return;
+  if (looked < 2) looked++; else joinedAt = millis() | 1;
+  if (now >= -70 || now == 0 || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+  asked = millis() | 1;
+  scanStart();
 }
 
 /* ---------------------------------------------------------- button -- */
@@ -4497,11 +4714,21 @@ static void haToJson(JsonDocument &doc);       // in the Home Assistant section,
 
 /* ------------------------------------------------------------- API -- */
 
+/* Sent as it is written, a piece at a time: the whole text of the status is 5 KB, needed while the page also has the bar's other work going on. */
 static void sendJson(int code, JsonDocument &doc) {
-  String text;
-  text.reserve(measureJson(doc) + 1);   // one block of the right size, not one regrown as it fills
-  serializeJson(doc, text);
-  server.send(code, "application/json", text);
+  if (doc.overflowed()) return server.send(503, "application/json", "{\"ok\":false,\"message\":\"The bar is short of memory for a moment. Try again\"}");   // never a part of an answer as if it were all of it
+  struct Out : Print {
+    char piece[512];
+    size_t n = 0;
+    bool gone = false;   // a piece that cannot be sent is waited on for up to ten seconds: once, not for every piece after it
+    void push() { if (n && !gone && server.put((const uint8_t *)piece, n) != n) gone = true; n = 0; }
+    size_t write(uint8_t c) override { piece[n++] = (char)c; if (n == sizeof piece) push(); return 1; }
+    size_t write(const uint8_t *from, size_t size) override { for (size_t i = 0; i < size; i++) write(from[i]); return size; }
+  } out;
+  server.setContentLength(measureJson(doc));
+  server.send(code, "application/json", "");
+  serializeJson(doc, out);
+  out.push();
 }
 
 static void sendResult(bool ok, const char *message = nullptr) {
@@ -4620,6 +4847,7 @@ static void handleStatus() {
   doc["source"] = haManual && source != SRC_PREVIEW ? "homeassistant" : SRC_NAMES[source];
   doc["lightOff"] = (bool)haOff;
   groupStatusJson(doc);
+  lightsTurn();   // putting all this together takes a while: the lights are not kept waiting for the whole of it
   { JsonObject su = doc["setup"].to<JsonObject>(); su["done"] = prefs.getBool("setupdone", true); su["step"] = prefs.getUChar("setupstep", 1); }
   { JsonObject co = doc["count"].to<JsonObject>(); co["asked"] = prefs.isKey("count"); co["on"] = prefs.getUChar("count", 0) == 1; }
   doc["said"] = ST_NAMES[current];
@@ -4654,6 +4882,7 @@ static void handleStatus() {
   if (onBar) doc["addonShowing"] = onBar->id;
   else doc["addonShowing"] = nullptr;
 
+  lightsTurn();
   onlineToJson(doc);
   haToJson(doc);
 
@@ -4747,6 +4976,7 @@ static void handleStatus() {
     otherDoc["project"] = nullptr;
   }
 
+  lightsTurn();
   String hex;
   hex.reserve(LED_COUNT * 6);
   char two[7];
@@ -4758,11 +4988,11 @@ static void handleStatus() {
   }
   doc["frame"] = hex;
 
-  JsonDocument config;
-  configToJson(config);
-  doc["config"] = config;
+  lightsTurn();
+  configToJson(doc["config"].to<JsonObject>());   // straight in: made apart and copied, there were two of it
   JsonArray effects = doc["effects"].to<JsonArray>();
   for (int i = 0; i < FX_COUNT; i++) effects.add(FX_NAMES[i]);
+  lightsTurn();
   sendJson(200, doc);
 }
 
@@ -4794,10 +5024,13 @@ static void handleConfig() {
     logLine("Settings changed: %s", keys.c_str());
   }
   /* All or nothing: fields are applied one after another, and a bad one used to leave the good ones before it changed on the bar but unsaved. */
-  JsonDocument before;
-  configToJson(before);
-  const char *error = applyConfig(doc.as<JsonVariantConst>());
-  if (error) { applyConfig(before.as<JsonVariantConst>()); logLine("  refused: %s", error); return sendResult(false, error); }
+  {
+    JsonDocument before;
+    configToJson(before.to<JsonObject>());
+    if (before.overflowed()) return sendResult(false, "The bar is short of memory for a moment. Try again");
+    const char *error = applyConfig(doc.as<JsonVariantConst>());
+    if (error) { applyConfig(before.as<JsonVariantConst>()); logLine("  refused: %s", error); return sendResult(false, error); }
+  }
   saveConfig();
   // Say so when the store refused it: the change works now but would be gone after a restart.
   if (!cfgSaveOk || (!segSaveOk && !doc["segments"].isNull())) { logLine("  not saved: the settings store is full"); return sendResult(false, "Changed, but the bar could not save it: it will be lost on a restart"); }
@@ -4825,6 +5058,12 @@ static void handleConfig() {
  * few minutes each bar asks the others whether they have anything newer,
  * which catches what retries missed (a sender that restarted, say).
  *
+ * The list of who is in the group is kept the same way since 1.7.23: it
+ * carries listRev, dated when a bar was last added or taken out, the newest
+ * list wins, and the same asking every few minutes carries it to a bar that
+ * was off at the time. Before, such a bar kept the old list for good, and
+ * the new one, finding itself not on it, dropped that bar from its own.
+ *
  * The network work is done by groupTask; the settings are only ever read
  * and changed from the main loop, as the web handlers do, under groupLock
  * for what the two share.
@@ -4835,31 +5074,45 @@ struct Peer {
   char id[14]; char name[BAR_NAME_MAX]; char ip[16];
   bool tellList;   // owes this bar the group's member list
   bool tellLook;   // owes this bar the shared settings
-  uint32_t retryAt; uint32_t seenAt; uint8_t fails; char why[48];
+  uint32_t retryAt;   // not before this; 0: now (a plain 0 read as "later" once a bar had been on for 25 days, until 1.7.23)
+  uint32_t seenAt; uint8_t fails; char why[48];
 };
 static Peer peers[GROUP_MAX];
 static int peerCount = 0;
 static SemaphoreHandle_t groupLock = nullptr;
 static uint32_t groupRev = 0;
+static uint32_t listRev = 0;        // when the member list last changed; 0: before bars dated it (1.7.23)
 static bool sharedDirty = false;
 static uint32_t sharedDirtyAt = 0;
-static String sharedBody;           // what the task sends: {"from","rev","shared"}
+static String sharedBody;           // what the task sends: {"from","rev","shared"}; let go once nobody is owed it
+static volatile bool sharedWanted = false;  // the task needs it made again
+static uint32_t sharedGen = 0;      // counts the changes told, so one made while the last is being sent is not taken as delivered
 static String pulledBody;           // newer settings the task fetched, for the main loop to apply
 /* Asked of the task by the page: find bars, add one, take one out, leave. */
-enum GroupJob : uint8_t { GJ_NONE, GJ_ADD, GJ_REMOVE, GJ_LEAVE };
+enum GroupJob : uint8_t { GJ_NONE, GJ_ADD, GJ_JOIN, GJ_REMOVE, GJ_LEAVE };
 static volatile GroupJob groupJob = GJ_NONE;
 static char groupJobArg[40];
 static char groupMsg[96] = "";
 static volatile bool barScanWanted = false, barScanning = false;
 static bool barScanDone = false;
-struct FoundBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char version[24]; char host[33]; };
+static volatile bool barsLooked = false;  // the first look since the start is done: before it, who answers to a name only for now is not known
+static volatile bool hostAgain = false;   // the group task found this bar's own name free again: the main loop takes it back
+struct FoundBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char version[24]; char host[33]; bool says; };   // host: what it answers to now; says: it announces its owner's name for it (1.7.21)
 static FoundBar foundBars[12];
 static int foundCount = 0;
+/* For a bar not linked yet: how each bar found is linked, so its page can offer it a place in their group. with: which
+   of the others in this list it is linked with, a bit each; links: how many bars it is linked with, found here or not. */
+struct NearBar { char id[14]; uint16_t with; uint8_t links; bool locked; };   // locked: it wants a page password
+static NearBar nearBars[12];
+static int nearCount = 0;
 /* Bars this one has found, kept across restarts for the menu under the board's name at the top of the page: one found
    once stays listed, marked as not here when the latest look missed it and it did not answer at its last address,
    until the owner forgets it. */
 static const int KNOWN_MAX = 12;
-struct KnownBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; bool here; };
+/* host: the .local name its owner gave it, which is not always the one it answers to (see clashCheck). Kept, so the name
+   of a bar that is off, or that a look missed, is not offered to another. Empty: not known yet.
+   told: it is here only by another bar's word, as this one could not reach it itself (barsAsk). */
+struct KnownBar { char id[14]; char name[BAR_NAME_MAX]; char ip[16]; char host[33]; char version[24]; bool here, told; };
 static KnownBar knownBars[KNOWN_MAX];
 static int knownCount = 0;
 
@@ -4879,10 +5132,12 @@ static void groupSave() {
   String text; serializeJson(doc, text);
   prefs.putString("grp", text);
   prefs.putUInt("grprev", groupRev);
+  prefs.putUInt("grplrev", listRev);
 }
 static void groupLoad() {
   groupLock = xSemaphoreCreateMutex();
   groupRev = prefs.getUInt("grprev", 0);
+  listRev = prefs.getUInt("grplrev", 0);
   JsonDocument doc;
   if (deserializeJson(doc, prefs.getString("grp", "[]"))) return;
   for (JsonObject p : doc.as<JsonArray>()) {
@@ -4898,7 +5153,7 @@ static int knownAt(const char *id) { for (int i = 0; i < knownCount; i++) if (!s
 static void knownSave() {
   JsonDocument doc;
   JsonArray list = doc.to<JsonArray>();
-  for (int i = 0; i < knownCount; i++) { JsonObject b = list.add<JsonObject>(); b["id"] = knownBars[i].id; b["name"] = knownBars[i].name; b["ip"] = knownBars[i].ip; }
+  for (int i = 0; i < knownCount; i++) { JsonObject b = list.add<JsonObject>(); b["id"] = knownBars[i].id; b["name"] = knownBars[i].name; b["ip"] = knownBars[i].ip; if (knownBars[i].host[0]) b["host"] = knownBars[i].host; }
   String text; serializeJson(doc, text);
   prefs.putString("bars", text);
 }
@@ -4909,19 +5164,26 @@ static void knownLoad() {
     if (knownCount >= KNOWN_MAX) break;
     KnownBar &k = knownBars[knownCount];
     memset(&k, 0, sizeof k);
-    strlcpy(k.id, b["id"] | "", sizeof k.id); strlcpy(k.name, b["name"] | "", sizeof k.name); strlcpy(k.ip, b["ip"] | "", sizeof k.ip);
+    strlcpy(k.id, b["id"] | "", sizeof k.id); strlcpy(k.name, b["name"] | "", sizeof k.name); strlcpy(k.ip, b["ip"] | "", sizeof k.ip); strlcpy(k.host, b["host"] | "", sizeof k.host);
     if (k.id[0]) knownCount++;
   }
 }
-static uint32_t nextRev(uint32_t atLeast = 0) {
+static uint32_t revAfter(uint32_t last) {
   const time_t now = time(nullptr);
   uint32_t r = now > 1700000000 ? (uint32_t)now : 0;
-  return max(r, max(groupRev, atLeast) + 1);
+  return max(r, last + 1);
 }
-static void sharedToJson(JsonVariant out) {
-  JsonDocument all;
-  configToJson(all);
-  for (const char *k : SHARED_KEYS) if (!all[k].isNull()) out[k] = all[k];
+static uint32_t nextRev(uint32_t atLeast = 0) { return revAfter(max(groupRev, atLeast)); }
+static void sharedToJson(JsonObject out) {
+  configToJson(out);
+  for (bool cut = true; cut;) {   // what is not shared is taken out again: a copy of what is needed room for both
+    cut = false;
+    for (JsonPair field : out) {
+      bool shared = false;
+      for (const char *k : SHARED_KEYS) if (!strcmp(k, field.key().c_str())) shared = true;
+      if (!shared || field.value().isNull()) { out.remove(field.key()); cut = true; break; }
+    }
+  }
 }
 /* A shared setting was changed on this bar: the others are told once it has been quiet for a moment, so a slider dragged across sends one change, not fifty. */
 static void groupChanged(JsonVariantConst doc) {
@@ -4937,9 +5199,12 @@ static void groupChanged(JsonVariantConst doc) {
 /* Settings from another bar in the group, newer than this bar's: applied whole or not at all, saved, and not passed on (the bar that made the change tells everyone itself). */
 static bool groupApply(JsonVariantConst shared, uint32_t rev, const char *from) {
   if (rev <= groupRev) return false;
-  JsonDocument before;
-  configToJson(before);
-  if (const char *error = applyConfig(shared)) { applyConfig(before.as<JsonVariantConst>()); logLine("Group: settings from %s refused: %s", from, error); return false; }
+  {
+    JsonDocument before;
+    configToJson(before.to<JsonObject>());
+    if (before.overflowed()) return false;   // short of memory: fetched again in a few minutes
+    if (const char *error = applyConfig(shared)) { applyConfig(before.as<JsonVariantConst>()); logLine("Group: settings from %s refused: %s", from, error); return false; }
+  }
   saveConfig();
   groupRev = rev;
   prefs.putUInt("grprev", groupRev);
@@ -4948,39 +5213,76 @@ static bool groupApply(JsonVariantConst shared, uint32_t rev, const char *from) 
 }
 /* From the main loop, once a second. */
 static void groupLoop() {
-  if (sharedDirty && millis() - sharedDirtyAt > 1500) {
-    sharedDirty = false;
-    JsonDocument doc;
-    doc["from"] = barId(); doc["rev"] = groupRev;
-    sharedToJson(doc["shared"].to<JsonObject>());
-    String body; serializeJson(doc, body);
+  const bool changed = sharedDirty && millis() - sharedDirtyAt > 1500;
+  if (changed || sharedWanted) {
+    String body;
+    {
+      JsonDocument doc;
+      doc["from"] = barId(); doc["rev"] = groupRev;
+      sharedToJson(doc["shared"].to<JsonObject>());
+      if (!doc.overflowed()) body = jsonText(doc);   // short of memory: nothing now, and the task asks for it again
+    }
     groupLockTake();
-    sharedBody = body;
-    for (int i = 0; i < peerCount; i++) { peers[i].tellLook = true; peers[i].retryAt = 0; }
+    sharedWanted = false;
+    sharedBody = std::move(body);
+    if (changed) { sharedDirty = false; sharedGen++; for (int i = 0; i < peerCount; i++) { peers[i].tellLook = true; peers[i].retryAt = 0; } }
     groupLockGive();
   }
   String pulled;
-  groupLockTake(); pulled = pulledBody; pulledBody = ""; groupLockGive();
+  groupLockTake(); pulled = std::move(pulledBody); pulledBody = String(); groupLockGive();
   if (pulled.length()) {
     JsonDocument doc;
-    if (!deserializeJson(doc, pulled)) groupApply(doc["shared"], doc["rev"] | 0u, doc["name"] | "another bar");
+    const bool read = !deserializeJson(doc, pulled);
+    pulled = String();
+    if (read) groupApply(doc["shared"], doc["rev"] | 0u, doc["name"] | "another bar");
   }
 }
 
 /* --- what the bars say to each other --- */
 static void groupMembersJson(JsonArray list, const char *leaving = nullptr) {
-  JsonObject me = list.add<JsonObject>();
-  me["id"] = barId(); me["name"] = shownName(); me["ip"] = WiFi.localIP().toString();
+  if (!leaving || strcmp(leaving, barId())) {   // this bar leaving sent a list with itself still on it, until 1.7.23
+    JsonObject me = list.add<JsonObject>();
+    me["id"] = barId(); me["name"] = shownName(); me["ip"] = WiFi.localIP().toString();
+  }
   for (int i = 0; i < peerCount; i++) {
     if (leaving && !strcmp(peers[i].id, leaving)) continue;
     JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip;
   }
 }
+/* The group as another bar has it, in place of this bar's own list; what this bar still owes a member it keeps owing.
+   asked: the bar it was read from, which is not in its own list. Under groupLock. */
+static void groupTakeList(JsonArrayConst list, uint32_t rev, const char *askedId = "", const char *askedName = "", const char *askedIp = "") {
+  /* All but the names, so it fits on the stack: whole copies kept for good took 6 KB of the memory the secure connections need (1.7.23). */
+  struct { char id[14]; bool tellLook; uint8_t fails; uint32_t retryAt, seenAt; char why[sizeof Peer::why]; } was[GROUP_MAX];
+  const int had = peerCount;
+  for (int i = 0; i < had; i++) {
+    const Peer &p = peers[i];
+    strlcpy(was[i].id, p.id, sizeof was[i].id); strlcpy(was[i].why, p.why, sizeof was[i].why);
+    was[i].tellLook = p.tellLook; was[i].fails = p.fails; was[i].retryAt = p.retryAt; was[i].seenAt = p.seenAt;
+  }
+  peerCount = 0;
+  auto take = [&](const char *id, const char *name, const char *ip) {
+    if (!*id || !strcmp(id, barId()) || peerAt(id) >= 0 || peerCount >= GROUP_MAX) return;
+    Peer &n = peers[peerCount++];
+    memset(&n, 0, sizeof n);
+    for (int i = 0; i < had; i++) if (!strcmp(was[i].id, id)) {
+      n.tellLook = was[i].tellLook; n.fails = was[i].fails; n.retryAt = was[i].retryAt; n.seenAt = was[i].seenAt;
+      strlcpy(n.why, was[i].why, sizeof n.why);
+    }
+    strlcpy(n.id, id, sizeof n.id); strlcpy(n.name, name, sizeof n.name); strlcpy(n.ip, ip, sizeof n.ip);
+    if (!n.seenAt) n.seenAt = millis();
+  };
+  take(askedId, askedName, askedIp);   // the bar that made the change tells everyone, so tellList stays off
+  for (JsonVariantConst m : list) take(m["id"] | "", m["name"] | "", m["ip"] | "");
+  listRev = rev;
+  groupSave();
+}
 /* GET /api/group: who this bar is, its group, and its shared settings with their time. */
 static void handleGroupGet() {
   JsonDocument doc;
-  doc["id"] = barId(); doc["name"] = shownName(); doc["version"] = FW_VERSION; doc["rev"] = groupRev;
+  doc["id"] = barId(); doc["name"] = shownName(); doc["host"] = hostName; doc["version"] = FW_VERSION; doc["rev"] = groupRev;
   groupLockTake();
+  doc["listRev"] = listRev;
   JsonArray list = doc["members"].to<JsonArray>();
   for (int i = 0; i < peerCount; i++) { JsonObject p = list.add<JsonObject>(); p["id"] = peers[i].id; p["name"] = peers[i].name; p["ip"] = peers[i].ip; }
   groupLockGive();
@@ -4994,21 +5296,15 @@ static void handleGroupJoin() {
   JsonArrayConst list = doc["members"].as<JsonArrayConst>();
   bool inIt = false;
   for (JsonVariantConst m : list) if (!strcmp(m["id"] | "", barId())) inIt = true;
+  const uint32_t rev = doc["listRev"] | 0u;
   groupLockTake();
-  const int was = peerCount;
-  peerCount = 0;
-  if (inIt) for (JsonVariantConst m : list) {
-    const char *id = m["id"] | "";
-    if (!*id || !strcmp(id, barId()) || peerCount >= GROUP_MAX) continue;
-    Peer &n = peers[peerCount++];
-    memset(&n, 0, sizeof n);
-    strlcpy(n.id, id, sizeof n.id); strlcpy(n.name, m["name"] | "", sizeof n.name); strlcpy(n.ip, m["ip"] | "", sizeof n.ip);
-    n.seenAt = millis();
-  }
-  groupSave();
+  /* A list older than this bar's: whoever sent it missed something, and is told when one of them next asks. A bar before 1.7.23 does not date its list, which is taken as new. */
+  const bool old = rev && rev < listRev;
+  if (!old) groupTakeList(inIt ? list : JsonArrayConst(), rev ? rev : revAfter(listRev));
+  const int now = peerCount;
   groupLockGive();
-  logLine(peerCount ? "Group: now with %d other bar%s" : "Group: unlinked", peerCount, peerCount == 1 ? "" : "s");
-  (void)was;
+  if (old) logLine("Group: an older list from %s left aside", doc["from"] | "another bar");
+  else logLine(now ? "Group: now with %d other bar%s" : "Group: unlinked", now, now == 1 ? "" : "s");
   JsonDocument out;
   out["ok"] = true; out["id"] = barId(); out["name"] = shownName();
   sendJson(200, out);
@@ -5029,20 +5325,22 @@ static void handleGroupSync() {
   out["ok"] = true; out["rev"] = groupRev;
   sendJson(200, out);
 }
-/* POST /api/group from the page: {add:"address"}, {remove:"id"} or {leave:true}. The asking is done by groupTask; the page follows it in /api/status. */
+/* POST /api/group from the page: {add:"address"}, {join:"address"}, {remove:"id"} or {leave:true}. The asking is done by groupTask; the page follows it in /api/status. */
 static void handleGroup() {
   JsonDocument doc;
   if (!readBody(doc)) return;
   if (groupJob != GJ_NONE) return sendResult(false, "Still busy with the last one");
-  if (!doc["add"].isNull()) {
-    String host = doc["add"].as<String>(); host.trim();
+  const bool join = !doc["join"].isNull();
+  if (join || !doc["add"].isNull()) {
+    String host = doc[join ? "join" : "add"].as<String>(); host.trim();
     if (host.startsWith("http://")) host.remove(0, 7);
     while (host.endsWith("/")) host.remove(host.length() - 1);
     if (!host.length() || host.length() >= sizeof groupJobArg) return sendResult(false, "Give the bar's address, e.g. 192.168.1.50");
+    if (join && peerCount) return sendResult(false, "This bar is linked already: unlink it first");
     if (peerCount >= GROUP_MAX) return sendResult(false, "A group holds up to 9 bars");
     strlcpy(groupJobArg, host.c_str(), sizeof groupJobArg);
     snprintf(groupMsg, sizeof groupMsg, "Asking %s\xe2\x80\xa6", groupJobArg);
-    groupJob = GJ_ADD;
+    groupJob = join ? GJ_JOIN : GJ_ADD;
   } else if (!doc["remove"].isNull()) {
     strlcpy(groupJobArg, doc["remove"] | "", sizeof groupJobArg);
     if (peerAt(groupJobArg) < 0) return sendResult(false, "That bar is not in the group");
@@ -5053,7 +5351,7 @@ static void handleGroup() {
     strlcpy(groupMsg, "Leaving the group\xe2\x80\xa6", sizeof groupMsg);
     groupJob = GJ_LEAVE;
   } else {
-    return sendResult(false, "Send add, remove or leave");
+    return sendResult(false, "Send add, join, remove or leave");
   }
   sendResult(true);
 }
@@ -5068,6 +5366,12 @@ static void handleBars() {
     JsonObject b = list.add<JsonObject>();
     b["id"] = foundBars[i].id; b["name"] = foundBars[i].name; b["ip"] = foundBars[i].ip; b["version"] = foundBars[i].version;
     b["inGroup"] = peerAt(foundBars[i].id) >= 0;
+    if (!peerCount) for (int k = 0; k < nearCount; k++) if (!strcmp(nearBars[k].id, foundBars[i].id)) {
+      b["links"] = nearBars[k].links;
+      if (nearBars[k].locked) b["locked"] = true;
+      JsonArray with = b["with"].to<JsonArray>();
+      for (int j = 0; j < nearCount; j++) if (nearBars[k].with & (1 << j)) with.add(nearBars[j].id);
+    }
   }
   groupLockGive();
   sendJson(200, doc);
@@ -5079,6 +5383,9 @@ static void knownJson(JsonDocument &doc) {
   for (int i = 0; i < knownCount; i++) {
     JsonObject b = list.add<JsonObject>();
     b["id"] = knownBars[i].id; b["name"] = knownBars[i].name; b["ip"] = knownBars[i].ip; b["here"] = knownBars[i].here;
+    if (knownBars[i].host[0]) b["host"] = knownBars[i].host;
+    if (knownBars[i].version[0]) b["version"] = knownBars[i].version;
+    if (knownBars[i].told) b["told"] = true;   // not passed on again by a bar that hears it: a bar long gone would never leave the lists
   }
   for (int i = 0; i < peerCount; i++) {
     if (knownAt(peers[i].id) >= 0) continue;
@@ -5448,94 +5755,361 @@ static void groupWhy(Peer &p, int code) {
   else if (code == 401) strlcpy(p.why, "Its page password differs", sizeof p.why);
   else snprintf(p.why, sizeof p.why, "Answered %d", code);
 }
+/* A bar's place in the list of known ones, a new one if it had none; -1: the list is full of bars that are here. Under the lock. */
+static int knownPlace(const char *id, bool &changed) {
+  int k = knownAt(id);
+  if (k >= 0) return k;
+  if (knownCount < KNOWN_MAX) k = knownCount++;
+  else for (int j = 0; j < knownCount && k < 0; j++) if (!knownBars[j].here) k = j;   // full: in place of one not here
+  if (k < 0) return -1;
+  memset(&knownBars[k], 0, sizeof knownBars[k]);
+  strlcpy(knownBars[k].id, id, sizeof knownBars[k].id);
+  changed = true;
+  return k;
+}
 /* The bars announce themselves as _panda-state._tcp; finding one by its id also mends an address DHCP has changed. */
 static int groupFind() {
   const int n = MDNS.queryService("panda-state", "tcp");
   int kept = 0;
   FoundBar seen[12];
+  char owns[12][33];
   for (int i = 0; i < n && kept < 12; i++) {
     const String id = MDNS.txt(i, "id");
     if (!id.length() || id == barId()) continue;
     FoundBar &b = seen[kept++];
     strlcpy(b.id, id.c_str(), sizeof b.id);
     strlcpy(b.name, MDNS.txt(i, "name").length() ? MDNS.txt(i, "name").c_str() : MDNS.hostname(i).c_str(), sizeof b.name);
-    strlcpy(b.ip, MDNS.IP(i).toString().c_str(), sizeof b.ip);
+    /* A bar answering to this one's own name has its address taken by the library for this one's: it says it itself too. */
+    String ip = (uint32_t)MDNS.IP(i) ? MDNS.IP(i).toString() : MDNS.txt(i, "ip");
+    if (!ip.length()) { const int k = knownAt(id.c_str()); if (k >= 0) ip = knownBars[k].ip; }
+    strlcpy(b.ip, ip.c_str(), sizeof b.ip);
     strlcpy(b.version, MDNS.txt(i, "ver").c_str(), sizeof b.version);
     String host = MDNS.hostname(i);
     if (host.endsWith(".local")) host.remove(host.length() - 6);
     strlcpy(b.host, host.c_str(), sizeof b.host);
-  }
-  /* Two bars on one .local name: the page opens whichever answers first. The owner is told, with a free name to take. */
-  int clash = -1;
-  for (int i = 0; i < kept && clash < 0; i++) if (!strcasecmp(seen[i].host, hostName)) clash = i;
-  if (clash < 0) { clashWith[0] = 0; clashFree[0] = 0; }
-  else {
-    char base[33];
-    strlcpy(base, hostName, sizeof base);
-    char *dash = strrchr(base, '-');
-    if (dash && dash[1] >= '2' && dash[1] <= '9' && !dash[2]) *dash = 0;   // pandastate-2 offers pandastate-3, not pandastate-2-2
-    for (int n = 2; n <= 9; n++) {
-      char cand[33];
-      snprintf(cand, sizeof cand, "%.29s-%d", base, n);
-      bool taken = !strcasecmp(cand, hostName);
-      for (int i = 0; i < kept && !taken; i++) if (!strcasecmp(seen[i].host, cand)) taken = true;
-      if (!taken) { strlcpy(clashFree, cand, sizeof clashFree); break; }
-    }
-    if (strcmp(clashWith, seen[clash].name)) logLine("Name: another bar (%s) is also at %s.local", seen[clash].name, hostName);
-    strlcpy(clashWith, seen[clash].name, sizeof clashWith);
+    const String own = MDNS.txt(i, "host");
+    b.says = own.length() > 0;
+    strlcpy(owns[kept - 1], own.c_str(), sizeof owns[0]);
   }
   groupLockTake();
   memcpy(foundBars, seen, sizeof(FoundBar) * kept);
   foundCount = kept;
   for (int i = 0; i < kept; i++) { const int at = peerAt(seen[i].id); if (at >= 0) strlcpy(peers[at].ip, seen[i].ip, sizeof peers[at].ip); }
   bool changed = false;
-  for (int k = 0; k < knownCount; k++) knownBars[k].here = false;
+  for (int k = 0; k < knownCount; k++) knownBars[k].here = knownBars[k].told = false;
   for (int i = 0; i < kept; i++) {
-    int k = knownAt(seen[i].id);
-    if (k < 0) {
-      if (knownCount < KNOWN_MAX) k = knownCount++;
-      else for (int j = 0; j < knownCount && k < 0; j++) if (!knownBars[j].here) k = j;   // full: in place of one not here
-      if (k < 0) continue;
-      memset(&knownBars[k], 0, sizeof knownBars[k]);
-      strlcpy(knownBars[k].id, seen[i].id, sizeof knownBars[k].id);
-      changed = true;
-    }
+    const int k = knownPlace(seen[i].id, changed);
+    if (k < 0) continue;
     KnownBar &b = knownBars[k];
     if (strcmp(b.name, seen[i].name) || strcmp(b.ip, seen[i].ip)) { strlcpy(b.name, seen[i].name, sizeof b.name); strlcpy(b.ip, seen[i].ip, sizeof b.ip); changed = true; }
+    if (owns[i][0] && strcmp(b.host, owns[i])) { strlcpy(b.host, owns[i], sizeof b.host); changed = true; }
+    strlcpy(b.version, seen[i].version, sizeof b.version);
     b.here = true;
   }
   if (changed) knownSave();
   groupLockGive();
   return kept;
 }
+/* The name a bar's owner gave it, asked of the bar itself, for a version that does not announce it. Empty: it did not say. */
+static void hostOf(const char *ip, char (&host)[33]) {
+  host[0] = 0;
+  WiFiClient net;
+  HTTPClient http;
+  http.setConnectTimeout(3000);
+  http.setTimeout(5000);
+  http.useHTTP10(true);   // read as it comes in: the answer is long, and only one word of it is wanted
+  if (!http.begin(net, String("http://") + ip + "/api/status")) return;
+  if (pagePwHash[0]) http.addHeader("X-Bar-Key", pagePwHash);
+  if (http.GET() == 200) {
+    JsonDocument want, doc;
+    want["hostname"] = true;
+    if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(want))) strlcpy(host, doc["hostname"] | "", sizeof host);
+  }
+  http.end();
+}
+/* Who a bar says it is, from its answer to /api/group, without the settings that come with it. */
+static bool whoIs(const String &reply, JsonDocument &them) {
+  JsonDocument want;
+  want["id"] = want["name"] = want["host"] = want["version"] = true;
+  return !deserializeJson(them, reply, DeserializationOption::Filter(want)) && (them["id"] | "")[0];
+}
 /* A look on the network can miss a bar that is there: one it missed is asked at its last address, and is shown as
-   gone only if it does not answer there as itself. */
+   gone only if it does not answer there as itself. Also fills in the name of each bar that does not announce it. */
 static void knownCheck() {
-  KnownBar copy[KNOWN_MAX];
+  struct { char id[14]; char ip[16]; bool here; } copy[KNOWN_MAX];
   groupLockTake();
   const int count = knownCount;
-  memcpy(copy, knownBars, sizeof(KnownBar) * count);
+  for (int i = 0; i < count; i++) { strlcpy(copy[i].id, knownBars[i].id, sizeof copy[i].id); strlcpy(copy[i].ip, knownBars[i].ip, sizeof copy[i].ip); copy[i].here = knownBars[i].here; }
   groupLockGive();
   for (int i = 0; i < count; i++) {
-    if (copy[i].here || !copy[i].ip[0]) continue;
-    String reply;
-    const bool itself = groupHttp(copy[i].ip, "/api/group", nullptr, reply) == 200 && reply.indexOf(String("\"id\":\"") + copy[i].id + "\"") >= 0;
-    if (!itself) continue;
+    if (!copy[i].ip[0]) continue;
+    char host[33] = "";
+    bool says = false;
+    JsonDocument them;
+    if (copy[i].here) { for (int k = 0; k < foundCount; k++) if (!strcmp(foundBars[k].id, copy[i].id)) says = foundBars[k].says; }
+    else {
+      String reply;
+      if (groupHttp(copy[i].ip, "/api/group", nullptr, reply) != 200 || !whoIs(reply, them) || strcmp(them["id"] | "", copy[i].id)) continue;
+      strlcpy(host, them["host"] | "", sizeof host);
+    }
+    if (!says && !host[0]) hostOf(copy[i].ip, host);
     groupLockTake();
     const int at = knownAt(copy[i].id);
-    if (at >= 0) knownBars[at].here = true;
+    if (at >= 0) {
+      KnownBar &b = knownBars[at];
+      b.here = true;
+      const char *name = them["name"] | "";
+      bool changed = false;
+      if (name[0] && strcmp(b.name, name)) { strlcpy(b.name, name, sizeof b.name); changed = true; }
+      if (host[0] && strcmp(b.host, host)) { strlcpy(b.host, host, sizeof b.host); changed = true; }
+      if (them["version"].is<const char *>()) strlcpy(b.version, them["version"], sizeof b.version);
+      if (changed) knownSave();
+    }
     groupLockGive();
   }
 }
+/* Looks go by messages to everyone at once, which Wi-Fi does not repeat when they are lost, and some networks hold back:
+   one bar found three others while one beside it found none. So each bar found is asked which ones it knows. One this bar
+   did not know of is asked itself; if it does not answer here, it is listed on the other's word (told). Only what a bar
+   has reached itself is taken from it. */
+static void barsAsk() {
+  char askIp[KNOWN_MAX + GROUP_MAX][16];
+  int asks = 0;
+  groupLockTake();
+  for (int i = 0; i < knownCount; i++) if (knownBars[i].here && knownBars[i].ip[0]) strlcpy(askIp[asks++], knownBars[i].ip, 16);
+  for (int i = 0; i < peerCount; i++) { const int k = knownAt(peers[i].id); if ((k < 0 || !knownBars[k].here) && peers[i].ip[0] && !peers[i].fails) strlcpy(askIp[asks++], peers[i].ip, 16); }
+  groupLockGive();
+  for (int a = 0; a < asks; a++) {
+    String reply;
+    JsonDocument doc;
+    if (groupHttp(askIp[a], "/api/bars/known", nullptr, reply) != 200 || deserializeJson(doc, reply)) continue;
+    for (JsonObjectConst o : doc["known"].as<JsonArrayConst>()) {
+      const char *id = o["id"] | "", *ip = o["ip"] | "";
+      IPAddress valid;
+      if (!id[0] || strlen(id) > 13 || !strcmp(id, barId()) || !(o["here"] | false) || (o["told"] | false) || !valid.fromString(ip) || !(uint32_t)valid) continue;
+      groupLockTake();
+      int k = knownAt(id);
+      const bool have = k >= 0 && knownBars[k].here, tried = k >= 0 && !strcmp(knownBars[k].ip, ip);   // knownCheck has just asked it there
+      groupLockGive();
+      if (have) continue;
+      JsonDocument them;
+      String said;
+      const bool itself = !tried && groupHttp(ip, "/api/group", nullptr, said) == 200 && whoIs(said, them) && !strcmp(them["id"] | "", id);
+      const JsonVariantConst from = itself ? them.as<JsonVariantConst>() : JsonVariantConst(o);
+      char host[33];
+      strlcpy(host, from["host"] | "", sizeof host);
+      if (itself && !host[0]) hostOf(ip, host);
+      bool changed = false;
+      groupLockTake();
+      k = knownPlace(id, changed);
+      if (k >= 0) {
+        KnownBar &b = knownBars[k];
+        const char *name = from["name"] | "";
+        if (strcmp(b.name, name) || strcmp(b.ip, ip) || (host[0] && strcmp(b.host, host))) changed = true;
+        strlcpy(b.name, name, sizeof b.name); strlcpy(b.ip, ip, sizeof b.ip);
+        if (host[0]) strlcpy(b.host, host, sizeof b.host);
+        strlcpy(b.version, from["version"] | "", sizeof b.version);
+        b.here = true; b.told = !itself;
+        if (changed) knownSave();
+      }
+      groupLockGive();
+    }
+  }
+}
+/* A whole look: on the network, at the last address of each bar that missed, and by asking the ones found. The bars found
+   in the last two ways join the list of found ones, and linked bars get the name they go by now. */
+static void barsLook() {
+  if (!groupFind()) groupFind();
+  knownCheck();
+  barsAsk();
+  groupLockTake();
+  bool renamed = false;
+  for (int i = 0; i < knownCount; i++) {
+    const KnownBar &k = knownBars[i];
+    if (!k.here) continue;
+    const int at = peerAt(k.id);
+    if (at >= 0 && k.name[0] && strcmp(peers[at].name, k.name)) { strlcpy(peers[at].name, k.name, sizeof peers[at].name); renamed = true; }
+    bool found = false;
+    for (int j = 0; j < foundCount && !found; j++) found = !strcmp(foundBars[j].id, k.id);
+    if (found || foundCount >= 12) continue;
+    FoundBar &f = foundBars[foundCount];
+    memset(&f, 0, sizeof f);
+    strlcpy(f.id, k.id, sizeof f.id); strlcpy(f.name, k.name, sizeof f.name); strlcpy(f.ip, k.ip, sizeof f.ip);
+    strlcpy(f.version, k.version, sizeof f.version); strlcpy(f.host, k.host, sizeof f.host);
+    f.says = true;
+    foundCount++;
+  }
+  if (renamed) groupSave();
+  groupLockGive();
+}
+/* How the bars just found are linked, for the offer on the page of one that is not linked itself. */
+static void groupsNear() {
+  if (peerCount) { nearCount = 0; return; }
+  static NearBar near[12];   // only the group task comes here
+  static char ips[12][16];
+  groupLockTake();
+  const int count = foundCount;
+  memset(near, 0, sizeof near);
+  for (int i = 0; i < count; i++) { strlcpy(near[i].id, foundBars[i].id, sizeof near[i].id); strlcpy(ips[i], foundBars[i].ip, sizeof ips[i]); }
+  groupLockGive();
+  for (int i = 0; i < count; i++) {
+    String reply;
+    JsonDocument them, want;
+    want["id"] = true; want["members"][0]["id"] = true;
+    const int code = ips[i][0] ? groupHttp(ips[i], "/api/group", nullptr, reply) : -1;
+    near[i].locked = code == 401;
+    if (code != 200 || deserializeJson(them, reply, DeserializationOption::Filter(want)) || strcmp(them["id"] | "", near[i].id)) continue;
+    for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) {
+      near[i].links++;
+      for (int j = 0; j < count; j++) if (!strcmp(near[j].id, m["id"] | "")) near[i].with |= 1 << j;
+    }
+  }
+  groupLockTake();
+  memcpy(nearBars, near, sizeof near);
+  nearCount = count;
+  groupLockGive();
+}
+/* Whether a .local name is another bar's: the one its owner gave it, or, where that is not known, the one it answers to. */
+static bool nameIs(const KnownBar &b, const char *name) {
+  if (b.host[0]) return !strcasecmp(b.host, name);
+  for (int i = 0; i < foundCount; i++) if (!strcmp(foundBars[i].id, b.id)) return !strcasecmp(foundBars[i].host, name);
+  return false;
+}
+/* Whether something else answers to a name that no bar known here has: a bar not found yet, or anything else on the network. */
+static bool nameAnswered(const char *name) {
+  const IPAddress at = MDNS.queryHost(name, 2000);
+  if (!(uint32_t)at || at == WiFi.localIP()) return false;
+  const String ip = at.toString();
+  bool known = false;
+  groupLockTake();
+  for (int i = 0; i < knownCount; i++) if (knownBars[i].host[0] && ip == knownBars[i].ip) known = true;   // its own name is another: it is only here for now
+  groupLockGive();
+  if (known) return false;
+  char own[33];
+  hostOf(ip.c_str(), own);   // a bar no look has found yet may be there only for now too
+  return !own[0] || !strcasecmp(own, name);
+}
+/* Whether a name cannot be offered: a bar's own, here or not; one that an older bar is answering to for now, which it
+   keeps until it restarts; or one that something else on the network answers to. */
+static bool nameTaken(const char *name) {
+  bool taken = false;
+  groupLockTake();
+  for (int i = 0; i < knownCount && !taken; i++) taken = nameIs(knownBars[i], name);
+  for (int i = 0; i < foundCount && !taken; i++) taken = !foundBars[i].says && !strcasecmp(foundBars[i].host, name);
+  groupLockGive();
+  return taken || nameAnswered(name);
+}
+/* Two bars given one .local name. The owner is told, with a free name to take. It goes by the names the owners gave, not
+   by what the bars answer to: when two meet on one name, the mDNS library moves one of them on to the next (-2, then -3)
+   without a word, and that can push a third bar off its own. So a new pandastate could sit on the pandastate-2 of a bar
+   it had pushed to -3, and offer that name as free. */
+static void clashCheck() {
+  char mine[33], with[BAR_NAME_MAX] = "", spare[33] = "";
+  strlcpy(mine, hostName, sizeof mine);
+  for (int look = 0; look < 2; look++) {
+    with[0] = 0;
+    groupLockTake();
+    for (int i = 0; i < knownCount && !with[0]; i++) if (knownBars[i].here && nameIs(knownBars[i], mine)) strlcpy(with, knownBars[i].name, sizeof with);
+    groupLockGive();
+    if (!with[0] || look) break;
+    barsLook();   // a name is about to be offered: one more look, for a bar the first one missed
+  }
+  if (with[0]) {
+    char base[33];
+    strlcpy(base, mine, sizeof base);
+    char *dash = strrchr(base, '-');
+    if (dash && dash[1] >= '2' && dash[1] <= '9' && !dash[2]) *dash = 0;   // pandastate-2 offers pandastate-3, not pandastate-2-2
+    for (int n = 2; n <= 9 && !spare[0]; n++) {
+      char cand[33];
+      snprintf(cand, sizeof cand, "%.29s-%d", base, n);
+      if (strcasecmp(cand, mine) && !nameTaken(cand)) strlcpy(spare, cand, sizeof spare);
+    }
+    if (strcmp(mine, hostName)) return;   // renamed meanwhile: another look is on its way
+    if (strcmp(clashWith, with)) logLine("Name: another bar (%s) is also at %s.local", with, mine);
+  }
+  strlcpy(clashFree, spare, sizeof clashFree);
+  strlcpy(clashWith, with, sizeof clashWith);
+}
+/* Pushed off its own name by another bar (clashCheck), this one takes it back once nothing answers to it. Without this it
+   stayed at the other name until it was restarted. */
+static void hostBack() {
+  char mine[33];
+  strlcpy(mine, hostName, sizeof mine);
+  if (hostAgain || mdns_hostname_exists(mine)) return;
+  if ((uint32_t)MDNS.queryHost(mine, 2000)) return;
+  if (!strcmp(mine, hostName)) hostAgain = true;
+}
 static String groupListBody(const char *leaving = nullptr, bool empty = false) {
   JsonDocument doc;
-  doc["from"] = barId();
+  doc["from"] = barId(); doc["listRev"] = listRev;
   JsonArray list = doc["members"].to<JsonArray>();
   if (!empty) groupMembersJson(list, leaving);
-  String body; serializeJson(doc, body);
-  return body;
+  return doc.overflowed() ? String() : jsonText(doc);
+}
+/* Ask every member what it has: newer settings, a newer list, or one that is behind this bar's. Also what tells a bar
+   that it has been taken out while it was off. */
+static void groupAsk() {
+  struct { char id[14]; char ip[16]; } copy[GROUP_MAX];
+  groupLockTake();
+  const int count = peerCount;
+  for (int i = 0; i < count; i++) { strlcpy(copy[i].id, peers[i].id, sizeof copy[i].id); strlcpy(copy[i].ip, peers[i].ip, sizeof copy[i].ip); }
+  groupLockGive();
+  for (int i = 0; i < count; i++) {
+    String reply;
+    const int code = groupHttp(copy[i].ip, "/api/group", nullptr, reply);
+    JsonDocument them, want;
+    for (const char *k : {"id", "listRev", "rev", "members"}) want[k] = true;   // the settings are most of the answer, and wanted only when newer
+    groupLockTake();
+    const int was = peerAt(copy[i].id);
+    if (was >= 0) {
+      if (code == 200) { peers[was].seenAt = millis(); if (!peers[was].tellLook && !peers[was].tellList) { peers[was].fails = 0; peers[was].why[0] = 0; } }
+      else if (!peers[was].fails) { peers[was].fails = 1; groupWhy(peers[was], code); peers[was].retryAt = millis() + 30000; }
+    }
+    groupLockGive();
+    if (was < 0 || code != 200 || deserializeJson(them, reply, DeserializationOption::Filter(want))) continue;
+    if (strcmp(them["id"] | "", copy[i].id)) continue;   // someone else at that address now
+    bool listsMe = false, shares = false;
+    const uint32_t rev = them["listRev"] | 0u;
+    groupLockTake();
+    const int at = peerAt(copy[i].id);
+    char name[BAR_NAME_MAX];
+    strlcpy(name, at >= 0 ? peers[at].name : copy[i].id, sizeof name);
+    for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) {
+      const char *id = m["id"] | "";
+      if (!strcmp(id, barId())) listsMe = true;
+      else if (peerAt(id) >= 0) shares = true;
+    }
+    if (at >= 0 && !peers[at].tellList) {   // one still owed the list does not know of this bar yet
+      if (listsMe && rev > listRev) {
+        groupTakeList(them["members"].as<JsonArrayConst>(), rev, copy[i].id, name, copy[i].ip);
+        logLine("Group: %s has a newer list, now with %d other bar%s", name, peerCount, peerCount == 1 ? "" : "s");
+      } else if (rev < listRev && !them["listRev"].isNull() && (listsMe || shares)) {
+        peers[at].tellList = true; peers[at].retryAt = 0;   // it was off when the group changed
+      } else if (!listsMe) {
+        /* That bar no longer counts this one in its group (this one was taken out while it was off, or that one left): it goes from this bar's list too. */
+        for (int j = at; j < peerCount - 1; j++) peers[j] = peers[j + 1];
+        peerCount--; groupSave(); logLine("Group: %s no longer has this bar", name);
+      }
+    }
+    const bool mine = peerAt(copy[i].id) >= 0;
+    if (mine && listsMe && (them["rev"] | 0u) > groupRev) pulledBody = std::move(reply);
+    groupLockGive();
+  }
+}
+/* Before this bar changes the group: take in what it missed, so its own list and looks, sent to everyone, undo nothing. */
+static void groupCatchUp() {
+  if (!peerCount) return;
+  groupAsk();
+  for (int i = 0; i < 30; i++) {   // the main loop takes newer settings, within a second
+    groupLockTake(); const bool waiting = pulledBody.length() > 0; groupLockGive();
+    if (!waiting) break;
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
+  vTaskDelay(pdMS_TO_TICKS(200));
 }
 static void groupDoAdd() {
+  groupCatchUp();
+  if (peerCount >= GROUP_MAX) { strlcpy(groupMsg, "A group holds up to 9 bars", sizeof groupMsg); return; }
   String reply;
   const int code = groupHttp(groupJobArg, "/api/group", nullptr, reply);
   JsonDocument them;
@@ -5546,7 +6120,7 @@ static void groupDoAdd() {
   if (peerAt(id) >= 0) { snprintf(groupMsg, sizeof groupMsg, "%s is already in the group", them["name"] | id); return; }
   /* A bar already linked with others would leave them believing it is still theirs: it is unlinked there first. */
   for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) if (peerAt(m["id"] | "") < 0) {
-    snprintf(groupMsg, sizeof groupMsg, "%s is linked with other bars: unlink it on its own page first", them["name"] | id);
+    snprintf(groupMsg, sizeof groupMsg, "%s is linked with other bars. Unlink it on its own page, or link this bar with them instead", them["name"] | id);
     return;
   }
   groupLockTake();
@@ -5556,16 +6130,48 @@ static void groupDoAdd() {
   IPAddress ip;
   strlcpy(n.ip, ip.fromString(groupJobArg) ? groupJobArg : (them["ip"] | groupJobArg), sizeof n.ip);
   n.seenAt = millis();
-  for (int i = 0; i < peerCount; i++) peers[i].tellList = true;   // everyone hears of the new member
+  for (int i = 0; i < peerCount; i++) { peers[i].tellList = true; peers[i].retryAt = 0; }   // everyone hears of the new member
+  listRev = revAfter(max(listRev, (uint32_t)(them["listRev"] | 0u)));
   groupSave();
   groupLockGive();
   /* The new bar takes this bar's settings, whatever the time on its own: the change is dated after both. */
   groupRev = nextRev(them["rev"] | 0u);
+  prefs.putUInt("grprev", groupRev);
   sharedDirty = true; sharedDirtyAt = millis() - 2000;
   snprintf(groupMsg, sizeof groupMsg, "Linked with %s. It takes this bar's looks now.", n.name);
   logLine("Group: added %s (%s)", n.name, n.ip);
 }
+/* This bar into the group another one is in (or a new group with it): that bar is asked to add this one, as from its own
+   page, so any version can do it, and then tells all its members. */
+static void groupDoJoin() {
+  String reply;
+  JsonDocument them;
+  const int code = groupHttp(groupJobArg, "/api/group", nullptr, reply);
+  if (code == 401) { strlcpy(groupMsg, "That bar has a page password: give this bar the same one first", sizeof groupMsg); return; }
+  if (code != 200 || deserializeJson(them, reply)) { snprintf(groupMsg, sizeof groupMsg, "No Panda State bar answered at %s", groupJobArg); return; }
+  char id[14], name[49];
+  strlcpy(id, them["id"] | "", sizeof id); strlcpy(name, them["name"] | id, sizeof name);
+  const size_t others = them["members"].as<JsonArrayConst>().size();
+  them.clear(); reply = String();
+  if (!id[0] || !strcmp(id, barId())) { strlcpy(groupMsg, "That is this bar", sizeof groupMsg); return; }
+  if (others >= (size_t)GROUP_MAX) { strlcpy(groupMsg, "A group holds up to 9 bars, and that one is full", sizeof groupMsg); return; }
+  const String body = String("{\"add\":\"") + WiFi.localIP().toString() + "\"}";
+  const uint32_t from = millis();
+  bool asked = false;
+  while (millis() - from < 75000) {
+    groupLockTake(); const bool in = peerAt(id) >= 0; groupLockGive();
+    if (in) {
+      if (others) snprintf(groupMsg, sizeof groupMsg, "Linked with %s and %u more. This bar takes their looks now.", name, (unsigned)others);
+      else snprintf(groupMsg, sizeof groupMsg, "Linked with %s. This bar takes its looks now.", name);
+      return;
+    }
+    if (!asked) asked = groupHttp(groupJobArg, "/api/group", &body, reply) == 200;   // turned away while it is busy with another: asked again
+    vTaskDelay(pdMS_TO_TICKS(asked ? 300 : 2000));
+  }
+  snprintf(groupMsg, sizeof groupMsg, "%s did not link this bar. Try again", name);
+}
 static void groupDoRemove(bool leave) {
+  groupCatchUp();
   groupLockTake();
   Peer copy[GROUP_MAX];
   const int count = peerCount;
@@ -5573,6 +6179,7 @@ static void groupDoRemove(bool leave) {
   groupLockGive();
   String reply;
   if (leave) {
+    groupLockTake(); listRev = revAfter(listRev); groupLockGive();
     const String body = groupListBody(barId());   // the group as it will be: everyone but this bar
     for (int i = 0; i < count; i++) groupHttp(copy[i].ip, "/api/group/join", &body, reply);
     groupLockTake(); peerCount = 0; groupSave(); groupLockGive();
@@ -5586,7 +6193,8 @@ static void groupDoRemove(bool leave) {
   Peer gone = peers[at];
   for (int i = at; i < peerCount - 1; i++) peers[i] = peers[i + 1];
   peerCount--;
-  for (int i = 0; i < peerCount; i++) peers[i].tellList = true;
+  for (int i = 0; i < peerCount; i++) { peers[i].tellList = true; peers[i].retryAt = 0; }
+  listRev = revAfter(listRev);
   groupSave();
   groupLockGive();
   const String empty = groupListBody(nullptr, true);
@@ -5594,6 +6202,8 @@ static void groupDoRemove(bool leave) {
   snprintf(groupMsg, sizeof groupMsg, "%s is no longer linked", gone.name);
   logLine("Group: removed %s", gone.name);
 }
+static void fleetTick();     // updating every bar from one page, with the updater below
+static bool fleetRunning();
 static void groupTask(void *) {
   uint32_t pulledAt = 0, onlineAt = 0;
   bool lookedOnce = false;
@@ -5605,68 +6215,47 @@ static void groupTask(void *) {
     /* A fresh look every ten minutes as well, so a second bar on the same address is noticed without anyone asking. */
     static uint32_t lookedAt = 0;
     if (lookedOnce && millis() - lookedAt > 600000 && !barScanning) barScanWanted = true;
-    if (barScanWanted) { lookedAt = millis(); barScanWanted = false; barScanning = true; groupFind(); knownCheck(); barScanning = false; barScanDone = true; }
+    if (barScanWanted) { lookedAt = millis(); barScanWanted = false; barScanning = true; barsLook(); clashCheck(); groupsNear(); barsLooked = true; barScanning = false; barScanDone = true; }
+    static uint32_t backAt = 0;
+    if (lookedOnce && millis() - backAt > 30000) { backAt = millis(); hostBack(); }
     switch (groupJob) {
       case GJ_ADD: groupDoAdd(); groupJob = GJ_NONE; break;
+      case GJ_JOIN: groupDoJoin(); groupJob = GJ_NONE; break;
       case GJ_REMOVE: groupDoRemove(false); groupJob = GJ_NONE; break;
       case GJ_LEAVE: groupDoRemove(true); groupJob = GJ_NONE; break;
       default: break;
     }
+    fleetTick();
     /* What each member is owed, one at a time, with a growing wait for one that does not answer. */
     for (int i = 0; i < GROUP_MAX; i++) {
       groupLockTake();
-      if (i >= peerCount || (!peers[i].tellList && !peers[i].tellLook) || (int32_t)(millis() - peers[i].retryAt) < 0) { groupLockGive(); continue; }
+      if (i >= peerCount || (!peers[i].tellList && !peers[i].tellLook) || (peers[i].retryAt && (int32_t)(millis() - peers[i].retryAt) < 0)) { groupLockGive(); continue; }
       char ip[16], id[14];
       strlcpy(ip, peers[i].ip, sizeof ip); strlcpy(id, peers[i].id, sizeof id);
       const bool list = peers[i].tellList;
-      const String body = list ? groupListBody() : sharedBody;
+      const uint32_t gen = sharedGen;
+      if (!list && !sharedBody.length()) { sharedWanted = true; groupLockGive(); continue; }   // the main loop makes it, within a second
+      String body = list ? groupListBody() : std::move(sharedBody);   // taken, not copied, and put back below
       groupLockGive();
+      if (list && !body.length()) continue;   // short of memory: the next time round
       String reply;
       const int code = groupHttp(ip, list ? "/api/group/join" : "/api/group/sync", &body, reply);
       groupLockTake();
       const int at = peerAt(id);
       if (at >= 0) {
         Peer &p = peers[at];
-        if (code == 200) { if (list) p.tellList = false; else p.tellLook = false; p.fails = 0; p.why[0] = 0; p.seenAt = millis(); }
+        if (code == 200) { if (list) p.tellList = false; else if (gen == sharedGen) p.tellLook = false; p.fails = 0; p.why[0] = 0; p.seenAt = millis(); }
         else { if (p.fails < 250) p.fails++; groupWhy(p, code); p.retryAt = millis() + min(30000u * p.fails, 300000u); }
       }
+      if (!list && gen == sharedGen && !sharedBody.length()) for (int k = 0; k < peerCount; k++) if (peers[k].tellLook && !peers[k].retryAt) { sharedBody = std::move(body); break; }   // the next one is owed it too
       const bool lost = at >= 0 && peers[at].fails == 3;
       groupLockGive();
-      if (lost) groupFind();   // its address may have changed
+      if (lost) barsLook();   // its address may have changed
     }
-    /* Every few minutes: has any member something newer? Also what tells a bar it has been taken out while it was off. */
-    if (peerCount && millis() - pulledAt > 180000) {
-      pulledAt = millis();
-      groupLockTake();
-      Peer copy[GROUP_MAX];
-      const int count = peerCount;
-      memcpy(copy, peers, sizeof(Peer) * count);
-      groupLockGive();
-      for (int i = 0; i < count; i++) {
-        String reply;
-        const int code = groupHttp(copy[i].ip, "/api/group", nullptr, reply);
-        JsonDocument them;
-        groupLockTake();
-        const int at = peerAt(copy[i].id);
-        if (at >= 0) {
-          if (code == 200) { peers[at].seenAt = millis(); if (!peers[at].tellLook && !peers[at].tellList) { peers[at].fails = 0; peers[at].why[0] = 0; } }
-          else if (!peers[at].fails) { peers[at].fails = 1; groupWhy(peers[at], code); peers[at].retryAt = millis() + 30000; }
-        }
-        groupLockGive();
-        if (code != 200 || deserializeJson(them, reply)) continue;
-        if (strcmp(them["id"] | "", copy[i].id)) continue;   // someone else at that address now
-        /* That bar no longer counts this one in its group (this one was taken out while it was off): it goes from this bar's list too. Not while it is still owed the list, which is how a newly added bar is told. */
-        bool listsMe = false;
-        for (JsonVariantConst m : them["members"].as<JsonArrayConst>()) if (!strcmp(m["id"] | "", barId())) listsMe = true;
-        if (!listsMe) {
-          groupLockTake();
-          const int at = peerAt(copy[i].id);
-          if (at >= 0 && !peers[at].tellList) { for (int j = at; j < peerCount - 1; j++) peers[j] = peers[j + 1]; peerCount--; groupSave(); logLine("Group: %s no longer has this bar", copy[i].name); }
-          groupLockGive();
-          continue;
-        }
-        if ((them["rev"] | 0u) > groupRev) { groupLockTake(); pulledBody = reply; groupLockGive(); }
-      }
+    /* Every few minutes, and half a minute after joining the network: has any member something newer? */
+    if (peerCount && millis() - onlineAt > 30000 && (!pulledAt || millis() - pulledAt > 180000)) {
+      groupAsk();
+      pulledAt = millis() | 1;
     }
   }
 }
@@ -5868,20 +6457,21 @@ static const char API_DOC[] PROGMEM = R"JSON({"about":"Panda State, open firmwar
 {"call":"POST /api/wifi","body":{"ssid":"...","password":"..."},"does":"Save Wi-Fi and restart to join it (joined without a restart while a new version is on trial)"},
 {"call":"POST /api/address","body":{"fixed":"true|false","ip":"192.168.1.50","gateway":"192.168.1.1","mask":"255.255.255.0","dns":"optional"},"does":"A fixed address, or back to the router's. A new one is tried first: kept once something opens the bar at it within 90 s, otherwise undone. address in /api/status says which is in use"},
 {"call":"POST /api/password","body":{"password":"4-64 characters, or empty to remove it"},"does":"A password for the page and this API (HTTP Basic, any user name). Not asked on the bar's own hotspot, which is the way back in. Linked bars need the same one"},
-{"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}. ?again looks afresh"},
-{"call":"GET /api/bars/known","does":"The bars this one has found, kept across restarts, and any linked one: {known:[{id,name,ip,here}]}; here is false when the latest look missed it and it did not answer at its last address. ?again looks afresh, with scanning:true until done"},
+{"call":"GET /api/bars","does":"Other Panda State bars on the network (mDNS _panda-state._tcp). The first call starts looking and answers {scanning:true}; ask again for {bars:[{id,name,ip,version,inGroup}]}, plus, on a bar not linked itself, links (how many bars that one is linked with), with (their ids) and locked (it has a page password). ?again looks afresh"},
+{"call":"GET /api/bars/known","does":"The bars this one has found, kept across restarts, and any linked one: {known:[{id,name,ip,here,host,version,told}]}; host is its .local name, told means only another bar has reached it; here is false when the latest look missed it and it did not answer at its last address. ?again looks afresh, with scanning:true until done"},
 {"call":"POST /api/bars/known","body":{"forget":"a bar's id"},"does":"Take a bar off that list (a linked one stays until it leaves the group)"},
 {"call":"GET /api/count","does":"Whether the owner has chosen to count this bar, where the count goes, and exactly what it sends"},
 {"call":"POST /api/count","body":{"on":"true or false"},"does":"The owner's choice for the usage count. false also asks the receiver to delete this bar's record"},
 {"call":"POST /api/setup","body":{"step":"1-9","done":"true or false","again":"true"},"does":"Where the first set-up guide has got to, or that it is finished; again starts it over"},
 {"call":"POST /api/mirror","body":{"id":"a linked bar's id, or \"\" for its own"},"does":"Show another linked bar's lights, LED for LED, instead of this bar's own (not shared with the group)"},
-{"call":"POST /api/group","body":{"add":"another bar's address","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
+{"call":"POST /api/group","body":{"add":"another bar's address","join":"an address: this bar into that one's group, taking its looks","remove":"a member's id","leave":"true"},"does":"Bars kept in step: a change to the looks, brightness, mode, schedule, add-on choices or cool-down made on any member reaches the others. Each keeps its own Wi-Fi, printer, board, strip, hotspot, Home Assistant and name. A bar added takes this bar's settings. Progress in /api/status under group"},
 {"call":"POST /api/name","body":{"name":"1-32 characters, or empty"},"does":"The owner's own name for the bar, shown on the page, to other bars and to Home Assistant; empty and the bar goes by its .local name. name in /api/status is the one shown"},
 {"call":"GET /api/group","does":"This bar's id, name, group members and shared settings with their time (rev); used by the other bars"},
 {"call":"GET /api/wifi/scan","does":"Networks in range. The first call starts a scan and answers {scanning:true}; ask again for {networks:[{ssid,rssi,open}]}, plus hidden: the strongest hidden network's rssi when one is heard (it sends no name). ?again starts a fresh one"},
 {"call":"POST /api/ap","body":{"always":"true|false","ssid":"1-32","password":"8-63, or empty for the default"},"does":"The bar's own hotspot: by default it comes up after a minute without Wi-Fi; always keeps it on. At 192.168.4.1; while the bar is on a home network that uses 192.168.4.x it moves to 10.42.0.1 (or 172.16.42.1), and ap.ip in /api/status says where it is"},
 {"call":"POST /api/addonfile","body":{"url":"https://... an add-on file to fetch at every start","file":"or the add-on file itself, up to 4000 characters","remove":true},"does":"An add-on the bar runs itself: look, meters or frame as above, or frames {fps, list} for an animation, or source {url, path, min, max, colour, every} for a live meter read from a web address, or filament {effect, speed} for the colour of the filament the printer is using. It is shown as soon as it loads. Its state is in /api/status under addonFile"},
 {"call":"POST /api/update","body":{"check":true,"install":true,"auto":"true|false","self":"true|false","from":"HH:MM","to":"HH:MM"},"does":"Look for a newer release on GitHub, or install it (checked against the release's SHA256SUMS, into the other slot, on trial). auto: look once a day and say so on the page. self: also install it, between from and to (HH:MM by the bar's clock, 02:00 to 05:00 unless set), when nothing is printing and the stock firmware is not in the other slot (off unless the owner turns it on). Progress is in /api/status under update"},
+{"call":"POST /api/update/all","body":{"look":true,"install":true,"bars":["id"],"self":true,"stop":true},"does":"Update other bars on the network from this one. First look: finds them and asks each what it runs. Then install: one bar at a time, each through its own POST /api/update, waiting until it is back and past its trial; the first failure ends it. bars: which (all that can, without it); self: this bar too, last. stop: no more after the one at hand. Progress is in /api/status under fleet"},
 {"call":"POST /update","body":"multipart file","does":"Install a firmware .bin into the other slot and restart into it; a file for another board is refused unless the address ends in ?anyboard=1"},
 {"call":"POST /api/board","body":{"board":"p2|status|lux|rgb|popstatus|aura|auramini|creator|custom","pin":"custom only: the strip's GPIO: 0-8, 10, 20 or 21 on an ESP32-C3; 1-5, 12-19, 21-23, 25-27, 32 or 33 on an ESP32","power":"custom only: a GPIO to keep switched on for the strip's power (a controller's relay), or -1 for none","strip":"custom only: ws2812 (also WS2813 and SK6812), ws2815, ws2811 or cob; with a white channel sk6812w, ws2814 or ws2814l (white last)","leds":"custom only: how many LEDs, or chips where one lights several"},"does":"Say which board this is, where the bar could not tell or has it wrong; it restarts. The same firmware file runs on all of them. custom is your own board with a strip on it, and the only one an ESP32 (chip in GET /api/status) can be"},
 {"call":"POST /api/power","body":{"full":"true"},"does":"Full brightness again, after the bar dimmed its lights because its power dipped and restarted it several times. weakPower.dimmedTo in /api/status is the percent they are held to; it is there only while they are"},
@@ -5910,6 +6500,7 @@ static void handleWifi() {
     sendResult(true, (String("Trying \"") + ssid + "\" now. If the bar gets on within 30 seconds it keeps it, and is then at http://" + hostName
                       + ".local on that network. If it can't, it goes back to \"" + old + "\" and says why here.").c_str());
     delay(300);   // the answer leaves before the radio moves
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
     WiFi.begin(trySsid.c_str(), tryPass.c_str());
     return;
   }
@@ -5928,7 +6519,7 @@ static void handleWifi() {
     apByButton = false;   // the setup network has done what it was raised for: it goes once the bar has been on Wi-Fi for a minute, as it would have after the restart this path leaves out
     sendResult(true, (String("Saved. Joining it now, without a restart, because this version is still on trial. On that network the bar is at http://") + hostName + ".local").c_str());
     delay(300);   // the answer leaves before the radio moves to the new network's channel
-    WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+    joinSaved();
     lastTryAt = millis();
     return;
   }
@@ -6031,8 +6622,10 @@ static void scanCollect() {
   if (found < 0) return;
   JsonDocument doc;
   JsonArray list = doc["networks"].to<JsonArray>();
+  sameNames = 0;
   for (int i = 0; i < found; i++) {
     const String ssid = WiFi.SSID(i);
+    if (ssid.length() && ssid == wifiSsid && !sameNames++) sameBest = WiFi.RSSI(i);
     if (!ssid.length()) { if (doc["hidden"].isNull()) doc["hidden"] = WiFi.RSSI(i); continue; }   // strongest first
     bool seen = false;
     for (JsonVariantConst one : list) if (ssid == one["ssid"].as<const char *>()) { seen = true; break; }
@@ -6126,7 +6719,7 @@ static void handlePrinter() {
   prIp = ip; prSerial = serial; prCode = code; prProduct[0] = 0;
   prKind = klipper ? PR_KLIPPER : PR_BAMBU; prPort = port;
   xSemaphoreGive(prLock);
-  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = false; prFault = 0; klFault = false; prLight = -1;
+  prGcode[0] = 0; prPercent = -1; prBed = NAN; prLastMsgAt = 0; prConnected = false; prCancelled = prSaidOther = false; prFault = 0; klFault = false; prLight = -1;
   lastGcode[0] = 0; finishedAt = 0; finishSeenAt = 0; finishedHot = NAN;   // the last printer's print is not this one's
   prRestart = true;
   sendResult(true, !ip.length() ? "Unpaired." : klipper ? "Saved. Asking Klipper." : "Saved. Connecting to the printer.");
@@ -6446,9 +7039,15 @@ static void handleUpdateChunk() {
   if (!server.uploading()) return;   // a POST without a form around the file comes here with no upload behind it
   HTTPUpload &upload = server.upload();
   /* The whole upload arrives inside this one handler, so the loop that draws the LEDs does not run meanwhile: the progress is drawn from here. The request's size includes the form around the file, close enough for a progress bar. */
-  static uint32_t drawnAt = 0;
+  static uint32_t drawnAt = 0, heardAt = 0;
   const size_t whole = server.clientContentLength();
+  loopAlive();
+  /* What the loop otherwise reads, the printers' announcements and the linked bars' messages: left lying, each holds one of
+     the Wi-Fi driver's packets for the length of the upload. With the twelve that 1.7.26 allowed, both queues full took them
+     all, and the bar heard nothing more, the rest of the upload included. */
+  if (millis() - heardAt > 50) { heardAt = millis(); listenForPrinters(); mirrorLoop(); }
   if (upload.status == UPLOAD_FILE_START) {
+    uploadFd = server.client().fd();   // for the watch on the loop, which ends one that stalls
     /* Refused, without an error of its own, while an update from GitHub is being written: there is one updater and it is busy. */
     /* Not while this build is on trial either: the other slot holds the last firmware known to work, and it is where a failed trial goes back to. */
     uploadOnTrial = onTrial;
@@ -6481,9 +7080,12 @@ static void handleUpdateChunk() {
     if (uploadOk && !Update.hasError()) Update.write(upload.buf, upload.currentSize);
     if (uploadOk && whole) barProgress = (int8_t)min<uint64_t>(99, (uint64_t)upload.totalSize * 100 / whole);
   } else if (upload.status == UPLOAD_FILE_END) {
-    uploadOk = uploadOk && Update.end(true);
+    uploadFd = -1;
+    if (uploadOk && !Update.end(true)) { uploadOk = false; spoilOtherSlot(); }
     barProgress = uploadOk ? 100 : -1;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    uploadFd = -1;
+    logLine("Firmware upload broke off at %u KB", (unsigned)(upload.totalSize / 1024));
     if (uploadOk) Update.abort();   // only an update this upload began: the one from GitHub is not ours to stop
     uploadOk = false;
     uploadOnTrial = false;
@@ -6764,6 +7366,8 @@ static bool updCheck() {
   return true;
 }
 
+static bool fetching() { return barProgress >= 0 || Update.isRunning() || prPaused || prHold || updPhase == UPD_CHECKING || updPhase == UPD_DOWNLOADING; }
+
 static bool updFail(const String &why) {
   barProgress = -1;
   updMessage = why;
@@ -6839,7 +7443,7 @@ static bool updInstall() {
   if (expected != hex) { Update.abort(); return updFail("The download did not match its checksum, so it was not installed"); }
   /* Writes the boot record: the new build starts next, on trial, and hands
      the bar back to this one by itself if it cannot get on Wi-Fi. */
-  if (!Update.end()) return updFail(String("Could not finish: ") + Update.errorString());
+  if (!Update.end()) { const String why = Update.errorString(); spoilOtherSlot(); return updFail("Could not finish: " + why); }
   updMessage = String("Installed ") + updLatest + ". Restarting into it.";
   updPhase = UPD_DONE;
   barProgress = 100;
@@ -7680,12 +8284,297 @@ static bool updOtherIsStock() {
   return !slotIsPanda(other, desc);
 }
 static bool updMayInstallNow() {
-  if (!updSelf || updPhase != UPD_AVAILABLE || onTrial || !timeKnown()) return false;
+  if (!updSelf || updPhase != UPD_AVAILABLE || onTrial || !timeKnown() || fleetRunning()) return false;
   const int m = minutesNow();
   if (updFrom != updTo && !(updFrom < updTo ? (m >= updFrom && m < updTo) : (m >= updFrom || m < updTo))) return false;
   const uint8_t st = stateNow;
   if (!(st == ST_IDLE || st == ST_READY || st == ST_FINISHED || st == ST_OFFLINE || st == ST_OFF)) return false;
   return !updOtherIsStock();
+}
+
+/* ------------------------------------------- updating every bar at once -- */
+
+/*
+ * One bar's page updates the others too (1.7.19). This bar looks for the bars on its network, asks each what it runs and
+ * whether it can be updated, and the page shows that as a list to tick. Then, one bar at a time: it asks the bar to
+ * install the release as that bar's own Install button does, and waits until the bar is back on the new version and past
+ * its trial before starting the next. The first failure ends the run, so a bad release stops at one bar. This bar goes last, as
+ * its own restart ends the run.
+ *
+ * Each bar still downloads the release from GitHub and checks it itself. What is asked of it is what its page already
+ * asks (GET /api/status, POST /api/update), so bars on earlier versions take part, and nothing new is open on the
+ * network: a bar with another page password turns this one away, as it does any stranger.
+ *
+ * A bar that still has other firmware than Panda State in its other slot is left out, as in updMayInstallNow: the update
+ * would write over it, and only that bar's own page offers to save a copy.
+ *
+ * All of it runs in groupTask, a step at a time, so linked bars are kept in step meanwhile.
+ */
+enum FleetPhase : uint8_t { FL_IDLE, FL_LOOKING, FL_READY, FL_RUNNING, FL_DONE, FL_STOPPED };
+static const char *FLEET_NAMES[] = {"idle", "looking", "ready", "running", "done", "stopped"};
+enum FleetBarState : uint8_t { FB_ASKING, FB_CURRENT, FB_CAN, FB_STOCK, FB_TRIAL, FB_AWAY, FB_LOCKED, FB_QUEUED, FB_INSTALLING, FB_RESTARTING, FB_DONE, FB_FAILED, FB_NOTSTARTED };
+static const char *FLEET_BAR_NAMES[] = {"asking", "current", "can", "stock", "trial", "away", "locked", "queued", "installing", "restarting", "done", "failed", "notstarted"};
+struct FleetBar { char id[14]; char version[24]; char why[90]; uint8_t state; uint8_t percent; bool printing; };
+static const int FLEET_MAX = KNOWN_MAX + GROUP_MAX;
+static FleetBar *fleet = nullptr;              // made when first used: most owners have one bar
+static volatile int fleetCount = 0;
+static volatile uint8_t fleetPhase = FL_IDLE;
+static volatile bool fleetLookWanted = false, fleetStopWanted = false;
+static volatile bool fleetSelf = false;        // this bar too, once the others are done
+static int fleetAt = -1;                       // the bar being updated
+static uint32_t fleetAskedAt = 0, fleetHeardAt = 0, fleetPollAt = 0, fleetFoundAt = 0;
+static bool fleetBusySeen = false;             // that bar has been seen at work since it was asked, so a "failed" it shows is about this try
+static char fleetMsg[160] = "";
+static char fleetTo[24] = "";                  // the version this run is about: a release that comes out meanwhile changes nothing
+static const uint32_t FLEET_BAR_MS = 900000, FLEET_BACK_MS = 420000;   // longest for one bar altogether, and for it to come back from its restart (two minutes of trial, and the way back)
+
+static bool fleetRunning() { return fleetPhase == FL_RUNNING; }
+/* What another bar says of itself, and no more of it kept than is needed: its whole status is several KB. */
+struct FleetAnswer { char id[14]; char version[24]; char phase[14]; char why[90]; uint8_t percent; bool trial, stock, printing, leading; };
+static int fleetAsk(const char *ip, FleetAnswer &a) {
+  WiFiClient net;
+  HTTPClient http;
+  http.setConnectTimeout(3000);
+  http.setTimeout(6000);
+  http.useHTTP10(true);   // read as it arrives, which a chunked answer would garble
+  if (!http.begin(net, String("http://") + ip + "/api/status")) return -1;
+  if (pagePwHash[0]) http.addHeader("X-Bar-Key", pagePwHash);
+  int code = http.GET();
+  if (code == 200) {
+    JsonDocument filter, doc;
+    for (const char *k : {"id", "version", "onTrial", "state"}) filter[k] = true;
+    for (const char *k : {"phase", "percent", "message"}) filter["update"][k] = true;
+    filter["otherSlot"]["ours"] = true;
+    filter["fleet"]["phase"] = true;
+    if (deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) code = -2;
+    else {
+      memset(&a, 0, sizeof a);
+      strlcpy(a.id, doc["id"] | "", sizeof a.id);
+      strlcpy(a.version, doc["version"] | "", sizeof a.version);
+      strlcpy(a.phase, doc["update"]["phase"] | "", sizeof a.phase);
+      strlcpy(a.why, doc["update"]["message"] | "", sizeof a.why);
+      a.percent = doc["update"]["percent"] | 0;
+      a.trial = doc["onTrial"] | false;
+      a.stock = doc["otherSlot"]["ours"].is<bool>() && !doc["otherSlot"]["ours"].as<bool>();
+      a.leading = !strcmp(doc["fleet"]["phase"] | "", "running");
+      const char *st = doc["state"] | "";
+      a.printing = !strcmp(st, "printing") || !strcmp(st, "paused") || !strcmp(st, "preparing");
+    }
+  }
+  http.end();
+  return code;
+}
+/* The name and last address of a bar, from the linked bars or the ones found. */
+static bool fleetWhere(const char *id, char *ip, size_t ipSize, char *name, size_t nameSize) {
+  groupLockTake();
+  const int k = knownAt(id), p = peerAt(id);
+  const char *foundIp = k >= 0 && (knownBars[k].here || p < 0) ? knownBars[k].ip : p >= 0 ? peers[p].ip : "";
+  if (ip) strlcpy(ip, foundIp, ipSize);
+  if (name) strlcpy(name, k >= 0 && knownBars[k].name[0] ? knownBars[k].name : p >= 0 ? peers[p].name : id, nameSize);
+  const bool have = foundIp[0];
+  groupLockGive();
+  return have;
+}
+static void fleetAdd(const char *id) {
+  if (!id[0] || !strcmp(id, barId()) || fleetCount >= FLEET_MAX) return;
+  for (int i = 0; i < fleetCount; i++) if (!strcmp(fleet[i].id, id)) return;
+  FleetBar &b = fleet[fleetCount];
+  memset(&b, 0, sizeof b);
+  strlcpy(b.id, id, sizeof b.id);
+  fleetCount = fleetCount + 1;
+}
+/* One bar looked at: what it runs, and whether it can be updated from here. */
+static void fleetJudge(FleetBar &b) {
+  char ip[16];
+  FleetAnswer a;
+  b.why[0] = 0;
+  const int code = fleetWhere(b.id, ip, sizeof ip, nullptr, 0) ? fleetAsk(ip, a) : -1;
+  if (code == 401) { b.state = FB_LOCKED; return; }
+  if (code != 200 || strcmp(a.id, b.id)) { b.state = FB_AWAY; return; }   // no answer, or another device has its address now
+  strlcpy(b.version, a.version, sizeof b.version);
+  b.printing = a.printing;
+  b.state = !versionNewer(fleetTo, a.version) ? FB_CURRENT : a.stock ? FB_STOCK : a.trial ? FB_TRIAL : FB_CAN;
+}
+static void fleetLook() {
+  fleetPhase = FL_LOOKING;
+  fleetMsg[0] = 0;
+  if (!fleet) fleet = (FleetBar *)calloc(FLEET_MAX, sizeof(FleetBar));
+  if (!fleet) { strlcpy(fleetMsg, "Not enough memory just now. Try again in a minute.", sizeof fleetMsg); fleetPhase = FL_STOPPED; return; }
+  fleetCount = 0;
+  /* GitHub first, through the updater's own task: without the newest version there is nothing to compare with. */
+  for (int i = 0; i < 100 && updPhase == UPD_CHECKING; i++) vTaskDelay(pdMS_TO_TICKS(500));
+  if (updPhase == UPD_DOWNLOADING || updPhase == UPD_DONE) { strlcpy(fleetMsg, "This bar is installing an update.", sizeof fleetMsg); fleetPhase = FL_STOPPED; return; }
+  updPhase = UPD_CHECKING;
+  updWant = 1;
+  barScanning = true; barsLook(); barScanning = false; barScanDone = true;
+  for (int i = 0; i < 200 && updPhase == UPD_CHECKING; i++) vTaskDelay(pdMS_TO_TICKS(500));
+  if (updPhase != UPD_CURRENT && updPhase != UPD_AVAILABLE) {
+    snprintf(fleetMsg, sizeof fleetMsg, "GitHub could not be asked for the newest version. %s", updPhase == UPD_FAILED ? updMessage.c_str() : "");
+    fleetPhase = FL_STOPPED;
+    return;
+  }
+  strlcpy(fleetTo, updLatest, sizeof fleetTo);
+  groupLockTake();
+  for (int i = 0; i < knownCount; i++) fleetAdd(knownBars[i].id);
+  for (int i = 0; i < peerCount; i++) fleetAdd(peers[i].id);
+  groupLockGive();
+  for (int i = 0; i < fleetCount; i++) fleetJudge(fleet[i]);
+  fleetPhase = FL_READY;
+}
+/* The end of a run: what was not reached says so, and the reason is kept in words. */
+static void fleetEnd(uint8_t phase, const char *why) {
+  for (int i = 0; i < fleetCount; i++) if (fleet[i].state == FB_QUEUED) fleet[i].state = FB_NOTSTARTED;
+  strlcpy(fleetMsg, why, sizeof fleetMsg);
+  fleetAt = -1;
+  fleetPhase = phase;
+  logLine("Update all: %s", why);
+}
+static void fleetFail(FleetBar &b, const char *why) {
+  char name[BAR_NAME_MAX], text[sizeof fleetMsg];
+  fleetWhere(b.id, nullptr, 0, name, sizeof name);
+  b.state = FB_FAILED;
+  strlcpy(b.why, why, sizeof b.why);
+  logLine("Update all: %s failed: %s", name, why);
+  snprintf(text, sizeof text, "Stopped there. Nothing was changed on the bars after it.");
+  fleetEnd(FL_STOPPED, text);
+}
+/* The next one in line, or the end: then this bar itself, if it was asked for. */
+static void fleetNext() {
+  fleetAt = -1;
+  if (fleetStopWanted) { fleetStopWanted = false; return fleetEnd(FL_STOPPED, "Stopped, as you asked."); }
+  for (int i = 0; i < fleetCount && fleetAt < 0; i++) if (fleet[i].state == FB_QUEUED) fleetAt = i;
+  if (fleetAt < 0) {
+    int done = 0;
+    for (int i = 0; i < fleetCount; i++) done += fleet[i].state == FB_DONE;
+    char text[sizeof fleetMsg];
+    const bool self = fleetSelf && updPhase == UPD_AVAILABLE && !onTrial && !updOtherIsStock();
+    if (done) snprintf(text, sizeof text, "%d other bar%s updated to %s.", done, done == 1 ? "" : "s", fleetTo + (fleetTo[0] == 'v'));
+    else strlcpy(text, self ? "The other bars had nothing to install." : "Nothing to install.", sizeof text);
+    fleetEnd(FL_DONE, text);
+    if (self) { prefs.putString("fleetsaid", text); updWant = 2; }   // said again after this bar's own restart
+    return;
+  }
+  FleetBar &b = fleet[fleetAt];
+  char ip[16], name[BAR_NAME_MAX];
+  FleetAnswer a;
+  /* Asked afresh: it may have been updated, or have started a run of its own, since the list was made. */
+  fleetWhere(b.id, ip, sizeof ip, name, sizeof name);
+  const int code = fleetAsk(ip, a);
+  if (code != 200 || strcmp(a.id, b.id)) return fleetFail(b, code == 401 ? "Its page password differs" : "It stopped answering");
+  if (!versionNewer(fleetTo, a.version)) { strlcpy(b.version, a.version, sizeof b.version); b.state = FB_CURRENT; fleetAt = -1; return; }
+  if (a.stock) { b.state = FB_STOCK; fleetAt = -1; return; }
+  if (a.leading) return fleetFail(b, "It is updating bars itself");
+  String reply;
+  const String body = "{\"install\":true}";
+  if (strcmp(a.phase, "downloading") && groupHttp(ip, "/api/update", &body, reply) != 200) return fleetFail(b, "It would not start the update");
+  logLine("Update all: %s, %s to %s", name, a.version, fleetTo);
+  b.state = FB_INSTALLING;
+  b.percent = 0;
+  fleetAskedAt = fleetHeardAt = fleetFoundAt = millis();
+  fleetPollAt = millis() + 2000;
+  fleetBusySeen = !strcmp(a.phase, "downloading");
+}
+/* Following the bar that was asked, every two seconds, through its download, its restart and its trial. */
+static void fleetFollow() {
+  if ((int32_t)(millis() - fleetPollAt) < 0) return;
+  FleetBar &b = fleet[fleetAt];
+  char ip[16];
+  FleetAnswer a;
+  fleetWhere(b.id, ip, sizeof ip, nullptr, 0);
+  const int code = fleetAsk(ip, a);
+  fleetPollAt = millis() + 2000;
+  if (code == 200 && !strcmp(a.id, b.id)) {
+    fleetHeardAt = millis();
+    strlcpy(b.version, a.version, sizeof b.version);
+    if (!versionNewer(fleetTo, a.version)) {
+      if (a.trial) b.state = FB_RESTARTING;
+      else { b.state = FB_DONE; b.percent = 100; fleetAt = -1; return; }
+    } else if (b.state == FB_RESTARTING) {
+      if (!strcmp(a.phase, "downloading")) b.state = FB_INSTALLING;   // it only missed a question near the end
+      else if (strcmp(a.phase, "installed")) return fleetFail(b, "The new version did not start properly there, so it went back to the one before");
+    } else if (!strcmp(a.phase, "downloading") || !strcmp(a.phase, "checking")) { fleetBusySeen = true; if (a.phase[0] == 'd') b.percent = a.percent; }
+    else if (!strcmp(a.phase, "installed")) { b.state = FB_RESTARTING; b.percent = 100; }
+    else if (!strcmp(a.phase, "failed") && (fleetBusySeen || millis() - fleetAskedAt > 45000)) return fleetFail(b, a.why[0] ? a.why : "The update failed");
+    /* Back on the old version without "installed" having been seen: the restart fell between two looks. */
+    else if (!strcmp(a.phase, "idle") && fleetBusySeen) return fleetFail(b, "It restarted without the new version");
+    else if (!fleetBusySeen && millis() - fleetAskedAt > 90000) return fleetFail(b, "It did not start the update");
+    else if (!strcmp(a.phase, "current")) return fleetFail(b, "It says it is on the newest version already");
+  } else if (code == 401) return fleetFail(b, "Its page password differs");
+  else {
+    if (b.percent >= 95) b.state = FB_RESTARTING;
+    /* A bar can come back at another address. */
+    if (millis() - fleetHeardAt > 45000 && millis() - fleetFoundAt > 60000) { fleetFoundAt = millis(); groupFind(); }
+    if (millis() - fleetHeardAt > FLEET_BACK_MS) return fleetFail(b, "It has not come back. Check that bar before trying again");
+  }
+  if (millis() - fleetAskedAt > FLEET_BAR_MS) fleetFail(b, "It took too long");
+}
+static void fleetTick() {
+  if (fleetLookWanted) { if (!fleetRunning()) fleetLook(); fleetLookWanted = false; }
+  if (fleetRunning()) { if (fleetAt < 0) fleetNext(); else fleetFollow(); }
+}
+static void fleetToJson(JsonDocument &doc) {
+  JsonObject f = doc["fleet"].to<JsonObject>();
+  f["phase"] = fleetLookWanted ? FLEET_NAMES[FL_LOOKING] : FLEET_NAMES[fleetPhase];
+  if (fleetPhase == FL_IDLE && !fleetMsg[0]) return;
+  f["message"] = fleetMsg;
+  f["latest"] = fleetTo;
+  f["self"] = (bool)fleetSelf;
+  f["stopping"] = (bool)fleetStopWanted;
+  if (fleetPhase == FL_IDLE || fleetPhase == FL_LOOKING) return;
+  JsonArray list = f["bars"].to<JsonArray>();
+  for (int i = 0; i < fleetCount; i++) {
+    const FleetBar &b = fleet[i];
+    char ip[16], name[BAR_NAME_MAX];
+    fleetWhere(b.id, ip, sizeof ip, name, sizeof name);
+    JsonObject one = list.add<JsonObject>();
+    one["id"] = b.id; one["name"] = name; one["ip"] = ip; one["version"] = b.version;
+    one["state"] = FLEET_BAR_NAMES[b.state];
+    if (b.printing) one["printing"] = true;
+    if (b.state == FB_INSTALLING) one["percent"] = b.percent;
+    if (b.why[0]) one["why"] = b.why;
+  }
+}
+/* POST /api/update/all: {look:true}, then {install:true, bars:[ids], self:true} (no bars: every one that can), {stop:true} after the bar at hand. */
+static void handleFleet() {
+  JsonDocument doc;
+  if (!readBody(doc)) return;
+  if (doc["stop"].as<bool>()) {
+    if (!fleetRunning()) return sendResult(false, "Nothing is being updated");
+    fleetStopWanted = true;
+    return sendResult(true, "Stopping after this bar");
+  }
+  if (fleetRunning()) return sendResult(false, "Already updating the bars");
+  if (fleetLookWanted || fleetPhase == FL_LOOKING) return doc["look"].as<bool>() ? sendResult(true) : sendResult(false, "Still looking for bars");
+  if (updPhase == UPD_DOWNLOADING || updPhase == UPD_DONE) return sendResult(false, "This bar is installing an update");
+  if (onTrial) return sendResult(false, TRIAL_NO_UPDATE);
+  if (doc["look"].as<bool>()) {
+    fleetMsg[0] = 0;
+    fleetLookWanted = true;
+    return sendResult(true);
+  }
+  if (!doc["install"].as<bool>()) return sendResult(false, "Send look, install or stop");
+  if (fleetPhase != FL_READY) return sendResult(false, "Look for the bars first");
+  JsonArrayConst picked = doc["bars"].as<JsonArrayConst>();
+  const bool all = doc["bars"].isNull();
+  int queued = 0;
+  for (int i = 0; i < fleetCount; i++) {
+    bool want = all;
+    for (JsonVariantConst id : picked) if (!strcmp(id | "", fleet[i].id)) want = true;
+    if (want && fleet[i].state == FB_CAN) queued++; else want = false;
+    if (want) fleet[i].state = FB_QUEUED;
+  }
+  const bool self = (doc["self"] | all) && updPhase == UPD_AVAILABLE;
+  if (self && updOtherIsStock()) {
+    for (int i = 0; i < fleetCount; i++) if (fleet[i].state == FB_QUEUED) fleet[i].state = FB_CAN;
+    return sendResult(false, "This bar still keeps the firmware it had before. Do its first update with Install, after saving a copy.");
+  }
+  if (!queued && !self) return sendResult(false, "There is nothing to install on those");
+  fleetSelf = self;
+  fleetStopWanted = false;
+  fleetAt = -1;
+  fleetMsg[0] = 0;
+  fleetPhase = FL_RUNNING;
+  sendResult(true);
 }
 
 static void onlineTask(void *) {
@@ -7822,6 +8711,7 @@ static void onlineToJson(JsonDocument &doc) {
   upd["repo"] = UPDATE_REPO;
   if (updCheckedAt) upd["checkedAgo"] = (millis() - updCheckedAt) / 1000;
   else upd["checkedAgo"] = nullptr;
+  fleetToJson(doc);
 }
 
 static void handleUpdateApi() {
@@ -7840,6 +8730,7 @@ static void handleUpdateApi() {
   if (doc["install"].as<bool>()) {
     if (updPhase == UPD_DOWNLOADING) return sendResult(false, "Already installing");
     if (onTrial) return sendResult(false, TRIAL_NO_UPDATE);
+    if (fleetRunning()) return sendResult(false, "This bar is updating the others just now");
     updWant = 2;
   }
   sendResult(true);
@@ -8386,6 +9277,8 @@ static void simLights() {
 
 void setup() {
   Serial.begin(115200);
+  heapWatch();
+  loopWatchBegin();
   logBegin();
   {
     const esp_partition_t *running = esp_ota_get_running_partition();
@@ -8416,6 +9309,11 @@ void setup() {
 #ifdef SIM_LIGHTS
   simLights();
 #endif
+
+  if (myBoard == BD_STATUS) {
+    micChip = codecAnswers();
+    logLine(micChip ? "Microphone: found" : "Microphone: none answers, so Music mode needs a linked bar");
+  }
 
   printSeconds = printSecondsSaved = prefs.getUInt("printsec", 0);
   maintFrom = prefs.getUInt("maintfrom", 0);
@@ -8450,6 +9348,7 @@ void setup() {
   cfgLock = xSemaphoreCreateMutex();
   updAuto = prefs.getBool("updauto", true);
   updSelf = prefs.getBool("updself", false);
+  if (prefs.isKey("fleetsaid")) { strlcpy(fleetMsg, prefs.getString("fleetsaid", "").c_str(), sizeof fleetMsg); prefs.remove("fleetsaid"); }
   updFrom = prefs.getUShort("updfrom", 2 * 60) % 1440;
   updTo = prefs.getUShort("updto", 5 * 60) % 1440;
   if (prefs.isKey("filcol")) { filLast.tray = -2; filLast.colour = prefs.getUInt("filcol", 0); strlcpy(filLast.type, prefs.getString("filtype", "").c_str(), sizeof filLast.type); }
@@ -8573,6 +9472,7 @@ void setup() {
   server.on("/api/ap", HTTP_POST, handleAp);
   server.on("/api/wifi/scan", HTTP_GET, handleWifiScan);
   server.on("/api/update", HTTP_POST, handleUpdateApi);
+  server.on("/api/update/all", HTTP_POST, handleFleet);
   server.on("/api/ha", HTTP_POST, handleHa);
   server.on("/api/hostname", HTTP_POST, handleHostName);
   server.on("/api/name", HTTP_POST, handleBarName);
@@ -8597,13 +9497,20 @@ void setup() {
     if (named.length() < sizeof barName) strlcpy(barName, named.c_str(), sizeof barName);
   }
   MDNS.begin(hostName);
+  /* Read as they come. At the library's own priority, the page's and the lights', what other devices announce waited its turn
+     and piled up, 50 KB of it on a busy network (1.7.24). */
+  if (TaskHandle_t reads = xTaskGetHandle("mdns")) vTaskPrioritySet(reads, 3);
   mdns_instance_name_set(hostName);
   MDNS.addService("http", "tcp", 80);
   /* How bars find each other for a group: who this one is, under its own name, so a renamed or same-named bar is still told apart. */
   MDNS.addService("panda-state", "tcp", 80);
-  MDNS.addServiceTxt("panda-state", "tcp", "id", barId());
-  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());
-  MDNS.addServiceTxt("panda-state", "tcp", "ver", FW_VERSION);
+  /* Listed under its id, not its name: to the mDNS library a service of the same name as its own is its own, so a bar
+     that shares this one's name could be left out of this one's list. */
+  for (int i = 0; i < 50 && mdns_service_instance_name_set("_panda-state", "_tcp", barId()) == ESP_ERR_NO_MEM; i++) delay(10);
+  announce("id", barId());
+  announce("name", shownName());
+  announce("ver", FW_VERSION);
+  announce("host", hostName);   // the owner's name for it, whatever it answers to for now (clashCheck)
 }
 
 /* A computer that already knows more answers than fit in one mDNS question marks it "more to come" and sends the rest
@@ -8618,6 +9525,11 @@ extern "C" esp_err_t __real__mdns_send_rx_action(void *packet);
 extern "C" esp_err_t __wrap__mdns_send_rx_action(void *packet) {
   uint8_t *data = _mdns_get_packet_data(packet);
   if (_mdns_get_packet_len(packet) >= 4 && !(data[2] & 0x80)) data[2] &= ~0x02;   // a question (not a response), and its TC bit
+  /* Speakers, TVs and computers announce themselves several at once, up to 1.5 KB each, and sixteen of those can wait here for
+     the library to read them. Short of memory, an answer that does not name a bar or come from this bar's own question is not
+     worth its room: whoever needs it is asked again. */
+  const size_t size = _mdns_get_packet_len(packet);
+  if (size > 400 && (data[2] & 0x80) && ESP.getFreeHeap() < 45000 && !memmem(data, size, "panda", 5)) return ESP_ERR_NO_MEM;
   return __real__mdns_send_rx_action(packet);
 }
 
@@ -8632,6 +9544,7 @@ static void keepOtherNames(bool force = false) {
   for (auto &name : added) if (name[0]) { mdns_delegate_hostname_remove(name); name[0] = 0; }
   had = (uint32_t)ip;
   if (!had) return;
+  announce("ip", ip.toString().c_str());
   mdns_ip_addr_t addr = {};
   addr.addr.type = ESP_IPADDR_TYPE_V4;
   addr.addr.u_addr.ip4.addr = had;
@@ -8661,6 +9574,19 @@ static void handleHostName() {
   if (endsWithLocal(name)) name.remove(name.length() - 6);
   if (name.length() && !hostNameValid(name.c_str()))
     return sendResult(false, "A name is 1-32 letters, digits and hyphens, not starting or ending with a hyphen");
+  /* Another bar's name: the page would open either. Looked at again, in case that bar has just been given another. */
+  const char *wanted = name.length() ? name.c_str() : DEFAULT_HOST;
+  if (strcasecmp(wanted, hostName)) {
+    String whose;
+    groupLockTake();
+    for (int i = 0; i < knownCount; i++) if (knownBars[i].here && nameIs(knownBars[i], wanted)) { whose = knownBars[i].name; break; }
+    groupLockGive();
+    if (!whose.length() && barsLooked && WiFi.status() == WL_CONNECTED && nameAnswered(wanted)) whose = "Something else on your network";
+    if (whose.length()) {
+      if (!barScanning) barScanWanted = true;
+      return sendResult(false, (whose + " is already at " + wanted + ".local. Pick another name; if that bar has just been renamed, try again in ten seconds").c_str());
+    }
+  }
   bool saved;
   if (name.length()) saved = prefs.putString("host", name) == name.length();
   else { prefs.remove("host"); saved = !prefs.isKey("host"); }
@@ -8668,7 +9594,8 @@ static void handleHostName() {
   mdns_hostname_set(hostName);
   mdns_instance_name_set(hostName);
   keepOtherNames(true);
-  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());   // without a bar name, other bars list it by this
+  announce("name", shownName());   // without a bar name, other bars list it by this
+  announce("host", hostName);
   const String now = String("Now at http://") + hostName + ".local";
   clashWith[0] = 0; clashFree[0] = 0; barScanWanted = true;   // looked at again with the new name
   if (!saved) return sendResult(false, (now + ", but the bar could not save the name: it goes back at a restart").c_str());
@@ -8700,7 +9627,7 @@ static void handleBarName() {
   if (name.length()) saved = prefs.putString("bname", name) == name.length();
   else { prefs.remove("bname"); saved = !prefs.isKey("bname"); }
   strlcpy(barName, name.c_str(), sizeof barName);
-  MDNS.addServiceTxt("panda-state", "tcp", "name", shownName());   // other bars list it by this
+  announce("name", shownName());   // other bars list it by this
   haResend = true;                                                   // Home Assistant gets the new device name
   logLine(name.length() ? "Bar name changed" : "Bar name removed: it goes by its network name");
   if (!saved) return sendResult(false, "Changed, but the bar could not save it: it goes back at a restart");
@@ -8793,7 +9720,7 @@ static void logWatch() {
 
   /* Memory running low is behind most of the failures the secure connections have shown. */
   static uint32_t lowestLogged = UINT32_MAX;
-  const uint32_t lowest = ESP.getMinFreeHeap();
+  const uint32_t lowest = lowestHeap();
   /* With the last page request and whether the printer is linked, so a low can be put down to what caused it. */
   if (lowest + 4096 < lowestLogged) {
     logLine("Memory: lowest free so far %u bytes (last request %s, printer %s)", (unsigned)lowest, lastRequest[0] ? lastRequest : "none yet", prConnected ? "linked" : "not linked");
@@ -8873,7 +9800,7 @@ static void handleLog() {
   } else {
     out += "Clock: not set yet\n";
   }
-  out += String("Memory: free ") + ESP.getFreeHeap() + ", lowest " + ESP.getMinFreeHeap() + ", largest block " + ESP.getMaxAllocHeap() + "\n";
+  out += String("Memory: free ") + ESP.getFreeHeap() + ", lowest " + lowestHeap() + ", largest block " + ESP.getMaxAllocHeap() + " (each block's own lowest, added up: " + ESP.getMinFreeHeap() + ")\n";
   out += String("Stack never used (bytes): loop ") + stackLeft(xTaskGetCurrentTaskHandle()) + ", printer " + stackLeft(taskPrinter) + ", online " + stackLeft(taskOnline)
        + ", Home Assistant " + stackLeft(haStarted ? taskHa : nullptr) + ", microphone " + stackLeft(audioRunning ? taskAudio : nullptr) + "\n";
   /* What the LEDs are showing and who decided it: most reports are about the lights doing the wrong thing. */
@@ -8945,6 +9872,7 @@ static void handleLog() {
   }
   out += String("Add-on library: ") + (libPart ? String(libPart->label) : String("none")) + "\n";
   out += String("Wi-Fi: ") + (WiFi.status() == WL_CONNECTED ? String("joined, ") + WiFi.RSSI() + " dBm, channel " + WiFi.channel() : String("not joined"))
+       + (sameNames ? String("; ") + sameNames + (sameNames > 1 ? " access points of this name heard, the strongest at " : " access point of this name heard, at ") + sameBest + " dBm" : String(""))
        + "; dropped " + wifiDropCount + " times since the start" + (wifiDropCount ? String(", last: ") + wifiReasonText(wifiDropReason) : String("")) + (apUp ? "; setup hotspot on" : "") + "\n";
   {
     xSemaphoreTake(prLock, portMAX_DELAY);
@@ -8977,7 +9905,7 @@ static void handleLog() {
   out += String("Update check: ") + UPD_NAMES[updPhase] + (updMessage.length() ? String(", ") + updMessage : String("")) + "\n";
   {
     JsonDocument doc;
-    configToJson(doc);
+    configToJson(doc.to<JsonObject>());
     /* Into a string of its own: writing JSON straight into one empties it first, and every line above was lost from the report that way (0.7.14 to 0.7.32). */
     String settings;
     serializeJson(doc, settings);
@@ -8992,9 +9920,8 @@ static void handleLog() {
   server.send(200, "text/plain; charset=utf-8", out);
 }
 
-void loop() {
-  server.handleClient();
-  portalLoop();
+/* Draws the lights when the next picture is due. Called from loop(), and while an answer waits to be sent. */
+static void lightsTurn() {
   static uint32_t lastFrameAt = 0;
   /* Slower while an update is being written: the LED signal is bit-timed and shares the core with the flash writes, so a frame now and then may come out wrong. At this rate that is a flicker on a progress bar, nothing worse. */
   if (millis() - lastFrameAt >= max<uint32_t>(Update.isRunning() ? 150 : 25, frameGap())) {
@@ -9005,6 +9932,13 @@ void loop() {
     const uint32_t took = micros() - began;
     drawTook = took < drawTook ? took : drawTook + (took - drawTook) / 32;
   }
+}
+
+void loop() {
+  loopAlive();
+  server.handleClient();
+  portalLoop();
+  lightsTurn();
   pollButton();
   listenForPrinters();
   printerFollow();
@@ -9012,13 +9946,21 @@ void loop() {
   static uint32_t lastWatchAt = 0;
   if (millis() - lastWatchAt >= 1000) {
     lastWatchAt = millis();
-    crashNote.uptime = millis() / 1000; crashNote.freeHeap = ESP.getFreeHeap(); crashNote.lowestHeap = ESP.getMinFreeHeap(); crashNote.largestBlock = ESP.getMaxAllocHeap();
+    crashNote.uptime = millis() / 1000; crashNote.freeHeap = ESP.getFreeHeap(); crashNote.lowestHeap = lowestHeap(); crashNote.largestBlock = ESP.getMaxAllocHeap();
     trackState();
     logWatch();
     watchTrial();
+    watchSignal();
     dipsWatch();
     watchFixed();
     apKeepClear();
+    if (hostAgain) {
+      hostAgain = false;
+      logLine("Name: back at %s.local", hostName);
+      mdns_hostname_set(hostName);
+      mdns_instance_name_set(hostName);
+      keepOtherNames(true);
+    }
     keepOtherNames();
     trackPrinter();
     groupLoop();

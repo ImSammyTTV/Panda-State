@@ -87,7 +87,7 @@ which board it is from the firmware it replaces, and remembers it.
 | Board | LEDs | Printers |
 |---|---|---|
 | **Panda Status P2** | 25, plus microphone and button | Tested on the X2D |
-| **Panda Status** (original) | WS2812 strip, length set on the page | Tested on the A1 mini, P1S, P2S and P3C |
+| **Panda Status** (original) | 25, length set on the page, plus microphone and button | Tested on the A1 mini, P1S, P2S and P3C |
 | **Panda Lux RGB** (PX and PX2) | 16 RGBW, length set on the page | Tested on the X2D |
 | **Panda RGB Controller** | Two 24 V RGB channels | Bambu Lab, Klipper |
 | **PopStatus** | 27, plus microphone and button | Snapmaker U1 |
@@ -133,8 +133,8 @@ than the other boards and stays on its stock firmware: please open an issue.
 
 **On a Creator Status,** choose your printer under *LED options → Printer it fits*, so the right number of LEDs light.
 
-**On the Panda Status, Lux and RGB Controller:** Music mode works while a bar
-with a microphone (a P2, PopStatus or Creator Status) is linked to it, the button
+**On the Lux and RGB Controller:** Music mode works while a bar
+with a microphone (a Panda Status, P2, PopStatus or Creator Status) is linked to it, the button
 only starts the hotspot, the RGB Controller shows the bar's colour on both
 channels (or one half on each), and white on the Lux comes from its own white LEDs.
 
@@ -192,7 +192,8 @@ The bar's lights come first, live, with its brightness and what it follows under
   reminder and more, from the [store](addons/store) or your own. Up to six,
   taking turns if you like.
 - **Linked bars**: bars on several printers share one set of looks, and one can
-  mirror another.
+  mirror another. A new bar offers to join your others while you set it up.
+- **All your bars updated from one page**, one at a time, stopping if one fails.
 - **Updates from GitHub**, checked and installed on trial, by itself at a time
   you choose if you turn that on.
 - **Its own hotspot** when Wi-Fi is lost, so you can always reach it.
@@ -211,15 +212,15 @@ switch mode, hold five seconds for the hotspot.
 BIQU publish no source code or schematics, so everything was read out of the
 stock firmware and checked on a working bar.
 
-| | Panda Status P2 | Panda Lux RGB |
-|---|---|---|
-| Chip | ESP32-C3, 2.4 GHz Wi-Fi | ESP32-C3, 2.4 GHz Wi-Fi |
-| Flash | 4 MB: two firmware slots plus settings | 4 MB |
-| LEDs | 25 WS2812-style, on GPIO 5 | 16 RGBW, on GPIO 5, sent green, red, blue, white |
-| White | Mixed from the colours | LEDs of its own, 6000K, lit without the colours |
-| Microphone | ES8311 | None |
-| Button | GPIO 9 | GPIO 9 |
-| Power | USB-C, plus a serial port for flashing and logs | 5V, 0.71A at most (BIQU's figure for the PX) |
+| | Panda Status P2 | Panda Status (original) | Panda Lux RGB |
+|---|---|---|---|
+| Chip | ESP32-C3, 2.4 GHz Wi-Fi | ESP32-C3, 2.4 GHz Wi-Fi | ESP32-C3, 2.4 GHz Wi-Fi |
+| Flash | 4 MB: two firmware slots plus settings | 4 MB | 4 MB |
+| LEDs | 25 WS2812-style, on GPIO 5 | 25 WS2812-style, on GPIO 5, sent green, red, blue | 16 RGBW, on GPIO 5, sent green, red, blue, white |
+| White | Mixed from the colours | Mixed from the colours | LEDs of its own, 6000K, lit without the colours |
+| Microphone | ES8311 | ES8311 | None |
+| Button | GPIO 9 | GPIO 9 | GPIO 9 |
+| Power | USB-C, plus a serial port for flashing and logs | USB-C, 5V 3A; the 3-pin PH2.0 strip output gives 1.5A at most (BIQU's figures) | 5V, 0.71A at most (BIQU's figure for the PX) |
 
 It works because nothing is locked, stock's own updater accepts another image
 (and keeps stock in the other slot), and the printer talks openly on your
