@@ -89,7 +89,7 @@ which board it is from the firmware it replaces, and remembers it.
 | **Panda Status P2** | 25, plus microphone and button | Tested on the X2D |
 | **Panda Status** (original) | WS2812 strip, length set on the page | Tested on the A1 mini, P1S, P2S and P3C |
 | **Panda Lux RGB** (PX and PX2) | 16 RGBW, length set on the page | Tested on the X2D |
-| **Panda RGB Controller** | Two 12 V RGB channels | Bambu Lab, Klipper |
+| **Panda RGB Controller** | Two 24 V RGB channels | Bambu Lab, Klipper |
 | **PopStatus** | 27, plus microphone and button | Snapmaker U1 |
 | **Panda Aura** (A1 and A1 mini) | 60 (A1) or 42 (A1 mini), plus 9 more | A1, A1 mini |
 | **Creator Status** (for the Creality K2, K2 Pro and K2 Plus) | 24, 29 or 34, plus microphone and button | Tested on the K2 Pro |
